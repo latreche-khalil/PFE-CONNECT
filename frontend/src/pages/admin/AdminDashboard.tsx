@@ -15,33 +15,40 @@ import {
 } from 'recharts';
 import {
   AlertTriangle,
+  Award,
   BarChart3,
+  Calendar,
   CheckCircle2,
-  Cpu,
   Download,
   ExternalLink,
+  FileSpreadsheet,
   FolderKanban,
+  History,
+  Lock,
   Play,
   Plus,
+  Settings,
   ShieldAlert,
-  Sliders,
+  ShieldCheck,
+  Sparkles,
   Trash2,
   Upload,
   Users,
 } from 'lucide-react';
-import { api, API_BASE_URL, extractErrorMessage } from '../../api/client';
+import { api, extractErrorMessage } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
-import { AppShell, NavItem } from '../../components/layout/AppShell';
+import { AppShell, NavGroup, NavItem } from '../../components/layout/AppShell';
 import {
-  AlertBanner,
   Badge,
   Button,
   Card,
+  DashboardSkeleton,
   EmptyState,
-  Spinner,
+  ToastNotification,
   statusBadgeVariant,
 } from '../../components/ui';
 import { t } from '../../i18n/fr';
+import { cleanDisplayName } from '../../utils/format';
 import { AdminAnalytics, ProjectItem, ScheduleResponse } from '../../types';
 
 const CHART_COLORS = ['#374A67', '#0D6EFD', '#2BA6E0', '#1E6E43', '#D97706', '#2C4B7C', '#64748B'];
@@ -98,13 +105,31 @@ export const AdminDashboard: React.FC = () => {
   // Global allocation & Offline Eval & Defense Grading Rubric
   const [allocPreview, setAllocPreview] = useState<any | null>(null);
   const [allocLoading, setAllocLoading] = useState(false);
+  const [confirmingAlloc, setConfirmingAlloc] = useState(false);
   const [evalReport, setEvalReport] = useState<any | null>(null);
   const [evalLoading, setEvalLoading] = useState(false);
   const [rubricCriteria, setRubricCriteria] = useState<{ key: string; label: string; weight: number }[]>([]);
   const [allEvaluations, setAllEvaluations] = useState<any[]>([]);
+  const [auditLogs, setAuditLogs] = useState<any[]>([]);
+  const [gradeAuditLogs, setGradeAuditLogs] = useState<any[]>([]);
 
-  const loadAll = useCallback(async () => {
-    setLoading(true);
+  // Academic Settings (Paramètres Académiques — persisted in DB)
+  const [acadYear, setAcadYear] = useState('2026/2027');
+  const [deptName, setDeptName] = useState("Département d'Informatique");
+  const [specsText, setSpecsText] = useState('');
+  const [minGroupSize, setMinGroupSize] = useState(1);
+  const [maxGroupSize, setMaxGroupSize] = useState(3);
+  const [maxProjPerSup, setMaxProjPerSup] = useState(4);
+  const [juryCompText, setJuryCompText] = useState('PRESIDENT, EXAMINER');
+  const [defenseDuration, setDefenseDuration] = useState(45);
+  const [sameSpecTeam, setSameSpecTeam] = useState(true);
+  const [supOnlyProgress, setSupOnlyProgress] = useState(true);
+  const [adminReadonlyPed, setAdminReadonlyPed] = useState(true);
+  const [auditGrades, setAuditGrades] = useState(true);
+  const [savingSettings, setSavingSettings] = useState(false);
+
+  const loadAll = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const [
         anRes,
@@ -121,6 +146,9 @@ export const AdminDashboard: React.FC = () => {
         wtRes,
         rubRes,
         evAllRes,
+        acadRes,
+        auditRes,
+        gradeAuditRes,
       ] = await Promise.all([
         api.get<AdminAnalytics>('/analytics/admin-dashboard'),
         api.get('/users/students'),
@@ -136,9 +164,27 @@ export const AdminDashboard: React.FC = () => {
         api.get('/matching/weights'),
         api.get('/evaluations/rubric'),
         api.get('/evaluations/all'),
+        api.get('/analytics/academic-settings'),
+        api.get('/analytics/audit-logs?limit=60'),
+        api.get('/analytics/audit-logs?limit=40&category=grades'),
       ]);
       setRubricCriteria(rubRes.data?.criteria || []);
       setAllEvaluations(evAllRes.data || []);
+      setAuditLogs(auditRes.data || []);
+      setGradeAuditLogs(gradeAuditRes.data || []);
+      const ac = acadRes.data || {};
+      setAcadYear(ac.academic_year || '2026/2027');
+      setDeptName(ac.department_name || "Département d'Informatique");
+      setSpecsText((ac.specializations || []).join(', '));
+      setMinGroupSize(Number(ac.min_students_per_group ?? 1));
+      setMaxGroupSize(Number(ac.max_students_per_group ?? 3));
+      setMaxProjPerSup(Number(ac.max_projects_per_supervisor ?? 4));
+      setJuryCompText((ac.jury_composition || ['PRESIDENT', 'EXAMINER']).join(', '));
+      setDefenseDuration(Number(ac.defense_duration_minutes ?? 45));
+      setSameSpecTeam(Boolean(ac.enforce_same_specialization_team ?? true));
+      setSupOnlyProgress(Boolean(ac.supervisor_only_milestone_progress ?? true));
+      setAdminReadonlyPed(Boolean(ac.admin_pedagogical_readonly ?? true));
+      setAuditGrades(Boolean(ac.require_audit_log_for_grades ?? true));
       setAnalytics(anRes.data);
       setStudents(stRes.data.items || []);
       setProfessors(prRes.data.items || []);
@@ -154,16 +200,14 @@ export const AdminDashboard: React.FC = () => {
       setTimeLimitSec(Number(jcRes.data.default_time_limit_seconds || 15));
       setJobs(jbRes.data);
       setWeights(wtRes.data);
-      if (pjRes.data.length > 0 && !conflictProjId) setConflictProjId(pjRes.data[0].id);
-      if ((prRes.data.items || []).length > 0 && !conflictProfId) {
-        setConflictProfId(prRes.data.items[0].id);
-      }
+      setConflictProjId((prev) => prev || (pjRes.data[0]?.id ?? 0));
+      setConflictProfId((prev) => prev || ((prRes.data.items || [])[0]?.id ?? 0));
     } catch (err) {
       setBanner({ type: 'error', message: extractErrorMessage(err) });
     } finally {
       setLoading(false);
     }
-  }, [conflictProjId, conflictProfId]);
+  }, []);
 
   useEffect(() => {
     loadAll();
@@ -190,21 +234,34 @@ export const AdminDashboard: React.FC = () => {
         weight_slot_compactness: juryConfig?.weight_slot_compactness ?? 5,
       });
       setBanner({ type: 'success', message: 'Configuration du jury enregistrée.' });
-      await loadAll();
+      await loadAll(true);
     } catch (err) {
       setBanner({ type: 'error', message: extractErrorMessage(err) });
     }
   };
 
   const handleRunSolver = async () => {
-    setSolving(true);
-    setBanner(null);
     const roles = rolesInput
       .split(',')
       .map((r) => r.trim().toUpperCase())
       .filter(Boolean);
+    if (roles.length === 0) {
+      setBanner({ type: 'error', message: 'Indiquez au moins un rôle de jury (ex. PRESIDENT, EXAMINER).' });
+      return;
+    }
+    setSolving(true);
+    setBanner(null);
     try {
-      await handleSaveJuryConfig();
+      await api.put('/jury/config', {
+        required_roles: roles,
+        exclude_supervisor: excludeSup,
+        check_supervisor_slot_conflict: true,
+        enforce_department_match: false,
+        default_time_limit_seconds: timeLimitSec,
+        weight_compatibility: juryConfig?.weight_compatibility ?? 100,
+        weight_workload_balance: juryConfig?.weight_workload_balance ?? 40,
+        weight_slot_compactness: juryConfig?.weight_slot_compactness ?? 5,
+      });
       const res = await api.post('/jury/optimize', {
         required_roles: roles,
         exclude_supervisor: excludeSup,
@@ -217,17 +274,17 @@ export const AdminDashboard: React.FC = () => {
       if (result.solver_status === 'OPTIMAL' || result.solver_status === 'FEASIBLE') {
         setBanner({
           type: 'success',
-          message: `Solveur OR-Tools terminé (${result.solver_status}) en ${result.execution_time_seconds}s : ${result.scheduled_count} soutenance(s) planifiée(s). Validation indépendante : ${
-            result.validation_report.is_valid ? 'CONFORME (0 violation)' : 'VIOLATIONS DÉTECTÉES'
+          message: `Planification automatique terminée (${result.solver_status}) en ${result.execution_time_seconds}s : ${result.scheduled_count} soutenance(s) planifiée(s). Validation indépendante : ${
+            result.validation_report.is_valid ? 'CONFORME (0 conflit)' : 'CONFLITS DÉTECTÉS'
           }.`,
         });
       } else {
         setBanner({
           type: 'warning',
-          message: `Solveur OR-Tools : ${result.solver_status}. Consultez le diagnostic des contraintes ci-dessous.`,
+          message: `Planification automatique : ${result.solver_status}. Consultez le diagnostic des contraintes ci-dessous.`,
         });
       }
-      await loadAll();
+      await loadAll(true);
     } catch (err) {
       setBanner({ type: 'error', message: extractErrorMessage(err) });
     } finally {
@@ -245,7 +302,7 @@ export const AdminDashboard: React.FC = () => {
       });
       setNewRoomName('');
       setBanner({ type: 'success', message: 'Salle ajoutée.' });
-      await loadAll();
+      await loadAll(true);
     } catch (err) {
       setBanner({ type: 'error', message: extractErrorMessage(err) });
     }
@@ -261,7 +318,7 @@ export const AdminDashboard: React.FC = () => {
         label: newSlotLabel,
       });
       setBanner({ type: 'success', message: 'Créneau de soutenance ajouté.' });
-      await loadAll();
+      await loadAll(true);
     } catch (err) {
       setBanner({ type: 'error', message: extractErrorMessage(err) });
     }
@@ -277,15 +334,20 @@ export const AdminDashboard: React.FC = () => {
       });
       setConflictReason('');
       setBanner({ type: 'success', message: "Restriction de conflit d'intérêt ajoutée." });
-      await loadAll();
+      await loadAll(true);
     } catch (err) {
       setBanner({ type: 'error', message: extractErrorMessage(err) });
     }
   };
 
   const handleDeleteConflict = async (id: number) => {
-    await api.delete(`/scheduling/conflicts/${id}`);
-    await loadAll();
+    try {
+      await api.delete(`/scheduling/conflicts/${id}`);
+      setBanner({ type: 'info', message: "Restriction de conflit d'intérêt supprimée." });
+      await loadAll(true);
+    } catch (err) {
+      setBanner({ type: 'error', message: extractErrorMessage(err) });
+    }
   };
 
   const handleToggleProjectDefense = async (p: ProjectItem) => {
@@ -295,7 +357,7 @@ export const AdminDashboard: React.FC = () => {
         status: next ? 'READY_FOR_DEFENSE' : 'IN_PROGRESS',
         defense_eligible: next,
       });
-      await loadAll();
+      await loadAll(true);
     } catch (err) {
       setBanner({ type: 'error', message: extractErrorMessage(err) });
     }
@@ -311,6 +373,7 @@ export const AdminDashboard: React.FC = () => {
       document.body.appendChild(link);
       link.click();
       link.remove();
+      window.URL.revokeObjectURL(url);
     } catch (err) {
       setBanner({ type: 'error', message: extractErrorMessage(err) });
     }
@@ -353,6 +416,7 @@ export const AdminDashboard: React.FC = () => {
 
   const handleConfirmGlobalAllocation = async () => {
     if (!allocPreview || !allocPreview.suggestions?.length) return;
+    setConfirmingAlloc(true);
     try {
       const assignments = allocPreview.suggestions.map((s: any) => ({
         project_id: s.project_id,
@@ -364,14 +428,24 @@ export const AdminDashboard: React.FC = () => {
         message: `${res.data.confirmed_count} affectation(s) confirmée(s). Les encadrements existants ont été strictement préservés.`,
       });
       setAllocPreview(null);
-      await loadAll();
+      await loadAll(true);
     } catch (err) {
       setBanner({ type: 'error', message: extractErrorMessage(err) });
+    } finally {
+      setConfirmingAlloc(false);
     }
   };
 
   const handleSaveRubric = async (e: React.FormEvent) => {
     e.preventDefault();
+    const totalWeight = rubricCriteria.reduce((acc, c) => acc + Number(c.weight || 0), 0);
+    if (totalWeight !== 100) {
+      setBanner({
+        type: 'error',
+        message: `La somme des poids de la grille officielle doit être exactement égale à 100% (actuellement ${totalWeight}%).`,
+      });
+      return;
+    }
     try {
       const res = await api.put('/evaluations/rubric', { criteria: rubricCriteria });
       setRubricCriteria(res.data.criteria);
@@ -384,7 +458,7 @@ export const AdminDashboard: React.FC = () => {
   const [importingCsv, setImportingCsv] = useState(false);
 
   const handleImportCsvFile = async (
-    kind: 'topics' | 'students',
+    kind: 'topics' | 'students' | 'professors',
     e: React.ChangeEvent<HTMLInputElement>
   ) => {
     const file = e.target.files?.[0];
@@ -394,13 +468,17 @@ export const AdminDashboard: React.FC = () => {
     try {
       const csv_content = await file.text();
       const endpoint =
-        kind === 'topics' ? '/reporting/import/topics-csv' : '/reporting/import/students-csv';
+        kind === 'topics'
+          ? '/reporting/import/topics-csv'
+          : kind === 'professors'
+          ? '/reporting/import/professors-csv'
+          : '/reporting/import/students-csv';
       const res = await api.post(endpoint, { filename: file.name, csv_content });
       setBanner({
         type: 'success',
         message: `Import CSV « ${res.data.filename} » terminé : ${res.data.imported_count} importé(s), ${res.data.skipped_count} ignoré(s).`,
       });
-      await loadAll();
+      await loadAll(true);
     } catch (err) {
       setBanner({ type: 'error', message: extractErrorMessage(err) });
     } finally {
@@ -414,22 +492,157 @@ export const AdminDashboard: React.FC = () => {
       const res = await api.post(`/evaluations/projects/${projectId}/approve`);
       setBanner({
         type: 'success',
-        message: `Résultat officiel approuvé et publié : ${res.data.final_score.toFixed(2)}/20 (${res.data.mention}).`,
+        message: `Résultat officiel approuvé et publié : ${res.data.final_score.toFixed(2)}/20 (${res.data.mention}). Action enregistrée dans le journal d'audit.`,
       });
-      await loadAll();
+      await loadAll(true);
     } catch (err) {
       setBanner({ type: 'error', message: extractErrorMessage(err) });
     }
   };
 
-  const navItems: NavItem[] = [
-    { id: 'analytics', label: 'Analytique', icon: <BarChart3 className="h-4 w-4" /> },
-    { id: 'people', label: 'Étudiants & Profs', icon: <Users className="h-4 w-4" /> },
-    { id: 'projects', label: 'Projets', icon: <FolderKanban className="h-4 w-4" /> },
-    { id: 'jury', label: 'Jurys (OR-Tools)', icon: <Cpu className="h-4 w-4" /> },
-    { id: 'evaluations', label: 'Notes & Résultats', icon: <CheckCircle2 className="h-4 w-4" /> },
-    { id: 'allocation', label: 'IA & Allocation', icon: <Sliders className="h-4 w-4" /> },
+  const handleSaveAcademicSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const specs = specsText
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const juryRoles = juryCompText
+      .split(',')
+      .map((r) => r.trim().toUpperCase())
+      .filter(Boolean);
+    if (specs.length === 0) {
+      setBanner({ type: 'error', message: 'Veuillez renseigner au moins une spécialité.' });
+      return;
+    }
+    if (juryRoles.length === 0) {
+      setBanner({ type: 'error', message: 'Veuillez renseigner au moins un rôle de jury.' });
+      return;
+    }
+    setSavingSettings(true);
+    try {
+      await api.put('/analytics/academic-settings', {
+        academic_year: acadYear.trim(),
+        department_name: deptName.trim(),
+        specializations: specs,
+        min_students_per_group: Number(minGroupSize),
+        max_students_per_group: Number(maxGroupSize),
+        max_projects_per_supervisor: Number(maxProjPerSup),
+        jury_composition: juryRoles,
+        defense_duration_minutes: Number(defenseDuration),
+        enforce_same_specialization_team: sameSpecTeam,
+        supervisor_only_milestone_progress: supOnlyProgress,
+        admin_pedagogical_readonly: adminReadonlyPed,
+        require_audit_log_for_grades: auditGrades,
+      });
+      setBanner({
+        type: 'success',
+        message: 'Paramètres académiques enregistrés et journalisés dans l’Audit Log.',
+      });
+      await loadAll(true);
+    } catch (err) {
+      setBanner({ type: 'error', message: extractErrorMessage(err) });
+    } finally {
+      setSavingSettings(false);
+    }
+  };
+
+  const navGroups: NavGroup[] = [
+    {
+      section: 'PILOTAGE',
+      items: [
+        { id: 'analytics', label: 'Analytiques', icon: <BarChart3 className="h-4 w-4" /> },
+        { id: 'reports', label: 'Rapports', icon: <FileSpreadsheet className="h-4 w-4" /> },
+      ],
+    },
+    {
+      section: 'GESTION',
+      items: [
+        { id: 'people', label: 'Étudiants & Enseignants', icon: <Users className="h-4 w-4" /> },
+        {
+          id: 'projects',
+          label: 'Projets & Groupes',
+          icon: <FolderKanban className="h-4 w-4" />,
+          badge: projects.length,
+        },
+      ],
+    },
+    {
+      section: 'INTELLIGENCE',
+      items: [
+        { id: 'allocation', label: 'Affectation Intelligente', icon: <Sparkles className="h-4 w-4" /> },
+      ],
+    },
+    {
+      section: 'SOUTENANCES',
+      items: [
+        {
+          id: 'jury',
+          label: 'Jurys & Planification',
+          icon: <Calendar className="h-4 w-4" />,
+          badge: schedule?.scheduled_count || 0,
+        },
+      ],
+    },
+    {
+      section: 'ÉVALUATION',
+      items: [
+        {
+          id: 'evaluations',
+          label: 'Notes & Résultats',
+          icon: <Award className="h-4 w-4" />,
+          badge: allEvaluations.filter((e) => e.result_status === 'DRAFT').length,
+        },
+      ],
+    },
+    {
+      section: 'CONFIGURATION',
+      items: [
+        { id: 'settings', label: 'Paramètres Académiques', icon: <Settings className="h-4 w-4" /> },
+        { id: 'permissions', label: 'Règles & Permissions', icon: <ShieldCheck className="h-4 w-4" /> },
+      ],
+    },
   ];
+
+  const navItems: NavItem[] = navGroups.flatMap((g) => g.items);
+
+  const sectionHeaders: Record<string, { title: string; subtitle: string }> = {
+    analytics: {
+      title: 'Analytiques & Indicateurs du Département',
+      subtitle: `${deptName} · Année universitaire ${acadYear}`,
+    },
+    reports: {
+      title: 'Rapports, Exports Officiels & Intégration CSV',
+      subtitle: 'Exports PV/Planning/Synthèses et import direct des fichiers Excel du département',
+    },
+    people: {
+      title: 'Gestion des Étudiants & Enseignants',
+      subtitle: `${professors.length} enseignants · ${students.length} étudiants inscrits`,
+    },
+    projects: {
+      title: 'Projets PFE & Groupes d’Étudiants',
+      subtitle: 'Supervision globale des projets, éligibilité soutenance et demandes d’encadrement',
+    },
+    allocation: {
+      title: 'Affectation Intelligente (Matching & Allocation)',
+      subtitle: 'Analyse des compétences, matching étudiant–encadrant et répartition équilibrée de la charge',
+    },
+    jury: {
+      title: 'Jurys & Planification des Soutenances',
+      subtitle: 'Affectation automatique des jurys, salles, créneaux, conflits et validation du planning',
+    },
+    evaluations: {
+      title: 'Notes, Grilles d’Évaluation & Résultats',
+      subtitle: 'Configuration des critères, suivi des saisies jury, publication officielle et historique d’audit',
+    },
+    settings: {
+      title: 'Paramètres Académiques du Département',
+      subtitle: 'Règles configurables de la campagne PFE (année, spécialités, groupes, jurys, durées)',
+    },
+    permissions: {
+      title: 'Règles de Gouvernance, Permissions (RBAC) & Audit',
+      subtitle: 'Séparation stricte des responsabilités et traçabilité complète de chaque action sensible',
+    },
+  };
 
   const qLower = searchPeople.toLowerCase().trim();
   const filteredStudents = students.filter(
@@ -448,17 +661,26 @@ export const AdminDashboard: React.FC = () => {
   return (
     <AppShell
       navItems={navItems}
+      navGroups={navGroups}
+      roleSubtitle="Responsable du département"
       activeTab={activeTab}
       onSelectTab={setActiveTab}
-      pageTitle="Administration PFE — Département d'Informatique"
-      pageSubtitle={`Session administrateur : ${user?.full_name || ''}`}
+      pageTitle={sectionHeaders[activeTab]?.title || 'Responsable du département — PFE CONNECT'}
+      pageSubtitle={
+        sectionHeaders[activeTab]?.subtitle ||
+        `Session : ${cleanDisplayName(user?.full_name || '')}`
+      }
     >
       {banner && (
-        <AlertBanner type={banner.type} message={banner.message} onDismiss={() => setBanner(null)} />
+        <ToastNotification
+          type={banner.type}
+          message={banner.message}
+          onDismiss={() => setBanner(null)}
+        />
       )}
 
       {loading || !analytics ? (
-        <Spinner label="Chargement des données académiques..." />
+        <DashboardSkeleton />
       ) : (
         <>
           {/* TAB 1: REAL DB ANALYTICS DASHBOARD */}
@@ -466,27 +688,38 @@ export const AdminDashboard: React.FC = () => {
             <div className="space-y-5">
               <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-5">
                 {[
-                  { label: 'Étudiants inscrits', value: analytics.kpis.total_students, color: 'text-[#2C4B7C]' },
-                  { label: 'Enseignants', value: analytics.kpis.total_professors, color: 'text-[#2C4B7C]' },
-                  { label: 'Projets enregistrés', value: analytics.kpis.registered_projects, color: 'text-[#0D6EFD]' },
+                  { label: 'Étudiants inscrits', value: analytics.kpis.total_students, color: 'text-[#2C4B7C]', border: 'border-t-[#374A67]' },
+                  { label: 'Enseignants', value: analytics.kpis.total_professors, color: 'text-[#2C4B7C]', border: 'border-t-[#374A67]' },
+                  { label: 'Projets enregistrés', value: analytics.kpis.registered_projects, color: 'text-[#0D6EFD]', border: 'border-t-[#0D6EFD]' },
                   {
                     label: 'Capacité disponible',
                     value: `${analytics.kpis.available_supervision_capacity} / ${analytics.kpis.total_supervision_capacity}`,
                     color: 'text-emerald-700',
+                    border: 'border-t-emerald-600',
                   },
-                  { label: 'Demandes en attente', value: analytics.kpis.pending_supervision_requests, color: 'text-amber-700' },
-                  { label: 'Demandes acceptées', value: analytics.kpis.accepted_supervision_requests, color: 'text-emerald-700' },
-                  { label: 'Projets sans encadrant', value: analytics.kpis.projects_awaiting_supervisor, color: 'text-amber-700' },
-                  { label: 'Prêts pour soutenance', value: analytics.kpis.projects_ready_for_defense, color: 'text-[#0D6EFD]' },
-                  { label: 'Soutenances planifiées', value: analytics.kpis.scheduled_defenses, color: 'text-emerald-700' },
-                  { label: 'Soutenances non planifiées', value: analytics.kpis.unscheduled_defenses, color: analytics.kpis.unscheduled_defenses > 0 ? 'text-red-700' : 'text-slate-500' },
+                  { label: 'Demandes en attente', value: analytics.kpis.pending_supervision_requests, color: 'text-amber-700', border: 'border-t-amber-500' },
+                  { label: 'Demandes acceptées', value: analytics.kpis.accepted_supervision_requests, color: 'text-emerald-700', border: 'border-t-emerald-600' },
+                  { label: 'Projets sans encadrant', value: analytics.kpis.projects_awaiting_supervisor, color: 'text-amber-700', border: 'border-t-amber-500' },
+                  { label: 'Prêts pour soutenance', value: analytics.kpis.projects_ready_for_defense, color: 'text-[#0D6EFD]', border: 'border-t-[#2BA6E0]' },
+                  { label: 'Soutenances planifiées', value: analytics.kpis.scheduled_defenses, color: 'text-emerald-700', border: 'border-t-emerald-600' },
+                  {
+                    label: 'Soutenances non planifiées',
+                    value: analytics.kpis.unscheduled_defenses,
+                    color: analytics.kpis.unscheduled_defenses > 0 ? 'text-red-700' : 'text-slate-500',
+                    border: analytics.kpis.unscheduled_defenses > 0 ? 'border-t-red-500' : 'border-t-slate-300',
+                  },
                 ].map((k) => (
-                  <Card key={k.label} className="p-0">
+                  <div
+                    key={k.label}
+                    className={`rounded-[6px] border border-[#D8DEE6] border-t-[3px] ${k.border} bg-white px-4 py-3.5 shadow-[0_1px_3px_rgba(34,50,71,0.04)] transition-shadow hover:shadow-md`}
+                  >
                     <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                       {k.label}
                     </div>
-                    <div className={`mt-1.5 text-2xl font-bold ${k.color}`}>{k.value}</div>
-                  </Card>
+                    <div className={`mt-1.5 text-2xl font-extrabold tracking-tight ${k.color}`}>
+                      {k.value}
+                    </div>
+                  </div>
                 ))}
               </div>
 
@@ -529,17 +762,24 @@ export const AdminDashboard: React.FC = () => {
                   </div>
                 </Card>
 
-                <Card title="Distribution de la charge d'encadrement par enseignant">
+                <Card
+                  title="Charge d'encadrement — Top 15 enseignants les plus sollicités"
+                  subtitle={`Affichage des 15 enseignants ayant la plus forte charge sur ${professors.length} enseignants inscrits`}
+                >
                   <div className="h-72">
                     <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={analytics.charts.supervision_workload}>
+                      <BarChart
+                        data={[...analytics.charts.supervision_workload]
+                          .sort((a, b) => b.current - a.current)
+                          .slice(0, 15)}
+                      >
                         <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-                        <XAxis dataKey="name" tick={{ fontSize: 10 }} angle={-25} textAnchor="end" height={70} />
+                        <XAxis dataKey="name" tick={{ fontSize: 10 }} angle={-25} textAnchor="end" height={75} />
                         <YAxis allowDecimals={false} />
                         <Tooltip />
                         <Legend wrapperStyle={{ fontSize: 11 }} />
-                        <Bar dataKey="current" name="Encadrements actuels" fill="#0F2537" />
-                        <Bar dataKey="remaining" name="Capacité libre" fill="#0D7377" />
+                        <Bar dataKey="current" name="Encadrements actuels" fill="#374A67" radius={[3, 3, 0, 0]} />
+                        <Bar dataKey="remaining" name="Capacité libre" fill="#0D6EFD" radius={[3, 3, 0, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
@@ -553,7 +793,7 @@ export const AdminDashboard: React.FC = () => {
                         <XAxis dataKey="skill" tick={{ fontSize: 10 }} angle={-25} textAnchor="end" height={70} />
                         <YAxis allowDecimals={false} />
                         <Tooltip />
-                        <Bar dataKey="count" name="Occurrences projets" fill="#214969" />
+                        <Bar dataKey="count" name="Occurrences projets" fill="#2BA6E0" />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
@@ -669,15 +909,15 @@ export const AdminDashboard: React.FC = () => {
               {/* Zero-Redesign CSV / Excel Integration Card */}
               <Card
                 title="Intégration sans refonte — Import / Export CSV (Excel du département)"
-                subtitle="Branchez directement vos fichiers CSV/Excel existants (sujets ou promotions d'étudiants) sans modifier les systèmes universitaires en place."
+                subtitle="Branchez directement vos fichiers CSV/Excel existants (sujets, étudiants ou enseignants) sans modifier les systèmes universitaires en place."
               >
-                <div className="grid gap-4 md:grid-cols-2">
+                <div className="grid gap-4 md:grid-cols-3">
                   <div className="rounded-[4px] border border-[#D8DEE6] bg-[#F8FAFC] p-4 text-xs space-y-2.5">
                     <div className="font-bold text-[#2C4B7C]">
-                      1. Importer une liste de sujets PFE (CSV / Excel)
+                      1. Sujets PFE (CSV / Excel)
                     </div>
                     <p className="text-slate-600">
-                      Importez en un clic les sujets proposés par les enseignants (séparateur <code>;</code> ou <code>,</code>). Les doublons sont automatiquement ignorés.
+                      Importez les sujets proposés par les enseignants (séparateur <code>;</code> ou <code>,</code>). Doublons ignorés.
                     </p>
                     <div className="flex flex-wrap items-center gap-2">
                       <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] bg-[#0D6EFD] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#0B5ED7]">
@@ -698,17 +938,17 @@ export const AdminDashboard: React.FC = () => {
                           handleDownloadCsv('/reporting/templates/topics.csv', 'modele_import_sujets_pfe.csv')
                         }
                       >
-                        <Download className="h-3.5 w-3.5" /> Modèle CSV Sujets
+                        <Download className="h-3.5 w-3.5" /> Modèle
                       </Button>
                     </div>
                   </div>
 
                   <div className="rounded-[4px] border border-[#D8DEE6] bg-[#F8FAFC] p-4 text-xs space-y-2.5">
                     <div className="font-bold text-[#2C4B7C]">
-                      2. Importer une promotion d&apos;étudiants (CSV / Excel)
+                      2. Promotion Étudiants (CSV)
                     </div>
                     <p className="text-slate-600">
-                      Intégrez rapidement une liste L3 / M2 depuis Excel sans ressaisie manuelle. Exports compatibles Excel UTF-8.
+                      Intégrez une liste L3 / M2 depuis Excel sans ressaisie manuelle (compatible UTF-8).
                     </p>
                     <div className="flex flex-wrap items-center gap-2">
                       <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] bg-[#374A67] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#2C3E57]">
@@ -732,7 +972,41 @@ export const AdminDashboard: React.FC = () => {
                           )
                         }
                       >
-                        <Download className="h-3.5 w-3.5" /> Modèle CSV Étudiants
+                        <Download className="h-3.5 w-3.5" /> Modèle
+                      </Button>
+                    </div>
+                  </div>
+
+                  <div className="rounded-[4px] border border-[#D8DEE6] bg-[#F8FAFC] p-4 text-xs space-y-2.5">
+                    <div className="font-bold text-[#2C4B7C]">
+                      3. Enseignants du Département (CSV)
+                    </div>
+                    <p className="text-slate-600">
+                      Importez grades, spécialités, compétences et capacités d&apos;encadrement / jury depuis Excel.
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] bg-[#1E6E43] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#165534]">
+                        <Upload className="h-3.5 w-3.5" />
+                        {importingCsv ? 'Import...' : 'Importer Enseignants (.csv)'}
+                        <input
+                          type="file"
+                          accept=".csv,text/csv"
+                          disabled={importingCsv}
+                          onChange={(e) => handleImportCsvFile('professors', e)}
+                          className="hidden"
+                        />
+                      </label>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() =>
+                          handleDownloadCsv(
+                            '/reporting/templates/professors.csv',
+                            'modele_import_enseignants_pfe.csv'
+                          )
+                        }
+                      >
+                        <Download className="h-3.5 w-3.5" /> Modèle
                       </Button>
                     </div>
                   </div>
@@ -838,8 +1112,8 @@ export const AdminDashboard: React.FC = () => {
             <div className="space-y-5">
               {/* Control Bar + Config */}
               <Card
-                title="Moteur d'Affectation Automatique des Jurys & Planification (Google OR-Tools CP-SAT)"
-                subtitle="Contraintes dures séparées de la fonction objectif pondérée, suivies d'une validation indépendante."
+                title="Affectation Automatique des Jurys & Planification des Soutenances"
+                subtitle="Affectation intelligente des commissions de jury, salles et créneaux sans conflit, suivie d'une validation indépendante."
                 actions={
                   <div className="flex flex-wrap gap-2">
                     <Button
@@ -853,7 +1127,7 @@ export const AdminDashboard: React.FC = () => {
                     </Button>
                     <Button disabled={solving} onClick={handleRunSolver}>
                       <Play className="h-4 w-4" />
-                      {solving ? 'Résolution OR-Tools...' : 'Lancer le solveur OR-Tools'}
+                      {solving ? 'Planification en cours...' : 'Lancer la planification automatique'}
                     </Button>
                   </div>
                 }
@@ -988,7 +1262,7 @@ export const AdminDashboard: React.FC = () => {
                 {!schedule || schedule.scheduled_defenses.length === 0 ? (
                   <EmptyState
                     title="Aucun planning généré pour le moment"
-                    description="Cliquez sur « Lancer le solveur OR-Tools » ci-dessus pour affecter automatiquement les jurys, salles et créneaux."
+                    description="Cliquez sur « Lancer la planification automatique » ci-dessus pour affecter automatiquement les jurys, salles et créneaux sans conflit."
                     action={<Button onClick={handleRunSolver}>Générer le planning maintenant</Button>}
                   />
                 ) : (
@@ -1045,10 +1319,17 @@ export const AdminDashboard: React.FC = () => {
 
               {/* Jury Workload Distribution Chart */}
               {schedule && schedule.workload_distribution.length > 0 && (
-                <Card title="Distribution de la charge de jurys par enseignant">
+                <Card
+                  title="Distribution de la charge de jurys — Top 15 enseignants"
+                  subtitle={`Affichage des 15 enseignants les plus mobilisés sur ${schedule.workload_distribution.length} membres éligibles`}
+                >
                   <div className="h-64">
                     <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={schedule.workload_distribution}>
+                      <BarChart
+                        data={[...schedule.workload_distribution]
+                          .sort((a, b) => b.assigned_jury_count - a.assigned_jury_count)
+                          .slice(0, 15)}
+                      >
                         <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                         <XAxis
                           dataKey="full_name"
@@ -1056,13 +1337,13 @@ export const AdminDashboard: React.FC = () => {
                           tickFormatter={(v: string) => v.replace(' [Fictif]', '')}
                           angle={-25}
                           textAnchor="end"
-                          height={70}
+                          height={75}
                         />
                         <YAxis allowDecimals={false} />
                         <Tooltip />
                         <Legend wrapperStyle={{ fontSize: 11 }} />
-                        <Bar dataKey="assigned_jury_count" name="Jurys affectés" fill="#0D7377" />
-                        <Bar dataKey="maximum_jury_capacity" name="Capacité maximale" fill="#CBD5E1" />
+                        <Bar dataKey="assigned_jury_count" name="Jurys affectés" fill="#0D7377" radius={[3, 3, 0, 0]} />
+                        <Bar dataKey="maximum_jury_capacity" name="Capacité maximale" fill="#CBD5E1" radius={[3, 3, 0, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
@@ -1380,12 +1661,12 @@ export const AdminDashboard: React.FC = () => {
               </div>
 
               <Card
-                title="Allocation Globale Étudiants–Encadrants (OR-Tools CP-SAT)"
-                subtitle="Prévisualise une affectation optimale pour les projets sans encadrant sans jamais écraser les accords déjà confirmés."
+                title="Allocation Intelligente Étudiants–Encadrants"
+                subtitle="Prévisualise une répartition optimale des projets sans encadrant selon l'analyse des compétences et la charge d'encadrement, sans jamais écraser les accords déjà confirmés."
                 actions={
                   <Button disabled={allocLoading} onClick={handlePreviewGlobalAllocation}>
-                    <Cpu className="h-4 w-4" />
-                    {allocLoading ? 'Calcul CP-SAT...' : 'Simuler une allocation globale'}
+                    <Sparkles className="h-4 w-4" />
+                    {allocLoading ? 'Analyse en cours...' : 'Simuler une allocation intelligente'}
                   </Button>
                 }
               >
@@ -1431,8 +1712,10 @@ export const AdminDashboard: React.FC = () => {
                           <Button variant="secondary" onClick={() => setAllocPreview(null)}>
                             Fermer la simulation
                           </Button>
-                          <Button onClick={handleConfirmGlobalAllocation}>
-                            Confirmer ces {allocPreview.suggestions.length} affectation(s)
+                          <Button disabled={confirmingAlloc} onClick={handleConfirmGlobalAllocation}>
+                            {confirmingAlloc
+                              ? 'Confirmation...'
+                              : `Confirmer ces ${allocPreview.suggestions.length} affectation(s)`}
                           </Button>
                         </div>
                       </>
@@ -1515,7 +1798,7 @@ export const AdminDashboard: React.FC = () => {
                 {allEvaluations.length === 0 ? (
                   <EmptyState
                     title="Aucune soutenance planifiée à évaluer"
-                    description="Générez d'abord le planning des jurys via OR-Tools dans l'onglet « Jurys (OR-Tools) »."
+                    description="Générez d'abord le planning des soutenances dans l'onglet « Jurys & Planification »."
                   />
                 ) : (
                   <div className="overflow-x-auto rounded-[4px] border border-[#D8DEE6]">
@@ -1584,6 +1867,550 @@ export const AdminDashboard: React.FC = () => {
                               ) : (
                                 <span className="text-[11px] text-slate-400">Attente notes jury</span>
                               )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </Card>
+
+              {/* Evaluation & Grade Audit History */}
+              <Card
+                title={`Historique des modifications — Notes & Grille (${gradeAuditLogs.length})`}
+                subtitle="Traçabilité complète (Audit Log) : le responsable du département ne peut jamais modifier silencieusement la note d'un enseignant."
+                actions={
+                  <Badge variant="navy">
+                    <History className="mr-1 h-3 w-3" /> Audit immuable actif
+                  </Badge>
+                }
+              >
+                {gradeAuditLogs.length === 0 ? (
+                  <EmptyState
+                    title="Aucune modification enregistrée sur les évaluations"
+                    description="Chaque saisie de note par un membre du jury, modification de la grille ou publication officielle apparaîtra ici avec son auteur et son horodatage."
+                  />
+                ) : (
+                  <div className="overflow-x-auto rounded-[4px] border border-[#D8DEE6]">
+                    <table className="w-full border-collapse text-left text-xs">
+                      <thead>
+                        <tr className="univ-table-head text-white">
+                          <th className="p-2.5">Date &amp; Heure</th>
+                          <th className="p-2.5">Auteur</th>
+                          <th className="p-2.5">Action</th>
+                          <th className="p-2.5">Détails</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#D8DEE6]">
+                        {gradeAuditLogs.map((log, idx) => (
+                          <tr key={log.id} className={idx % 2 === 0 ? 'bg-[#EFEFEF]/60' : 'bg-white'}>
+                            <td className="p-2.5 whitespace-nowrap font-mono text-[11px] text-slate-600">
+                              {new Date(log.created_at).toLocaleString('fr-FR')}
+                            </td>
+                            <td className="p-2.5 font-semibold text-[#2C4B7C]">
+                              {cleanDisplayName(log.user_name)}
+                              <span className="ml-1.5 text-[10px] font-normal text-slate-500">
+                                ({log.user_role})
+                              </span>
+                            </td>
+                            <td className="p-2.5">
+                              <Badge
+                                variant={
+                                  log.action === 'DEFENSE_RESULT_APPROVED'
+                                    ? 'green'
+                                    : log.action === 'EVALUATION_RUBRIC_UPDATED'
+                                    ? 'amber'
+                                    : 'teal'
+                                }
+                              >
+                                {log.action}
+                              </Badge>
+                            </td>
+                            <td className="p-2.5 font-mono text-[11px] text-slate-600">
+                              {log.details ? JSON.stringify(log.details) : '—'}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </Card>
+            </div>
+          )}
+
+          {/* TAB: RAPPORTS (PILOTAGE -> OFFICIAL EXPORTS & CSV INTEGRATION) */}
+          {activeTab === 'reports' && (
+            <div className="space-y-5">
+              <Card
+                title="Exports officiels du département (Format CSV / Excel)"
+                subtitle="Téléchargez instantanément les documents prêts pour l'affichage départemental et les procès-verbaux."
+              >
+                <div className="grid gap-4 md:grid-cols-3">
+                  <div className="rounded-[6px] border border-[#D8DEE6] bg-[#F8FAFC] p-4 flex flex-col justify-between gap-3">
+                    <div>
+                      <div className="text-sm font-bold text-[#2C4B7C]">Planning des Soutenances</div>
+                      <p className="mt-1 text-xs text-slate-600">
+                        Dates, créneaux horaires, salles, projets, étudiants, encadrants et commissions de jury.
+                      </p>
+                    </div>
+                    <Button
+                      size="sm"
+                      onClick={() =>
+                        handleDownloadCsv('/reporting/schedule.csv', 'planning_soutenances_pfe.csv')
+                      }
+                    >
+                      <Download className="h-3.5 w-3.5" /> Télécharger le planning (CSV)
+                    </Button>
+                  </div>
+
+                  <div className="rounded-[6px] border border-[#D8DEE6] bg-[#F8FAFC] p-4 flex flex-col justify-between gap-3">
+                    <div>
+                      <div className="text-sm font-bold text-[#2C4B7C]">Synthèse des Encadrements</div>
+                      <p className="mt-1 text-xs text-slate-600">
+                        Répartition des charges d&apos;encadrement et de jurys par enseignant, spécialités et disponibilités.
+                      </p>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() =>
+                        handleDownloadCsv(
+                          '/reporting/supervision-summary.csv',
+                          'synthese_encadrements_pfe.csv'
+                        )
+                      }
+                    >
+                      <Download className="h-3.5 w-3.5" /> Exporter la synthèse (CSV)
+                    </Button>
+                  </div>
+
+                  <div className="rounded-[6px] border border-[#D8DEE6] bg-[#F8FAFC] p-4 flex flex-col justify-between gap-3">
+                    <div>
+                      <div className="text-sm font-bold text-[#2C4B7C]">Procès-Verbal des Notes</div>
+                      <p className="mt-1 text-xs text-slate-600">
+                        Notes moyennes pondérées, mentions officielles et statut de validation départementale.
+                      </p>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() =>
+                        handleDownloadCsv('/reporting/grades.csv', 'pv_notes_soutenances_pfe.csv')
+                      }
+                    >
+                      <Download className="h-3.5 w-3.5" /> Exporter le PV Notes (CSV)
+                    </Button>
+                  </div>
+                </div>
+              </Card>
+
+              <Card
+                title="Importation directe depuis Excel / CSV (Sans refonte)"
+                subtitle="Importez en un clic les listes officielles du département (sujets, promotions étudiantes ou enseignants)."
+              >
+                <div className="grid gap-4 md:grid-cols-3">
+                  <div className="rounded-[6px] border border-[#D8DEE6] bg-[#F8FAFC] p-4 text-xs space-y-2.5">
+                    <div className="font-bold text-[#2C4B7C]">1. Sujets PFE (.csv)</div>
+                    <p className="text-slate-600">
+                      Séparateur <code>;</code> ou <code>,</code>, UTF-8, doublons ignorés automatiquement.
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-[5px] bg-[#0D6EFD] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#0B5ED7]">
+                        <Upload className="h-3.5 w-3.5" />
+                        {importingCsv ? 'Import...' : 'Importer Sujets'}
+                        <input
+                          type="file"
+                          accept=".csv,text/csv"
+                          disabled={importingCsv}
+                          onChange={(e) => handleImportCsvFile('topics', e)}
+                          className="hidden"
+                        />
+                      </label>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() =>
+                          handleDownloadCsv('/reporting/templates/topics.csv', 'modele_import_sujets_pfe.csv')
+                        }
+                      >
+                        <Download className="h-3.5 w-3.5" /> Modèle
+                      </Button>
+                    </div>
+                  </div>
+
+                  <div className="rounded-[6px] border border-[#D8DEE6] bg-[#F8FAFC] p-4 text-xs space-y-2.5">
+                    <div className="font-bold text-[#2C4B7C]">2. Étudiants (.csv)</div>
+                    <p className="text-slate-600">
+                      Importez une promotion L3 / M2 complète avec spécialités et compétences.
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-[5px] bg-[#374A67] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#2C3E57]">
+                        <Upload className="h-3.5 w-3.5" />
+                        {importingCsv ? 'Import...' : 'Importer Étudiants'}
+                        <input
+                          type="file"
+                          accept=".csv,text/csv"
+                          disabled={importingCsv}
+                          onChange={(e) => handleImportCsvFile('students', e)}
+                          className="hidden"
+                        />
+                      </label>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() =>
+                          handleDownloadCsv(
+                            '/reporting/templates/students.csv',
+                            'modele_import_etudiants_pfe.csv'
+                          )
+                        }
+                      >
+                        <Download className="h-3.5 w-3.5" /> Modèle
+                      </Button>
+                    </div>
+                  </div>
+
+                  <div className="rounded-[6px] border border-[#D8DEE6] bg-[#F8FAFC] p-4 text-xs space-y-2.5">
+                    <div className="font-bold text-[#2C4B7C]">3. Enseignants (.csv)</div>
+                    <p className="text-slate-600">
+                      Grades, spécialisations, domaines d&apos;expertise et capacités d&apos;encadrement / jury.
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-[5px] bg-[#1E6E43] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#165534]">
+                        <Upload className="h-3.5 w-3.5" />
+                        {importingCsv ? 'Import...' : 'Importer Enseignants'}
+                        <input
+                          type="file"
+                          accept=".csv,text/csv"
+                          disabled={importingCsv}
+                          onChange={(e) => handleImportCsvFile('professors', e)}
+                          className="hidden"
+                        />
+                      </label>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() =>
+                          handleDownloadCsv(
+                            '/reporting/templates/professors.csv',
+                            'modele_import_enseignants_pfe.csv'
+                          )
+                        }
+                      >
+                        <Download className="h-3.5 w-3.5" /> Modèle
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              </Card>
+            </div>
+          )}
+
+          {/* TAB: PARAMÈTRES ACADÉMIQUES (CONFIGURATION) */}
+          {activeTab === 'settings' && (
+            <div className="grid gap-5 lg:grid-cols-12">
+              <div className="lg:col-span-8">
+                <Card
+                  title="Paramètres Académiques Configurables"
+                  subtitle="Définissez librement les règles propres à votre département et à la campagne PFE en cours. Toute modification est journalisée."
+                >
+                  <form onSubmit={handleSaveAcademicSettings} className="space-y-4">
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <div>
+                        <label className="label-field">Année universitaire *</label>
+                        <input
+                          required
+                          value={acadYear}
+                          onChange={(e) => setAcadYear(e.target.value)}
+                          placeholder="Ex. 2026/2027"
+                          className="input-field"
+                        />
+                      </div>
+                      <div>
+                        <label className="label-field">Nom du département *</label>
+                        <input
+                          required
+                          value={deptName}
+                          onChange={(e) => setDeptName(e.target.value)}
+                          placeholder="Ex. Département d'Informatique"
+                          className="input-field"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="label-field">
+                        Spécialités / Parcours ouverts (séparés par des virgules) *
+                      </label>
+                      <textarea
+                        required
+                        rows={2}
+                        value={specsText}
+                        onChange={(e) => setSpecsText(e.target.value)}
+                        placeholder="Ex. Licence 3 — ISIL, Licence 3 — SI, Master 2 — IA, Master 2 — Sécurité"
+                        className="input-field"
+                      />
+                    </div>
+
+                    <div className="grid gap-4 sm:grid-cols-3">
+                      <div>
+                        <label className="label-field">Étudiants min / groupe</label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={5}
+                          value={minGroupSize}
+                          onChange={(e) => setMinGroupSize(Number(e.target.value))}
+                          className="input-field"
+                        />
+                      </div>
+                      <div>
+                        <label className="label-field">Étudiants max / groupe</label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={6}
+                          value={maxGroupSize}
+                          onChange={(e) => setMaxGroupSize(Number(e.target.value))}
+                          className="input-field"
+                        />
+                      </div>
+                      <div>
+                        <label className="label-field">Projets max / encadrant</label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={20}
+                          value={maxProjPerSup}
+                          onChange={(e) => setMaxProjPerSup(Number(e.target.value))}
+                          className="input-field"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <div>
+                        <label className="label-field">Composition officielle du jury *</label>
+                        <input
+                          required
+                          value={juryCompText}
+                          onChange={(e) => setJuryCompText(e.target.value)}
+                          placeholder="PRESIDENT, EXAMINER"
+                          className="input-field"
+                        />
+                        <p className="mt-1 text-[11px] text-slate-500">
+                          Exemples : <code>PRESIDENT, EXAMINER</code> ou{' '}
+                          <code>PRESIDENT, EXAMINER, RAPPORTEUR</code>
+                        </p>
+                      </div>
+                      <div>
+                        <label className="label-field">Durée d&apos;une soutenance (minutes)</label>
+                        <input
+                          type="number"
+                          min={15}
+                          max={120}
+                          step={5}
+                          value={defenseDuration}
+                          onChange={(e) => setDefenseDuration(Number(e.target.value))}
+                          className="input-field"
+                        />
+                        <p className="mt-1 text-[11px] text-slate-500">
+                          Plage recommandée : 30 à 60 minutes.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="rounded-[6px] border border-[#D8DEE6] bg-[#F8FAFC] p-4 space-y-2.5">
+                      <div className="text-xs font-bold text-[#2C4B7C]">
+                        Politiques pédagogiques et d&apos;intégrité actives
+                      </div>
+                      <label className="flex items-center gap-2.5 text-xs text-slate-700 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={sameSpecTeam}
+                          onChange={(e) => setSameSpecTeam(e.target.checked)}
+                          className="h-4 w-4 accent-[#0D6EFD]"
+                        />
+                        Imposer la même spécialité et le même niveau au sein d&apos;un groupe (Binôme/Trinôme)
+                      </label>
+                      <label className="flex items-center gap-2.5 text-xs text-slate-700 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={supOnlyProgress}
+                          onChange={(e) => setSupOnlyProgress(e.target.checked)}
+                          className="h-4 w-4 accent-[#0D6EFD]"
+                        />
+                        Réserver la définition du pourcentage d&apos;avancement du mémoire à l&apos;encadrant
+                      </label>
+                      <label className="flex items-center gap-2.5 text-xs text-slate-700 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={adminReadonlyPed}
+                          onChange={(e) => setAdminReadonlyPed(e.target.checked)}
+                          className="h-4 w-4 accent-[#0D6EFD]"
+                        />
+                        Maintenir le responsable du département en lecture seule sur les tâches et échanges étudiant–encadrant
+                      </label>
+                      <label className="flex items-center gap-2.5 text-xs text-slate-700 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={auditGrades}
+                          onChange={(e) => setAuditGrades(e.target.checked)}
+                          className="h-4 w-4 accent-[#0D6EFD]"
+                        />
+                        Journaliser obligatoirement chaque saisie, révision ou validation de note dans l&apos;Audit Log
+                      </label>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => setActiveTab('evaluations')}
+                      >
+                        Configurer la grille d&apos;évaluation (100%)
+                      </Button>
+                      <Button type="submit" disabled={savingSettings}>
+                        {savingSettings ? 'Enregistrement...' : 'Enregistrer les paramètres académiques'}
+                      </Button>
+                    </div>
+                  </form>
+                </Card>
+              </div>
+
+              <div className="space-y-4 lg:col-span-4">
+                <Card title="Résumé de la configuration active">
+                  <dl className="space-y-2.5 text-xs">
+                    <div className="flex justify-between border-b border-slate-100 pb-2">
+                      <dt className="text-slate-500">Année universitaire</dt>
+                      <dd className="font-bold text-[#2C4B7C]">{acadYear}</dd>
+                    </div>
+                    <div className="flex justify-between border-b border-slate-100 pb-2">
+                      <dt className="text-slate-500">Département</dt>
+                      <dd className="font-semibold text-[#223247] text-right">{deptName}</dd>
+                    </div>
+                    <div className="flex justify-between border-b border-slate-100 pb-2">
+                      <dt className="text-slate-500">Taille des groupes</dt>
+                      <dd className="font-semibold text-[#223247]">
+                        {minGroupSize} à {maxGroupSize} étudiant(s)
+                      </dd>
+                    </div>
+                    <div className="flex justify-between border-b border-slate-100 pb-2">
+                      <dt className="text-slate-500">Max projets / encadrant</dt>
+                      <dd className="font-semibold text-[#223247]">{maxProjPerSup}</dd>
+                    </div>
+                    <div className="flex justify-between border-b border-slate-100 pb-2">
+                      <dt className="text-slate-500">Durée soutenance</dt>
+                      <dd className="font-semibold text-[#223247]">{defenseDuration} min</dd>
+                    </div>
+                    <div className="flex justify-between">
+                      <dt className="text-slate-500">Critères d&apos;évaluation</dt>
+                      <dd className="font-semibold text-[#0D6EFD]">
+                        {rubricCriteria.length} critères (100%)
+                      </dd>
+                    </div>
+                  </dl>
+                </Card>
+              </div>
+            </div>
+          )}
+
+          {/* TAB: RÈGLES & PERMISSIONS (RBAC MATRIX + GLOBAL AUDIT LOG) */}
+          {activeTab === 'permissions' && (
+            <div className="space-y-5">
+              <div className="flex items-start gap-3 rounded-[6px] border border-[#B6D4FE] border-l-4 border-l-[#0D6EFD] bg-[#EFF6FF] p-4 text-xs text-[#1E3A5F]">
+                <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[#0D6EFD]" />
+                <div>
+                  <div className="font-bold text-[#2C4B7C]">
+                    Principe d&apos;intégrité académique &amp; traçabilité stricte
+                  </div>
+                  <p className="mt-1 leading-relaxed">
+                    Le responsable du département supervise et valide le cycle PFE sans jamais pouvoir
+                    modifier silencieusement la note saisie par un enseignant du jury ni interférer dans
+                    les tâches pédagogiques quotidiennes. Toute action sensible (validation de résultat,
+                    changement de paramètres ou de grille) est horodatée dans le journal d&apos;audit.
+                  </p>
+                </div>
+              </div>
+
+              <Card
+                title="Matrice officielle des responsabilités et permissions (RBAC)"
+                subtitle="Séparation stricte entre Étudiant, Enseignant et Responsable du département."
+              >
+                <div className="overflow-x-auto rounded-[4px] border border-[#D8DEE6]">
+                  <table className="w-full border-collapse text-left text-xs">
+                    <thead>
+                      <tr className="univ-table-head text-white">
+                        <th className="p-3">Opération</th>
+                        <th className="p-3">Étudiant</th>
+                        <th className="p-3">Enseignant (Encadrant / Jury)</th>
+                        <th className="p-3">Responsable du département</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#D8DEE6]">
+                      {[
+                        ['Proposer un projet / sujet', 'Oui (idée personnelle)', 'Oui (catalogue sujets)', 'Oui (import & validation)'],
+                        ['Choisir un groupe', 'Oui (création & invitation)', 'Non', 'Gestion & validation'],
+                        ['Choisir un encadrant', 'Demande', 'Accepter / Refuser', 'Validation & répartition'],
+                        ['Suivi du projet (7 étapes)', 'Son projet (livrables)', 'Ses projets (avancement %)', 'Tous les projets (lecture seule pédagogique)'],
+                        ['Formation du jury', 'Non', 'Participation selon rôle', 'Responsable de l’affectation'],
+                        ['Saisie des notes (/20)', 'Non', 'Selon son rôle dans le jury', 'Contrôle & validation (sans édition silencieuse)'],
+                        ['Publication des résultats', 'Consultation après publication', 'Consultation selon rôle', 'Approbation & publication officielle'],
+                      ].map(([op, st, pr, ad], idx) => (
+                        <tr key={op} className={idx % 2 === 0 ? 'bg-[#EFEFEF]/60' : 'bg-white'}>
+                          <td className="p-3 font-bold text-[#2C4B7C]">{op}</td>
+                          <td className="p-3 text-slate-700">{st}</td>
+                          <td className="p-3 text-slate-700">{pr}</td>
+                          <td className="p-3 font-medium text-[#223247]">{ad}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </Card>
+
+              <Card
+                title={`Journal d'Audit Global du Département (${auditLogs.length} dernières actions)`}
+                subtitle="Historique vérifiable des décisions, validations, affectations et changements de configuration."
+              >
+                {auditLogs.length === 0 ? (
+                  <EmptyState
+                    title="Journal d'audit vide"
+                    description="Les événements système et administratifs apparaîtront ici automatiquement."
+                  />
+                ) : (
+                  <div className="overflow-x-auto rounded-[4px] border border-[#D8DEE6]">
+                    <table className="w-full border-collapse text-left text-xs">
+                      <thead>
+                        <tr className="univ-table-head text-white">
+                          <th className="p-2.5">Date &amp; Heure</th>
+                          <th className="p-2.5">Utilisateur</th>
+                          <th className="p-2.5">Action</th>
+                          <th className="p-2.5">Entité</th>
+                          <th className="p-2.5">Détails</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#D8DEE6]">
+                        {auditLogs.map((log, idx) => (
+                          <tr key={log.id} className={idx % 2 === 0 ? 'bg-[#EFEFEF]/50' : 'bg-white'}>
+                            <td className="p-2.5 whitespace-nowrap font-mono text-[11px] text-slate-600">
+                              {new Date(log.created_at).toLocaleString('fr-FR')}
+                            </td>
+                            <td className="p-2.5 font-semibold text-[#2C4B7C]">
+                              {cleanDisplayName(log.user_name)}
+                            </td>
+                            <td className="p-2.5">
+                              <Badge variant="navy">{log.action}</Badge>
+                            </td>
+                            <td className="p-2.5 text-slate-600">
+                              {log.entity_type}
+                              {log.entity_id ? ` #${log.entity_id}` : ''}
+                            </td>
+                            <td className="p-2.5 font-mono text-[11px] text-slate-500 max-w-md truncate">
+                              {log.details ? JSON.stringify(log.details) : '—'}
                             </td>
                           </tr>
                         ))}
