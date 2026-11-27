@@ -1,0 +1,1298 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+  BookPlus,
+  Calendar,
+  Check,
+  Compass,
+  ExternalLink,
+  FolderCheck,
+  Inbox,
+  LayoutDashboard,
+  SlidersHorizontal,
+  Sparkles,
+  X,
+} from 'lucide-react';
+import { api, extractErrorMessage } from '../../api/client';
+import { useAuth } from '../../context/AuthContext';
+import { AppShell, NavItem } from '../../components/layout/AppShell';
+import {
+  AlertBanner,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  Modal,
+  Spinner,
+  statusBadgeVariant,
+} from '../../components/ui';
+import { t } from '../../i18n/fr';
+import { ProfessorProfile, ProjectTopicItem, SupervisionRequestItem } from '../../types';
+
+export const ProfessorDashboard: React.FC = () => {
+  const navigate = useNavigate();
+  const { user, refreshNotifications } = useAuth();
+  const [activeTab, setActiveTab] = useState('overview');
+  const [loading, setLoading] = useState(true);
+  const [banner, setBanner] = useState<{ type: 'success' | 'error' | 'info'; message: string } | null>(null);
+
+  const [profile, setProfile] = useState<ProfessorProfile | null>(null);
+  const [requests, setRequests] = useState<SupervisionRequestItem[]>([]);
+  const [supervised, setSupervised] = useState<any[]>([]);
+  const [topics, setTopics] = useState<ProjectTopicItem[]>([]);
+  const [publicProjects, setPublicProjects] = useState<any[]>([]);
+  const [availabilitySlots, setAvailabilitySlots] = useState<any[]>([]);
+  const [juryAssignments, setJuryAssignments] = useState<any[]>([]);
+  const [rubric, setRubric] = useState<{ key: string; label: string; weight: number }[]>([]);
+
+  // Supervisor revision feedback modal
+  const [revisionTarget, setRevisionTarget] = useState<{ projectId: number; milestone: any } | null>(null);
+  const [revisionFeedback, setRevisionFeedback] = useState('');
+
+  // Jury member evaluation rubric modal
+  const [evalTarget, setEvalTarget] = useState<any | null>(null);
+  const [evalScores, setEvalScores] = useState<Record<string, number>>({});
+  const [evalComments, setEvalComments] = useState('');
+  const [savingEval, setSavingEval] = useState(false);
+
+  // Request decision modal
+  const [decisionTarget, setDecisionTarget] = useState<{
+    req: SupervisionRequestItem;
+    action: 'accept' | 'reject';
+  } | null>(null);
+  const [decisionNote, setDecisionNote] = useState('');
+  const [processingDecision, setProcessingDecision] = useState(false);
+
+  // Publish topic form
+  const [topicTitle, setTopicTitle] = useState('');
+  const [topicDesc, setTopicDesc] = useState('');
+  const [topicDomain, setTopicDomain] = useState('Intelligence Artificielle');
+  const [topicSkills, setTopicSkills] = useState('');
+  const [topicTech, setTopicTech] = useState('');
+  const [topicObj, setTopicObj] = useState('');
+  const [topicDifficulty, setTopicDifficulty] = useState('Intermédiaire');
+  const [topicCapacity, setTopicCapacity] = useState(1);
+
+  // Bidirectional interest modal
+  const [interestTarget, setInterestTarget] = useState<any | null>(null);
+  const [interestMsg, setInterestMsg] = useState('');
+  const [discoverDomain, setDiscoverDomain] = useState('');
+  const [discoverSkill, setDiscoverSkill] = useState('');
+
+  // Profile edit fields
+  const [editSpec, setEditSpec] = useState('');
+  const [editSkills, setEditSkills] = useState('');
+  const [editLangs, setEditLangs] = useState('');
+  const [editFrameworks, setEditFrameworks] = useState('');
+  const [editResearch, setEditResearch] = useState('');
+  const [editMaxSup, setEditMaxSup] = useState(4);
+  const [editMaxJury, setEditMaxJury] = useState(5);
+  const [editAvail, setEditAvail] = useState(true);
+
+  const loadAll = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [profRes, reqRes, supRes, topRes, pubRes, avRes, juryRes, rubRes] = await Promise.all([
+        api.get<ProfessorProfile>('/professors/me'),
+        api.get<SupervisionRequestItem[]>('/supervision-requests'),
+        api.get('/professors/me/supervised-projects'),
+        api.get<ProjectTopicItem[]>('/topics?only_open=false'),
+        api.get('/professors/discover-projects'),
+        api.get('/professors/me/availability'),
+        api.get('/evaluations/my-jury-assignments'),
+        api.get('/evaluations/rubric'),
+      ]);
+      const p = profRes.data;
+      setProfile(p);
+      setEditSpec(p.academic_specialization);
+      setEditSkills(p.technical_skills.join(', '));
+      setEditLangs(p.programming_languages.join(', '));
+      setEditFrameworks(p.frameworks.join(', '));
+      setEditResearch(p.research_interests.join(', '));
+      setEditMaxSup(p.maximum_supervision_capacity);
+      setEditMaxJury(p.maximum_jury_capacity);
+      setEditAvail(p.availability);
+
+      setRequests(reqRes.data);
+      setSupervised(supRes.data);
+      setTopics(topRes.data.filter((tp) => tp.professor_id === p.id));
+      setPublicProjects(pubRes.data);
+      setAvailabilitySlots(avRes.data);
+      setJuryAssignments(juryRes.data || []);
+      setRubric(rubRes.data?.criteria || []);
+    } catch (err) {
+      setBanner({ type: 'error', message: extractErrorMessage(err) });
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadAll();
+  }, [loadAll]);
+
+  const handleDecision = async () => {
+    if (!decisionTarget) return;
+    setProcessingDecision(true);
+    try {
+      const endpoint =
+        decisionTarget.action === 'accept'
+          ? `/supervision-requests/${decisionTarget.req.id}/accept`
+          : `/supervision-requests/${decisionTarget.req.id}/reject`;
+      await api.post(endpoint, { note: decisionNote.trim() || undefined });
+      setBanner({
+        type: 'success',
+        message:
+          decisionTarget.action === 'accept'
+            ? `Demande acceptée ! Le projet « ${decisionTarget.req.project_title} » vous est désormais attribué et votre capacité a été mise à jour.`
+            : `Demande refusée pour « ${decisionTarget.req.project_title} ».`,
+      });
+      setDecisionTarget(null);
+      setDecisionNote('');
+      await loadAll();
+      await refreshNotifications();
+    } catch (err) {
+      setBanner({ type: 'error', message: extractErrorMessage(err) });
+    } finally {
+      setProcessingDecision(false);
+    }
+  };
+
+  const handleCreateTopic = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const csv = (v: string) =>
+      v
+        .split(',')
+        .map((x) => x.trim())
+        .filter(Boolean);
+    try {
+      await api.post('/topics', {
+        title: topicTitle,
+        description: topicDesc,
+        domain: topicDomain,
+        required_skills: csv(topicSkills),
+        required_technologies: csv(topicTech),
+        expected_objectives: topicObj,
+        difficulty_level: topicDifficulty,
+        available_capacity: Number(topicCapacity),
+      });
+      setBanner({ type: 'success', message: 'Nouveau sujet PFE publié dans le catalogue.' });
+      setTopicTitle('');
+      setTopicDesc('');
+      setTopicSkills('');
+      setTopicTech('');
+      setTopicObj('');
+      await loadAll();
+    } catch (err) {
+      setBanner({ type: 'error', message: extractErrorMessage(err) });
+    }
+  };
+
+  const handleExpressInterest = async () => {
+    if (!interestTarget) return;
+    try {
+      await api.post(`/professors/projects/${interestTarget.id}/interest`, {
+        message:
+          interestMsg.trim() ||
+          `Votre projet « ${interestTarget.title} » correspond à mes axes de recherche. Je serais ravi d'en discuter.`,
+      });
+      setBanner({
+        type: 'success',
+        message: `Manifestation d'intérêt envoyée à ${interestTarget.student_display_name}.`,
+      });
+      setInterestTarget(null);
+      setInterestMsg('');
+      await loadAll();
+    } catch (err) {
+      setBanner({ type: 'error', message: extractErrorMessage(err) });
+    }
+  };
+
+  const handleSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const csv = (v: string) =>
+      v
+        .split(',')
+        .map((x) => x.trim())
+        .filter(Boolean);
+    try {
+      await api.put('/professors/me', {
+        academic_specialization: editSpec,
+        technical_skills: csv(editSkills),
+        programming_languages: csv(editLangs),
+        frameworks: csv(editFrameworks),
+        research_interests: csv(editResearch),
+        maximum_supervision_capacity: Number(editMaxSup),
+        maximum_jury_capacity: Number(editMaxJury),
+        availability: editAvail,
+      });
+      setBanner({ type: 'success', message: 'Profil enseignant mis à jour.' });
+      await loadAll();
+    } catch (err) {
+      setBanner({ type: 'error', message: extractErrorMessage(err) });
+    }
+  };
+
+  const handleToggleAvailabilitySlot = async (slot: any) => {
+    try {
+      await api.put('/professors/me/availability', [
+        {
+          date: slot.date,
+          start_time: `${slot.start_time}:00`,
+          end_time: `${slot.end_time}:00`,
+          is_available: !slot.is_available,
+        },
+      ]);
+      await loadAll();
+    } catch (err) {
+      setBanner({ type: 'error', message: extractErrorMessage(err) });
+    }
+  };
+
+  const handleToggleDefenseEligible = async (proj: any) => {
+    try {
+      const nextEligible = !proj.defense_eligible;
+      await api.patch(`/projects/${proj.id}/status`, {
+        status: nextEligible ? 'READY_FOR_DEFENSE' : 'IN_PROGRESS',
+        defense_eligible: nextEligible,
+      });
+      setBanner({
+        type: 'success',
+        message: nextEligible
+          ? `Projet « ${proj.title} » marqué prêt pour la soutenance.`
+          : `Projet « ${proj.title} » repassé en cours.`,
+      });
+      await loadAll();
+    } catch (err) {
+      setBanner({ type: 'error', message: extractErrorMessage(err) });
+    }
+  };
+
+  const handleApproveMilestone = async (projectId: number, milestoneId: number) => {
+    try {
+      await api.patch(`/projects/${projectId}/milestones/${milestoneId}`, {
+        status: 'APPROVED',
+        progress_pct: 100,
+        professor_feedback: 'Validé par l’encadrant.',
+      });
+      setBanner({ type: 'success', message: 'Étape validée (100%).' });
+      await loadAll();
+    } catch (err) {
+      setBanner({ type: 'error', message: extractErrorMessage(err) });
+    }
+  };
+
+  const handleRequestRevision = async () => {
+    if (!revisionTarget) return;
+    try {
+      await api.patch(
+        `/projects/${revisionTarget.projectId}/milestones/${revisionTarget.milestone.id}`,
+        {
+          status: 'REVISION_REQUESTED',
+          professor_feedback: revisionFeedback.trim() || 'Révision demandée par l’encadrant.',
+        }
+      );
+      setBanner({ type: 'info', message: 'Étape renvoyée à l’étudiant pour révision.' });
+      setRevisionTarget(null);
+      setRevisionFeedback('');
+      await loadAll();
+    } catch (err) {
+      setBanner({ type: 'error', message: extractErrorMessage(err) });
+    }
+  };
+
+  const openEvaluationModal = (item: any) => {
+    setEvalTarget(item);
+    const initial: Record<string, number> = {};
+    rubric.forEach((c) => {
+      initial[c.key] = item.my_evaluation?.criteria_scores?.[c.key] ?? 14;
+    });
+    setEvalScores(initial);
+    setEvalComments(item.my_evaluation?.comments || '');
+  };
+
+  const handleSaveEvaluation = async () => {
+    if (!evalTarget) return;
+    setSavingEval(true);
+    try {
+      const res = await api.post(`/evaluations/projects/${evalTarget.project_id}`, {
+        criteria_scores: evalScores,
+        comments: evalComments,
+      });
+      setBanner({
+        type: 'success',
+        message: `Évaluation enregistrée (${res.data.weighted_score}/20) en tant que ${t.juryRole[evalTarget.jury_role] || evalTarget.jury_role}.`,
+      });
+      setEvalTarget(null);
+      await loadAll();
+    } catch (err) {
+      setBanner({ type: 'error', message: extractErrorMessage(err) });
+    } finally {
+      setSavingEval(false);
+    }
+  };
+
+  const computedPreviewScore = rubric.reduce((acc, c) => {
+    const val = Number(evalScores[c.key] ?? 0);
+    return acc + (val * c.weight) / 100;
+  }, 0);
+
+  const pendingRequests = requests.filter((r) => r.status === 'PENDING');
+  const filteredPublicProjects = publicProjects.filter((p) => {
+    if (discoverDomain && !p.domain.toLowerCase().includes(discoverDomain.toLowerCase())) return false;
+    if (
+      discoverSkill &&
+      ![...p.extracted_skills, ...p.preferred_technologies].some((s: string) =>
+        s.toLowerCase().includes(discoverSkill.toLowerCase())
+      )
+    )
+      return false;
+    return true;
+  });
+
+  const navItems: NavItem[] = [
+    { id: 'overview', label: 'Accueil', icon: <LayoutDashboard className="h-4 w-4" /> },
+    { id: 'requests', label: "Demandes", icon: <Inbox className="h-4 w-4" />, badge: pendingRequests.length },
+    { id: 'supervised', label: 'Encadrement (7 étapes)', icon: <FolderCheck className="h-4 w-4" />, badge: supervised.length },
+    { id: 'juries', label: 'Mes Jurys & Notes', icon: <Check className="h-4 w-4" />, badge: juryAssignments.length },
+    { id: 'topics', label: 'Mes sujets', icon: <BookPlus className="h-4 w-4" /> },
+    { id: 'discover', label: 'Idées étudiantes', icon: <Compass className="h-4 w-4" /> },
+    { id: 'profile', label: 'Profil', icon: <SlidersHorizontal className="h-4 w-4" /> },
+  ];
+
+  const capPct =
+    profile && profile.maximum_supervision_capacity > 0
+      ? Math.round((profile.current_supervision_count / profile.maximum_supervision_capacity) * 100)
+      : 0;
+
+  return (
+    <AppShell
+      navItems={navItems}
+      activeTab={activeTab}
+      onSelectTab={setActiveTab}
+      pageTitle="Espace Enseignant — PFE CONNECT"
+      pageSubtitle={`${user?.full_name || ''} · ${profile?.academic_specialization || ''}`}
+    >
+      {banner && (
+        <AlertBanner type={banner.type} message={banner.message} onDismiss={() => setBanner(null)} />
+      )}
+
+      {loading || !profile ? (
+        <Spinner label="Chargement de votre espace enseignant..." />
+      ) : (
+        <>
+          {/* OVERVIEW */}
+          {activeTab === 'overview' && (
+            <div className="space-y-5">
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <Card>
+                  <div className="text-xs font-medium uppercase text-slate-500">Charge d&apos;encadrement</div>
+                  <div className="mt-2 text-2xl font-bold text-[#2C4B7C]">
+                    {profile.current_supervision_count} / {profile.maximum_supervision_capacity}
+                  </div>
+                  <div className="mt-2 h-1.5 w-full rounded bg-slate-200">
+                    <div
+                      className={`h-full rounded ${capPct >= 100 ? 'bg-red-600' : 'bg-[#0D6EFD]'}`}
+                      style={{ width: `${Math.min(100, capPct)}%` }}
+                    />
+                  </div>
+                  <div className="mt-1 text-xs text-slate-500">
+                    {profile.remaining_capacity} place(s) restante(s)
+                  </div>
+                </Card>
+
+                <Card>
+                  <div className="text-xs font-medium uppercase text-slate-500">Demandes en attente</div>
+                  <div className="mt-2 text-2xl font-bold text-amber-700">{pendingRequests.length}</div>
+                  <div className="mt-1 text-xs text-slate-500">À examiner</div>
+                </Card>
+
+                <Card>
+                  <div className="text-xs font-medium uppercase text-slate-500">Sujets publiés</div>
+                  <div className="mt-2 text-2xl font-bold text-[#2C4B7C]">{topics.length}</div>
+                  <div className="mt-1 text-xs text-slate-500">Dans le catalogue PFE</div>
+                </Card>
+
+                <Card>
+                  <div className="text-xs font-medium uppercase text-slate-500">Éligibilité Jurys</div>
+                  <div className="mt-2">
+                    <Badge variant={profile.is_jury_eligible ? 'green' : 'neutral'}>
+                      {profile.is_jury_eligible ? 'Éligible' : 'Non éligible'}
+                    </Badge>
+                  </div>
+                  <div className="mt-2 text-xs text-slate-500">
+                    Capacité max jury : {profile.maximum_jury_capacity}
+                  </div>
+                </Card>
+              </div>
+
+              {pendingRequests.length > 0 && (
+                <Card
+                  title={`Demandes d'encadrement en attente (${pendingRequests.length})`}
+                  actions={
+                    <Button size="sm" variant="secondary" onClick={() => setActiveTab('requests')}>
+                      Tout voir
+                    </Button>
+                  }
+                >
+                  <div className="space-y-3">
+                    {pendingRequests.slice(0, 3).map((r) => (
+                      <div
+                        key={r.id}
+                        className="flex flex-wrap items-center justify-between gap-3 rounded border border-slate-200 bg-[#F8FAFC] p-3.5"
+                      >
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm font-bold text-[#2C4B7C]">{r.project_title}</span>
+                            {r.compatibility_score !== null && (
+                              <Badge variant="teal">Compatibilité {r.compatibility_score.toFixed(0)}%</Badge>
+                            )}
+                          </div>
+                          <div className="mt-0.5 text-xs text-slate-600">
+                            Étudiant : <strong>{r.student_name}</strong> ({r.student_number}) · {r.project_domain}
+                          </div>
+                        </div>
+                        <div className="flex gap-2">
+                          <Button
+                            size="sm"
+                            disabled={profile.remaining_capacity <= 0}
+                            onClick={() => {
+                              setDecisionTarget({ req: r, action: 'accept' });
+                              setDecisionNote('Sujet validé et bien aligné avec mes thématiques.');
+                            }}
+                          >
+                            <Check className="h-3.5 w-3.5" /> Accepter
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => {
+                              setDecisionTarget({ req: r, action: 'reject' });
+                              setDecisionNote('');
+                            }}
+                          >
+                            <X className="h-3.5 w-3.5" /> Refuser
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </Card>
+              )}
+            </div>
+          )}
+
+          {/* SUPERVISION REQUESTS */}
+          {activeTab === 'requests' && (
+            <Card
+              title="Gestion des demandes d'encadrement"
+              subtitle={`Capacité actuelle : ${profile.current_supervision_count}/${profile.maximum_supervision_capacity} (${profile.remaining_capacity} disponible)`}
+            >
+              {requests.length === 0 ? (
+                <EmptyState
+                  title="Aucune demande reçue"
+                  description="Les demandes soumises par les étudiants apparaîtront ici avec leur score de compatibilité."
+                />
+              ) : (
+                <div className="space-y-4">
+                  {requests.map((r) => (
+                    <div key={r.id} className="rounded border border-slate-200 bg-[#F8FAFC] p-4">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h4 className="text-base font-bold text-[#2C4B7C]">{r.project_title}</h4>
+                            <Badge variant={statusBadgeVariant(r.status)}>
+                              {t.requestStatus[r.status] || r.status}
+                            </Badge>
+                            {r.compatibility_score !== null && (
+                              <Badge variant="teal">Score IA : {r.compatibility_score.toFixed(0)}%</Badge>
+                            )}
+                          </div>
+                          <div className="mt-1 text-xs text-slate-600">
+                            Étudiant : <strong>{r.student_name}</strong> ({r.student_number} · {r.student_email})
+                          </div>
+                          <div className="mt-0.5 text-xs text-slate-500">
+                            Domaine : {r.project_domain} {r.project_subdomain ? `· ${r.project_subdomain}` : ''}
+                          </div>
+                        </div>
+
+                        {r.status === 'PENDING' && (
+                          <div className="flex gap-2">
+                            <Button
+                              size="sm"
+                              disabled={profile.remaining_capacity <= 0}
+                              onClick={() => {
+                                setDecisionTarget({ req: r, action: 'accept' });
+                                setDecisionNote('Projet pertinent, j’accepte l’encadrement.');
+                              }}
+                            >
+                              <Check className="h-3.5 w-3.5" /> Accepter
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="danger"
+                              onClick={() => {
+                                setDecisionTarget({ req: r, action: 'reject' });
+                                setDecisionNote('');
+                              }}
+                            >
+                              <X className="h-3.5 w-3.5" /> Refuser
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+
+                      <p className="mt-3 text-xs text-slate-700 leading-relaxed">{r.project_description}</p>
+
+                      <div className="mt-2.5 flex flex-wrap gap-1">
+                        {[...r.project_skills, ...r.project_technologies].map((sk) => (
+                          <Badge key={sk} variant="neutral">
+                            {sk}
+                          </Badge>
+                        ))}
+                      </div>
+
+                      {r.message && (
+                        <div className="mt-3 rounded border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700">
+                          <strong>Message de l&apos;étudiant :</strong> {r.message}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+          )}
+
+          {/* SUPERVISED PROJECTS (ROLE: SUPERVISOR — 7-STAGE PROGRESS TRACKER) */}
+          {activeTab === 'supervised' && (
+            <Card
+              title={`Rôle Encadrant — Mes projets encadrés (${supervised.length})`}
+              subtitle="Suivez l'avancement détaillé sur les 7 étapes, validez les livrables ou renvoyez une étape pour révision."
+            >
+              {supervised.length === 0 ? (
+                <EmptyState
+                  title="Aucun projet encadré actuellement"
+                  description="Acceptez une demande d'encadrement pour commencer le suivi d'un projet."
+                />
+              ) : (
+                <div className="space-y-4">
+                  {supervised.map((p) => (
+                    <div key={p.id} className="rounded-[4px] border border-[#D8DEE6] bg-[#F8FAFC] p-4">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h4 className="text-sm font-bold text-[#2C4B7C]">{p.title}</h4>
+                            <Badge variant={statusBadgeVariant(p.status)}>
+                              {t.projectStatus[p.status] || p.status}
+                            </Badge>
+                            <Badge variant="navy">Avancement : {p.overall_progress_pct ?? 0}%</Badge>
+                            {p.delayed_milestones_count > 0 && (
+                              <Badge variant="red">{p.delayed_milestones_count} étape(s) en retard</Badge>
+                            )}
+                            {p.defense_eligible && <Badge variant="green">Autorisé soutenance</Badge>}
+                          </div>
+                          <div className="mt-1 text-xs text-slate-600">
+                            Étudiant : <strong>{p.student_name}</strong> ({p.student_number}) · {p.domain}
+                            {p.team_member_names?.length > 0 && (
+                              <span> · Groupe : {p.team_member_names.join(', ')}</span>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap gap-2">
+                          <Button size="sm" onClick={() => navigate(`/projects/${p.id}`)}>
+                            <ExternalLink className="h-3.5 w-3.5" /> Workspace
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => handleToggleDefenseEligible(p)}
+                          >
+                            {p.defense_eligible ? 'Retirer autorisation' : 'Autoriser soutenance'}
+                          </Button>
+                        </div>
+                      </div>
+
+                      {p.milestones && p.milestones.length > 0 && (
+                        <div className="mt-3 border-t border-[#D8DEE6] pt-3">
+                          <div className="mb-2 text-xs font-bold text-[#374A67]">
+                            Suivi des 7 étapes du mémoire
+                          </div>
+                          <div className="grid gap-2.5 sm:grid-cols-2">
+                            {p.milestones.map((m: any) => (
+                              <div
+                                key={m.id}
+                                className={`rounded-[4px] border bg-white p-3 text-xs ${
+                                  m.is_delayed ? 'border-red-300' : 'border-[#D8DEE6]'
+                                }`}
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="font-bold text-[#223247]">{m.title}</span>
+                                  <span className="font-bold text-[#0D6EFD]">{m.progress_pct ?? 0}%</span>
+                                </div>
+                                <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+                                  <div
+                                    className={`h-full ${
+                                      m.status === 'APPROVED'
+                                        ? 'bg-emerald-600'
+                                        : m.is_delayed
+                                        ? 'bg-red-600'
+                                        : 'bg-[#0D6EFD]'
+                                    }`}
+                                    style={{ width: `${m.progress_pct ?? 0}%` }}
+                                  />
+                                </div>
+                                <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                                  <div className="flex flex-wrap items-center gap-1">
+                                    <Badge variant={statusBadgeVariant(m.status)}>
+                                      {t.milestoneStatus[m.status] || m.status}
+                                    </Badge>
+                                    {m.is_delayed && <Badge variant="red">En retard</Badge>}
+                                  </div>
+                                  {m.status !== 'APPROVED' && (
+                                    <div className="flex gap-1.5">
+                                      <Button
+                                        size="sm"
+                                        onClick={() => handleApproveMilestone(p.id, m.id)}
+                                      >
+                                        Valider
+                                      </Button>
+                                      <Button
+                                        size="sm"
+                                        variant="secondary"
+                                        onClick={() => {
+                                          setRevisionTarget({ projectId: p.id, milestone: m });
+                                          setRevisionFeedback(m.professor_feedback || '');
+                                        }}
+                                      >
+                                        Révision
+                                      </Button>
+                                    </div>
+                                  )}
+                                </div>
+                                {m.deliverable_link && (
+                                  <div className="mt-1.5 truncate text-[11px]">
+                                    Livrable :{' '}
+                                    <a
+                                      href={m.deliverable_link}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="text-[#0D6EFD] underline"
+                                    >
+                                      {m.deliverable_link}
+                                    </a>
+                                  </div>
+                                )}
+                                {m.professor_feedback && (
+                                  <div className="mt-1 text-[11px] italic text-slate-600">
+                                    Remarque : {m.professor_feedback}
+                                  </div>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+          )}
+
+          {/* SEPARATE JURY MEMBER WORKSPACE (ROLE: JURY MEMBER — GRADING RUBRIC) */}
+          {activeTab === 'juries' && (
+            <Card
+              title={`Rôle Membre de Jury — Soutenances à évaluer (${juryAssignments.length})`}
+              subtitle="Espace strictement séparé de votre rôle d'encadrant. Saisissez vos notes selon la grille officielle pondérée."
+            >
+              {juryAssignments.length === 0 ? (
+                <EmptyState
+                  title="Aucune soutenance affectée en tant que membre de jury"
+                  description="Dès que l'administration lance le solveur OR-Tools des jurys, vos soutenances (Président / Examinateur) apparaîtront ici."
+                />
+              ) : (
+                <div className="overflow-x-auto rounded-[4px] border border-[#D8DEE6]">
+                  <table className="w-full border-collapse text-left text-xs">
+                    <thead>
+                      <tr className="univ-table-head text-white">
+                        <th className="p-3">Date &amp; Salle</th>
+                        <th className="p-3">Projet &amp; Étudiant</th>
+                        <th className="p-3">Mon Rôle Jury</th>
+                        <th className="p-3">Ma Note (/20)</th>
+                        <th className="p-3 text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#D8DEE6]">
+                      {juryAssignments.map((ja, idx) => (
+                        <tr key={ja.assignment_id} className={idx % 2 === 0 ? 'bg-[#EFEFEF]' : 'bg-white'}>
+                          <td className="p-3 whitespace-nowrap">
+                            <div className="font-bold text-[#223247]">{ja.date}</div>
+                            <div className="text-[11px] text-slate-600">
+                              {ja.start_time}–{ja.end_time} · {ja.room_name}
+                            </div>
+                          </td>
+                          <td className="p-3">
+                            <div className="font-semibold text-[#2C4B7C]">{ja.project_title}</div>
+                            <div className="text-[11px] text-slate-600">
+                              Étudiant : {ja.student_name} · Encadrant : {ja.supervisor_name}
+                            </div>
+                          </td>
+                          <td className="p-3">
+                            <Badge variant={ja.jury_role === 'PRESIDENT' ? 'navy' : 'teal'}>
+                              {t.juryRole[ja.jury_role] || ja.jury_role}
+                            </Badge>
+                          </td>
+                          <td className="p-3">
+                            {ja.my_evaluation ? (
+                              <div>
+                                <span className="text-sm font-extrabold text-[#0D6EFD]">
+                                  {ja.my_evaluation.weighted_score.toFixed(2)} / 20
+                                </span>
+                                {ja.defense_result && (
+                                  <div className="text-[11px] text-slate-500">
+                                    Moyenne jury : {ja.defense_result.final_score.toFixed(2)} ({ja.defense_result.status})
+                                  </div>
+                                )}
+                              </div>
+                            ) : (
+                              <Badge variant="amber">Non évalué</Badge>
+                            )}
+                          </td>
+                          <td className="p-3 text-right">
+                            <div className="flex justify-end gap-1.5">
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                onClick={() => navigate(`/projects/${ja.project_id}`)}
+                              >
+                                <ExternalLink className="h-3.5 w-3.5" /> Dossier
+                              </Button>
+                              <Button size="sm" onClick={() => openEvaluationModal(ja)}>
+                                {ja.my_evaluation ? 'Modifier ma note' : 'Évaluer (Grille /20)'}
+                              </Button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </Card>
+          )}
+
+          {/* PUBLISH & MANAGE TOPICS */}
+          {activeTab === 'topics' && (
+            <div className="grid gap-6 lg:grid-cols-12">
+              <div className="lg:col-span-6">
+                <Card title="Publier un nouveau sujet PFE">
+                  <form onSubmit={handleCreateTopic} className="space-y-3.5">
+                    <div>
+                      <label className="label-field">Titre du sujet *</label>
+                      <input
+                        required
+                        minLength={5}
+                        value={topicTitle}
+                        onChange={(e) => setTopicTitle(e.target.value)}
+                        className="input-field"
+                      />
+                    </div>
+                    <div>
+                      <label className="label-field">Description *</label>
+                      <textarea
+                        required
+                        minLength={15}
+                        rows={3}
+                        value={topicDesc}
+                        onChange={(e) => setTopicDesc(e.target.value)}
+                        className="input-field"
+                      />
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div>
+                        <label className="label-field">Domaine</label>
+                        <input
+                          required
+                          value={topicDomain}
+                          onChange={(e) => setTopicDomain(e.target.value)}
+                          className="input-field"
+                        />
+                      </div>
+                      <div>
+                        <label className="label-field">Niveau de difficulté</label>
+                        <select
+                          value={topicDifficulty}
+                          onChange={(e) => setTopicDifficulty(e.target.value)}
+                          className="input-field"
+                        >
+                          <option value="Intermédiaire">Intermédiaire</option>
+                          <option value="Avancé">Avancé</option>
+                          <option value="Recherche">Recherche</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div>
+                        <label className="label-field">Compétences requises (virgules)</label>
+                        <input
+                          value={topicSkills}
+                          onChange={(e) => setTopicSkills(e.target.value)}
+                          placeholder="Deep Learning, Computer Vision"
+                          className="input-field"
+                        />
+                      </div>
+                      <div>
+                        <label className="label-field">Technologies requises (virgules)</label>
+                        <input
+                          value={topicTech}
+                          onChange={(e) => setTopicTech(e.target.value)}
+                          placeholder="Python, PyTorch"
+                          className="input-field"
+                        />
+                      </div>
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-3">
+                      <div className="sm:col-span-2">
+                        <label className="label-field">Objectifs attendus</label>
+                        <input
+                          value={topicObj}
+                          onChange={(e) => setTopicObj(e.target.value)}
+                          className="input-field"
+                        />
+                      </div>
+                      <div>
+                        <label className="label-field">Capacité étudiants</label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={6}
+                          value={topicCapacity}
+                          onChange={(e) => setTopicCapacity(Number(e.target.value))}
+                          className="input-field"
+                        />
+                      </div>
+                    </div>
+                    <Button type="submit">Publier dans le catalogue</Button>
+                  </form>
+                </Card>
+              </div>
+
+              <div className="lg:col-span-6">
+                <Card title={`Mes sujets publiés (${topics.length})`}>
+                  {topics.length === 0 ? (
+                    <EmptyState
+                      title="Aucun sujet publié"
+                      description="Publiez vos propositions PFE afin que les étudiants puissent les explorer."
+                    />
+                  ) : (
+                    <div className="space-y-3">
+                      {topics.map((tp) => (
+                        <div key={tp.id} className="rounded border border-slate-200 bg-[#F8FAFC] p-3.5">
+                          <div className="flex items-start justify-between gap-2">
+                            <h4 className="text-sm font-bold text-[#2C4B7C]">{tp.title}</h4>
+                            <Badge variant="teal">{tp.domain}</Badge>
+                          </div>
+                          <p className="mt-1 text-xs text-slate-600">{tp.description}</p>
+                          <div className="mt-2 flex flex-wrap gap-1">
+                            {[...tp.required_skills, ...tp.required_technologies].map((s) => (
+                              <Badge key={s} variant="neutral">
+                                {s}
+                              </Badge>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </Card>
+              </div>
+            </div>
+          )}
+
+          {/* BIDIRECTIONAL DISCOVERY OF PUBLIC STUDENT PROJECTS */}
+          {activeTab === 'discover' && (
+            <Card
+              title="Découvrir les idées PFE étudiantes (visibilité publique volontaire)"
+              subtitle="Seuls les projets explicitement rendus publics par les étudiants sont affichés, sans exposer leurs coordonnées privées."
+            >
+              <div className="mb-4 grid gap-3 sm:grid-cols-3">
+                <input
+                  value={discoverDomain}
+                  onChange={(e) => setDiscoverDomain(e.target.value)}
+                  placeholder="Filtrer par domaine..."
+                  className="input-field"
+                />
+                <input
+                  value={discoverSkill}
+                  onChange={(e) => setDiscoverSkill(e.target.value)}
+                  placeholder="Filtrer par compétence..."
+                  className="input-field"
+                />
+                <div className="flex items-center text-xs text-slate-500">
+                  {filteredPublicProjects.length} proposition(s) ouverte(s)
+                </div>
+              </div>
+
+              {filteredPublicProjects.length === 0 ? (
+                <EmptyState
+                  title="Aucune proposition étudiante publique disponible"
+                  description="Les projets publics sans encadrant apparaîtront ici."
+                />
+              ) : (
+                <div className="grid gap-4 md:grid-cols-2">
+                  {filteredPublicProjects.map((p) => (
+                    <div key={p.id} className="rounded border border-slate-200 bg-[#F8FAFC] p-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <Badge variant="teal">{p.domain}</Badge>
+                        <Badge variant="neutral">{p.project_type === 'TEAM' ? 'Équipe' : 'Individuel'}</Badge>
+                      </div>
+                      <h4 className="mt-2 text-sm font-bold text-[#2C4B7C]">{p.title}</h4>
+                      <p className="mt-1 text-xs text-slate-600">{p.description}</p>
+                      <div className="mt-2.5 flex flex-wrap gap-1">
+                        {[...p.extracted_skills, ...p.preferred_technologies].map((s: string) => (
+                          <Badge key={s} variant="neutral">
+                            {s}
+                          </Badge>
+                        ))}
+                      </div>
+                      <div className="mt-4 flex items-center justify-between border-t border-slate-200 pt-3 text-xs">
+                        <span className="text-slate-600">
+                          {p.student_display_name} · {p.student_specialization}
+                        </span>
+                        {p.my_interest_status ? (
+                          <Badge variant={statusBadgeVariant(p.my_interest_status)}>
+                            Intérêt : {p.my_interest_status}
+                          </Badge>
+                        ) : (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => {
+                              setInterestTarget(p);
+                              setInterestMsg(
+                                `Votre proposition « ${p.title} » correspond à mes thématiques d'encadrement. N'hésitez pas à me contacter.`
+                              );
+                            }}
+                          >
+                            <Sparkles className="h-3.5 w-3.5" /> Manifester mon intérêt
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+          )}
+
+          {/* PROFILE & AVAILABILITY */}
+          {activeTab === 'profile' && (
+            <div className="grid gap-6 lg:grid-cols-12">
+              <div className="lg:col-span-7">
+                <Card title="Mon profil technique & capacité d'encadrement">
+                  <form onSubmit={handleSaveProfile} className="space-y-3.5">
+                    <div>
+                      <label className="label-field">Spécialisation académique</label>
+                      <input
+                        value={editSpec}
+                        onChange={(e) => setEditSpec(e.target.value)}
+                        className="input-field"
+                      />
+                    </div>
+                    <div>
+                      <label className="label-field">Compétences techniques (virgules)</label>
+                      <input
+                        value={editSkills}
+                        onChange={(e) => setEditSkills(e.target.value)}
+                        className="input-field"
+                      />
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div>
+                        <label className="label-field">Langages de programmation</label>
+                        <input
+                          value={editLangs}
+                          onChange={(e) => setEditLangs(e.target.value)}
+                          className="input-field"
+                        />
+                      </div>
+                      <div>
+                        <label className="label-field">Frameworks & Outils</label>
+                        <input
+                          value={editFrameworks}
+                          onChange={(e) => setEditFrameworks(e.target.value)}
+                          className="input-field"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="label-field">Axes de recherche</label>
+                      <input
+                        value={editResearch}
+                        onChange={(e) => setEditResearch(e.target.value)}
+                        className="input-field"
+                      />
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-3">
+                      <div>
+                        <label className="label-field">Capacité max encadrement</label>
+                        <input
+                          type="number"
+                          min={profile.current_supervision_count}
+                          max={20}
+                          value={editMaxSup}
+                          onChange={(e) => setEditMaxSup(Number(e.target.value))}
+                          className="input-field"
+                        />
+                      </div>
+                      <div>
+                        <label className="label-field">Capacité max jury</label>
+                        <input
+                          type="number"
+                          min={0}
+                          max={20}
+                          value={editMaxJury}
+                          onChange={(e) => setEditMaxJury(Number(e.target.value))}
+                          className="input-field"
+                        />
+                      </div>
+                      <div className="flex items-end pb-2">
+                        <label className="flex items-center gap-2 text-xs font-medium text-[#2C4B7C] cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={editAvail}
+                            onChange={(e) => setEditAvail(e.target.checked)}
+                            className="h-4 w-4 accent-[#0D6EFD]"
+                          />
+                          Disponible pour encadrer
+                        </label>
+                      </div>
+                    </div>
+                    <Button type="submit">Enregistrer le profil</Button>
+                  </form>
+                </Card>
+              </div>
+
+              <div className="lg:col-span-5">
+                <Card
+                  title="Disponibilités pour les jurys de soutenance"
+                  subtitle="Prises en compte comme contrainte dure par le solveur OR-Tools CP-SAT."
+                >
+                  <div className="space-y-2">
+                    {availabilitySlots.map((sl) => (
+                      <div
+                        key={sl.defense_slot_id}
+                        className="flex items-center justify-between rounded border border-slate-200 bg-[#F8FAFC] px-3.5 py-2.5 text-xs"
+                      >
+                        <div className="flex items-center gap-2">
+                          <Calendar className="h-4 w-4 text-slate-400" />
+                          <div>
+                            <div className="font-semibold text-[#2C4B7C]">
+                              {sl.date} · {sl.start_time}–{sl.end_time}
+                            </div>
+                            <div className="text-[11px] text-slate-500">{sl.label}</div>
+                          </div>
+                        </div>
+                        <button
+                          onClick={() => handleToggleAvailabilitySlot(sl)}
+                          className={`rounded border px-2.5 py-1 text-xs font-medium ${
+                            sl.is_available
+                              ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                              : 'border-red-300 bg-red-50 text-red-800'
+                          }`}
+                        >
+                          {sl.is_available ? 'Disponible' : 'Indisponible'}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </Card>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+
+      {/* Accept / Reject Modal */}
+      <Modal
+        open={Boolean(decisionTarget)}
+        title={
+          decisionTarget?.action === 'accept'
+            ? "Confirmer l'acceptation d'encadrement"
+            : 'Refuser la demande d’encadrement'
+        }
+        onClose={() => setDecisionTarget(null)}
+      >
+        {decisionTarget && (
+          <div className="space-y-4">
+            <p className="text-xs text-slate-700">
+              Projet : <strong>{decisionTarget.req.project_title}</strong> — Étudiant :{' '}
+              <strong>{decisionTarget.req.student_name}</strong>
+            </p>
+            <div>
+              <label className="label-field">Commentaire / Motif (facultatif)</label>
+              <textarea
+                rows={3}
+                value={decisionNote}
+                onChange={(e) => setDecisionNote(e.target.value)}
+                className="input-field"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" onClick={() => setDecisionTarget(null)}>
+                Annuler
+              </Button>
+              <Button
+                variant={decisionTarget.action === 'accept' ? 'primary' : 'danger'}
+                disabled={processingDecision}
+                onClick={handleDecision}
+              >
+                {processingDecision
+                  ? 'Traitement...'
+                  : decisionTarget.action === 'accept'
+                  ? "Confirmer l'acceptation"
+                  : 'Confirmer le refus'}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Request Revision Modal (Supervisor) */}
+      <Modal
+        open={Boolean(revisionTarget)}
+        title={`Demander une révision — ${revisionTarget?.milestone?.title || ''}`}
+        onClose={() => setRevisionTarget(null)}
+      >
+        <div className="space-y-4">
+          <p className="text-xs text-slate-600">
+            Indiquez clairement les corrections attendues afin que l&apos;étudiant améliore cette étape.
+          </p>
+          <div>
+            <label className="label-field">Remarques / Corrections demandées *</label>
+            <textarea
+              rows={4}
+              value={revisionFeedback}
+              onChange={(e) => setRevisionFeedback(e.target.value)}
+              placeholder="Ex. Compléter les diagrammes de séquence UML et préciser les métriques de test..."
+              className="input-field"
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setRevisionTarget(null)}>
+              Annuler
+            </Button>
+            <Button onClick={handleRequestRevision}>Renvoyer pour révision</Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Jury Member Official Rubric Evaluation Modal */}
+      <Modal
+        open={Boolean(evalTarget)}
+        title={`Évaluation Jury (${evalTarget ? t.juryRole[evalTarget.jury_role] || evalTarget.jury_role : ''})`}
+        onClose={() => setEvalTarget(null)}
+        maxWidth="max-w-2xl"
+      >
+        {evalTarget && (
+          <div className="space-y-4">
+            <div className="rounded border border-[#D8DEE6] border-l-4 border-l-[#2BA6E0] bg-[#F8FAFC] p-3 text-xs">
+              <div className="font-bold text-[#2C4B7C]">{evalTarget.project_title}</div>
+              <div className="mt-0.5 text-slate-600">
+                Étudiant : <strong>{evalTarget.student_name}</strong> · Soutenance : {evalTarget.date}{' '}
+                {evalTarget.start_time} ({evalTarget.room_name})
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              {rubric.map((c) => (
+                <div
+                  key={c.key}
+                  className="grid grid-cols-12 items-center gap-3 rounded border border-[#D8DEE6] bg-white px-3 py-2.5 text-xs"
+                >
+                  <div className="col-span-7">
+                    <div className="font-semibold text-[#223247]">{c.label}</div>
+                    <div className="text-[11px] text-slate-500">Poids officiel : {c.weight}%</div>
+                  </div>
+                  <div className="col-span-5 flex items-center gap-2">
+                    <input
+                      type="number"
+                      min={0}
+                      max={20}
+                      step={0.5}
+                      value={evalScores[c.key] ?? 0}
+                      onChange={(e) =>
+                        setEvalScores({ ...evalScores, [c.key]: Number(e.target.value) })
+                      }
+                      className="input-field text-right font-bold"
+                    />
+                    <span className="text-slate-500">/ 20</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex items-center justify-between rounded border border-emerald-300 bg-emerald-50 px-4 py-3">
+              <span className="text-xs font-bold uppercase text-emerald-900">
+                Note pondérée calculée (grille officielle)
+              </span>
+              <span className="text-xl font-extrabold text-[#223247]">
+                {computedPreviewScore.toFixed(2)} / 20
+              </span>
+            </div>
+
+            <div>
+              <label className="label-field">Observations &amp; remarques du membre de jury</label>
+              <textarea
+                rows={3}
+                value={evalComments}
+                onChange={(e) => setEvalComments(e.target.value)}
+                placeholder="Points forts, points à améliorer, qualité de la présentation..."
+                className="input-field"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" onClick={() => setEvalTarget(null)}>
+                Annuler
+              </Button>
+              <Button disabled={savingEval} onClick={handleSaveEvaluation}>
+                {savingEval ? 'Enregistrement...' : 'Enregistrer mon évaluation'}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Express Interest Modal */}
+      <Modal
+        open={Boolean(interestTarget)}
+        title={`Manifester votre intérêt — ${interestTarget?.title || ''}`}
+        onClose={() => setInterestTarget(null)}
+      >
+        <div className="space-y-4">
+          <p className="text-xs text-slate-600">
+            L&apos;étudiant recevra une notification et restera libre d&apos;accepter ou de décliner.
+          </p>
+          <div>
+            <label className="label-field">Message à l&apos;étudiant</label>
+            <textarea
+              rows={3}
+              value={interestMsg}
+              onChange={(e) => setInterestMsg(e.target.value)}
+              className="input-field"
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setInterestTarget(null)}>
+              Annuler
+            </Button>
+            <Button onClick={handleExpressInterest}>Envoyer</Button>
+          </div>
+        </div>
+      </Modal>
+    </AppShell>
+  );
+};
