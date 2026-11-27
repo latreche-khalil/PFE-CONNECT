@@ -14,6 +14,7 @@ import {
   Scale,
   Send,
   ShieldCheck,
+  SlidersHorizontal,
   Sparkles,
   ThumbsDown,
   ThumbsUp,
@@ -29,10 +30,12 @@ import {
   Badge,
   Button,
   Card,
+  DashboardSkeleton,
   EmptyState,
   Modal,
   ScoreBar,
   Spinner,
+  ToastNotification,
   statusBadgeVariant,
 } from '../../components/ui';
 import { t } from '../../i18n/fr';
@@ -60,6 +63,27 @@ export const StudentDashboard: React.FC = () => {
   const [profInterests, setProfInterests] = useState<any[]>([]);
   const [teamState, setTeamState] = useState<any | null>(null);
   const [availableStudents, setAvailableStudents] = useState<any[]>([]);
+  const [studentProfile, setStudentProfile] = useState<any | null>(null);
+
+  // Student Profile edit state
+  const [editFullName, setEditFullName] = useState('');
+  const [editSpec, setEditSpec] = useState('');
+  const [editSkills, setEditSkills] = useState('');
+  const [editResearch, setEditResearch] = useState('');
+  const [editBio, setEditBio] = useState('');
+  const [editProfileVisibility, setEditProfileVisibility] = useState<'PUBLIC' | 'PRIVATE'>('PUBLIC');
+  const [savingProfile, setSavingProfile] = useState(false);
+
+  const LMD_TRACKS = [
+    'Licence 3 — SI (Systèmes d’Information)',
+    'Licence 3 — ISIL (Ingénierie des SI et du Logiciel)',
+    'Master 2 — Intelligence Artificielle (IA)',
+    'Master 2 — Sécurité Informatique',
+    'Master 2 — Réseaux & Systèmes Distribués (RSD)',
+    'Master 2 — Science des Données (Data Science)',
+    'Master 2 — Génie Logiciel (GL)',
+    'Master 2 — Systèmes d’Information (SI)',
+  ];
 
   // Team creation & peer invitation state
   const [teamName, setTeamName] = useState('');
@@ -104,6 +128,8 @@ export const StudentDashboard: React.FC = () => {
     link: string;
     note: string;
   } | null>(null);
+  const [savingMilestone, setSavingMilestone] = useState(false);
+  const [milestoneModalError, setMilestoneModalError] = useState<string | null>(null);
   const [publishedGrade, setPublishedGrade] = useState<any | null>(null);
   const [defenseSchedule, setDefenseSchedule] = useState<any | null>(null);
   const [detailTopicTarget, setDetailTopicTarget] = useState<ProjectTopicItem | null>(null);
@@ -117,6 +143,7 @@ export const StudentDashboard: React.FC = () => {
   const [requestTarget, setRequestTarget] = useState<SupervisorRecommendation | null>(null);
   const [requestMessage, setRequestMessage] = useState('');
   const [sendingRequest, setSendingRequest] = useState(false);
+  const [requestModalError, setRequestModalError] = useState<string | null>(null);
   const [feedbackSent, setFeedbackSent] = useState<Record<number, string>>({});
 
   // Topic filters & base-topic direct request state
@@ -131,11 +158,12 @@ export const StudentDashboard: React.FC = () => {
   const [applyTopicTarget, setApplyTopicTarget] = useState<ProjectTopicItem | null>(null);
   const [applyTopicMessage, setApplyTopicMessage] = useState('');
   const [applyingTopic, setApplyingTopic] = useState(false);
+  const [applyTopicError, setApplyTopicError] = useState<string | null>(null);
 
-  const loadAll = useCallback(async () => {
-    setLoading(true);
+  const loadAll = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
-      const [projRes, topRes, reqRes, intRes, profRes, teamRes, availRes] = await Promise.all([
+      const [projRes, topRes, reqRes, intRes, profRes, teamRes, availRes, meRes] = await Promise.all([
         api.get<ProjectItem[]>('/projects'),
         api.get<ProjectTopicItem[]>('/topics'),
         api.get<SupervisionRequestItem[]>('/supervision-requests'),
@@ -143,6 +171,7 @@ export const StudentDashboard: React.FC = () => {
         api.get<ProfessorProfile[]>('/professors'),
         api.get('/teams/me'),
         api.get('/teams/available-students'),
+        api.get('/students/me'),
       ]);
       setProjects(projRes.data);
       setTopics(topRes.data);
@@ -151,6 +180,13 @@ export const StudentDashboard: React.FC = () => {
       setProfessors(profRes.data);
       setTeamState(teamRes.data);
       setAvailableStudents(availRes.data);
+      setStudentProfile(meRes.data);
+      setEditFullName((meRes.data.full_name || '').replace(' [Fictif]', ''));
+      setEditSpec(meRes.data.specialization || '');
+      setEditSkills((meRes.data.technical_skills || []).join(', '));
+      setEditResearch((meRes.data.research_interests || []).join(', '));
+      setEditBio(meRes.data.bio || '');
+      setEditProfileVisibility(meRes.data.profile_visibility === 'PRIVATE' ? 'PRIVATE' : 'PUBLIC');
       const supProj = projRes.data.find((p) => p.supervisor_id !== null);
       if (supProj) {
         try {
@@ -164,16 +200,20 @@ export const StudentDashboard: React.FC = () => {
           setPublishedGrade(null);
           setDefenseSchedule(null);
         }
+      } else {
+        setPublishedGrade(null);
+        setDefenseSchedule(null);
       }
-      if (projRes.data.length > 0 && !selectedProjectId) {
-        setSelectedProjectId(projRes.data[0].id);
-      }
+      setSelectedProjectId((prev) => {
+        if (prev && projRes.data.some((p) => p.id === prev)) return prev;
+        return projRes.data[0]?.id ?? null;
+      });
     } catch (err) {
       setBanner({ type: 'error', message: extractErrorMessage(err) });
     } finally {
       setLoading(false);
     }
-  }, [selectedProjectId]);
+  }, []);
 
   useEffect(() => {
     loadAll();
@@ -198,7 +238,10 @@ export const StudentDashboard: React.FC = () => {
     if (activeTab === 'find-supervisor' && selectedProjectId) {
       loadRecommendations(selectedProjectId);
     }
-  }, [activeTab, selectedProjectId, loadRecommendations]);
+    if (activeTab === 'supervisor' || activeTab === 'team') {
+      loadAll(true);
+    }
+  }, [activeTab, selectedProjectId, loadRecommendations, loadAll]);
 
   const handleAnalyze = async () => {
     if (description.trim().length < 15) {
@@ -298,7 +341,7 @@ export const StudentDashboard: React.FC = () => {
       setAnalysis(null);
       setBaseTopic(null);
       setBaseProfMessage('');
-      await loadAll();
+      await loadAll(true);
       await refreshNotifications();
       if (sentDirectly) {
         setActiveTab('requests');
@@ -316,7 +359,9 @@ export const StudentDashboard: React.FC = () => {
   const handleDirectApplyTopic = async () => {
     if (!applyTopicTarget) return;
     setApplyingTopic(true);
+    setApplyTopicError(null);
     setBanner(null);
+    let createdProjectId: number | null = null;
     try {
       const projRes = await api.post<ProjectItem>('/projects', {
         title: applyTopicTarget.title,
@@ -324,9 +369,10 @@ export const StudentDashboard: React.FC = () => {
         domain: applyTopicTarget.domain,
         extracted_skills: applyTopicTarget.required_skills,
         preferred_technologies: applyTopicTarget.required_technologies,
-        project_type: 'INDIVIDUAL',
+        project_type: teamState?.in_team ? 'TEAM' : 'INDIVIDUAL',
         visibility: 'PRIVATE',
       });
+      createdProjectId = projRes.data.id;
       await api.post('/supervision-requests', {
         project_id: projRes.data.id,
         professor_id: applyTopicTarget.professor_id,
@@ -341,11 +387,17 @@ export const StudentDashboard: React.FC = () => {
       setSelectedProjectId(projRes.data.id);
       setApplyTopicTarget(null);
       setApplyTopicMessage('');
-      await loadAll();
+      setApplyTopicError(null);
+      await loadAll(true);
       await refreshNotifications();
       setActiveTab('requests');
     } catch (err) {
-      setBanner({ type: 'error', message: extractErrorMessage(err) });
+      const msg = extractErrorMessage(err);
+      setApplyTopicError(msg);
+      if (createdProjectId) {
+        setSelectedProjectId(createdProjectId);
+        await loadAll(true);
+      }
     } finally {
       setApplyingTopic(false);
     }
@@ -354,6 +406,7 @@ export const StudentDashboard: React.FC = () => {
   const handleSendRequest = async () => {
     if (!selectedProjectId || !requestTarget) return;
     setSendingRequest(true);
+    setRequestModalError(null);
     try {
       await api.post('/supervision-requests', {
         project_id: selectedProjectId,
@@ -368,10 +421,11 @@ export const StudentDashboard: React.FC = () => {
       });
       setRequestTarget(null);
       setRequestMessage('');
-      await loadAll();
+      setRequestModalError(null);
+      await loadAll(true);
       await refreshNotifications();
     } catch (err) {
-      setBanner({ type: 'error', message: extractErrorMessage(err) });
+      setRequestModalError(extractErrorMessage(err));
     } finally {
       setSendingRequest(false);
     }
@@ -381,7 +435,7 @@ export const StudentDashboard: React.FC = () => {
     try {
       await api.post(`/supervision-requests/${reqId}/cancel`);
       setBanner({ type: 'info', message: "Demande d'encadrement annulée." });
-      await loadAll();
+      await loadAll(true);
     } catch (err) {
       setBanner({ type: 'error', message: extractErrorMessage(err) });
     }
@@ -412,7 +466,7 @@ export const StudentDashboard: React.FC = () => {
             ? "Intérêt accepté. Vous pouvez maintenant envoyer une demande officielle à cet enseignant."
             : "Manifestation d'intérêt déclinée.",
       });
-      await loadAll();
+      await loadAll(true);
     } catch (err) {
       setBanner({ type: 'error', message: extractErrorMessage(err) });
     }
@@ -420,21 +474,28 @@ export const StudentDashboard: React.FC = () => {
 
   const handleSaveMilestoneModal = async () => {
     if (!editingMilestone) return;
+    setSavingMilestone(true);
+    setMilestoneModalError(null);
     try {
       await api.patch(
         `/projects/${editingMilestone.projectId}/milestones/${editingMilestone.milestone.id}`,
         {
           status: editingMilestone.status,
-          progress_pct: Number(editingMilestone.progress),
           deliverable_link: editingMilestone.link.trim() || undefined,
           student_note: editingMilestone.note.trim() || undefined,
         }
       );
-      setBanner({ type: 'success', message: 'Progression du jalon enregistrée.' });
+      setBanner({
+        type: 'success',
+        message: "Livrable et note enregistrés. L'encadrant mettra à jour le pourcentage d'avancement.",
+      });
       setEditingMilestone(null);
-      await loadAll();
+      setMilestoneModalError(null);
+      await loadAll(true);
     } catch (err) {
-      setBanner({ type: 'error', message: extractErrorMessage(err) });
+      setMilestoneModalError(extractErrorMessage(err));
+    } finally {
+      setSavingMilestone(false);
     }
   };
 
@@ -485,7 +546,7 @@ export const StudentDashboard: React.FC = () => {
         type: 'success',
         message: 'Groupe PFE créé ! Vous pouvez maintenant inviter un étudiant inscrit sur la plateforme.',
       });
-      await loadAll();
+      await loadAll(true);
     } catch (err) {
       setBanner({ type: 'error', message: extractErrorMessage(err) });
     } finally {
@@ -507,7 +568,7 @@ export const StudentDashboard: React.FC = () => {
         type: 'success',
         message: `Invitation envoyée à ${fullName}. Dès son acceptation, il/elle rejoindra votre groupe et partagera votre projet PFE.`,
       });
-      await loadAll();
+      await loadAll(true);
     } catch (err) {
       setBanner({ type: 'error', message: extractErrorMessage(err) });
     } finally {
@@ -526,7 +587,7 @@ export const StudentDashboard: React.FC = () => {
             ? 'Invitation acceptée ! Vous faites désormais partie de ce groupe PFE : vous partagez le même projet et ne pouvez plus rejoindre un autre groupe.'
             : 'Invitation déclinée.',
       });
-      await loadAll();
+      await loadAll(true);
       await refreshNotifications();
     } catch (err) {
       setBanner({ type: 'error', message: extractErrorMessage(err) });
@@ -538,9 +599,49 @@ export const StudentDashboard: React.FC = () => {
     try {
       await api.post(`/teams/invitations/${invitationId}/cancel`);
       setBanner({ type: 'info', message: 'Invitation annulée.' });
-      await loadAll();
+      await loadAll(true);
     } catch (err) {
       setBanner({ type: 'error', message: extractErrorMessage(err) });
+    }
+  };
+
+  const handleSaveStudentProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingProfile(true);
+    setBanner(null);
+    const csv = (v: string) =>
+      v
+        .split(',')
+        .map((x) => x.trim())
+        .filter(Boolean);
+    const academicYear = editSpec.startsWith('Licence 3')
+      ? 'Licence 3 - 2026/2027'
+      : 'Master 2 - 2026/2027';
+    try {
+      const payload: Record<string, any> = {
+        full_name: editFullName.trim(),
+        technical_skills: csv(editSkills),
+        research_interests: csv(editResearch),
+        bio: editBio.trim(),
+        profile_visibility: editProfileVisibility,
+      };
+      if (!teamState?.in_team && editSpec) {
+        payload.specialization = editSpec;
+        payload.academic_year = academicYear;
+      }
+      await api.put('/students/me', payload);
+      setRecommendedOnly(false);
+      setRecommendedTopics([]);
+      setBanner({
+        type: 'success',
+        message:
+          'Profil étudiant mis à jour ! Vos recommandations IA de sujets tiennent désormais compte de vos nouvelles compétences.',
+      });
+      await loadAll(true);
+    } catch (err) {
+      setBanner({ type: 'error', message: extractErrorMessage(err) });
+    } finally {
+      setSavingProfile(false);
     }
   };
 
@@ -573,6 +674,7 @@ export const StudentDashboard: React.FC = () => {
     { id: 'find-supervisor', label: 'Matching IA', icon: <Sparkles className="h-4 w-4" /> },
     { id: 'requests', label: 'Mes Demandes', icon: <ClipboardList className="h-4 w-4" />, badge: pendingCount },
     { id: 'supervisor', label: 'Mon Suivi', icon: <UserCheck className="h-4 w-4" /> },
+    { id: 'profile', label: 'Mon Profil', icon: <SlidersHorizontal className="h-4 w-4" /> },
   ];
 
   const activeTopicsSource = recommendedOnly ? recommendedTopics : topics;
@@ -659,6 +761,7 @@ export const StudentDashboard: React.FC = () => {
     'find-supervisor': 'RECOMMANDATION IA D’ENCADRANTS',
     requests: `MES DEMANDES D’ENCADREMENT (${requests.length})`,
     supervisor: 'MON ENCADRANT ET SUIVI DES JALONS',
+    profile: 'MON PROFIL ÉTUDIANT & COMPÉTENCES',
   };
 
   const extractCodeAndTitle = (tp: ProjectTopicItem) => {
@@ -701,11 +804,15 @@ export const StudentDashboard: React.FC = () => {
       }
     >
       {banner && (
-        <AlertBanner type={banner.type} message={banner.message} onDismiss={() => setBanner(null)} />
+        <ToastNotification
+          type={banner.type}
+          message={banner.message}
+          onDismiss={() => setBanner(null)}
+        />
       )}
 
       {loading ? (
-        <Spinner label="Chargement de votre espace étudiant..." />
+        <DashboardSkeleton />
       ) : (
         <>
           {/* TAB 1: OVERVIEW */}
@@ -780,7 +887,7 @@ export const StudentDashboard: React.FC = () => {
                     </div>
                     <h4 className="mt-2 text-sm font-semibold text-[#2C4B7C]">Déposer le projet PFE</h4>
                     <p className="mt-1 text-xs text-slate-600">
-                      Décrivez votre sujet ou choisissez un des 120 sujets proposés et laissez l&apos;IA extraire les compétences.
+                      Décrivez votre sujet ou choisissez un des {topics.length} sujets proposés et laissez l&apos;IA extraire les compétences.
                     </p>
                     <Button size="sm" className="mt-3" onClick={() => setActiveTab('projects')}>
                       {projects.length > 0 ? 'Voir notre projet' : 'Soumettre un projet'}
@@ -1552,75 +1659,79 @@ export const StudentDashboard: React.FC = () => {
                 </div>
               )}
               {/* Centered Official Filters + AI Personalized Recommendation Toggle */}
-              <div className="flex flex-wrap items-center justify-center gap-3">
-                <Button
-                  size="sm"
-                  variant={recommendedOnly ? 'primary' : 'secondary'}
-                  disabled={loadingRecTopics}
-                  onClick={handleToggleRecommendedTopics}
-                >
-                  <Sparkles className="h-3.5 w-3.5" />
-                  {loadingRecTopics
-                    ? 'Calcul IA...'
-                    : recommendedOnly
-                    ? 'Afficher les 120 sujets'
-                    : 'Recommandés IA pour mon profil'}
-                </Button>
+              <div className="mx-auto max-w-5xl rounded-[6px] border border-[#D8DEE6] bg-white p-3.5 shadow-sm">
+                <div className="flex flex-wrap items-center justify-center gap-2.5">
+                  <Button
+                    size="sm"
+                    variant={recommendedOnly ? 'primary' : 'secondary'}
+                    disabled={loadingRecTopics}
+                    onClick={handleToggleRecommendedTopics}
+                    className="w-full sm:w-auto"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    {loadingRecTopics
+                      ? 'Calcul IA...'
+                      : recommendedOnly
+                      ? `Afficher tous les sujets (${topics.length})`
+                      : 'Recommandés IA pour mon profil'}
+                  </Button>
 
-                <select
-                  aria-label="Filtrer par niveau"
-                  value={topicLevelFilter}
-                  onChange={(e) => {
-                    setTopicLevelFilter(e.target.value);
-                    setTopicPage(1);
-                  }}
-                  className="rounded border border-slate-300 bg-white px-4 py-2 text-sm text-slate-700 shadow-sm focus:border-[#2F7CF6] focus:outline-none min-w-[200px]"
-                >
-                  <option value="">tous les niveaux</option>
-                  <option value="L3">Licence 3 (SI / ISIL)</option>
-                  <option value="M2">Master 2 (toutes spécialités)</option>
-                </select>
-
-                <select
-                  aria-label="Filtrer par domaine"
-                  value={topicDomainFilter}
-                  onChange={(e) => {
-                    setTopicDomainFilter(e.target.value);
-                    setTopicPage(1);
-                  }}
-                  className="rounded border border-slate-300 bg-white px-4 py-2 text-sm text-slate-700 shadow-sm focus:border-[#2F7CF6] focus:outline-none min-w-[220px]"
-                >
-                  <option value="">tous les domaines ({topicDomains.length})</option>
-                  {topicDomains.map((dom) => (
-                    <option key={dom} value={dom}>
-                      {dom}
-                    </option>
-                  ))}
-                </select>
-
-                <input
-                  value={topicSkillFilter}
-                  onChange={(e) => {
-                    setTopicSkillFilter(e.target.value);
-                    setTopicPage(1);
-                  }}
-                  placeholder="Rechercher (mot-clé, compétence, enseignant)..."
-                  className="rounded border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-700 shadow-sm focus:border-[#2F7CF6] focus:outline-none min-w-[250px]"
-                />
-
-                {(topicDomainFilter || topicSkillFilter || topicLevelFilter) && (
-                  <button
-                    onClick={() => {
-                      setTopicDomainFilter('');
-                      setTopicSkillFilter('');
-                      setTopicLevelFilter('');
+                  <select
+                    aria-label="Filtrer par niveau"
+                    value={topicLevelFilter}
+                    onChange={(e) => {
+                      setTopicLevelFilter(e.target.value);
                       setTopicPage(1);
                     }}
-                    className="text-xs font-semibold text-[#2F7CF6] hover:underline"
+                    className="w-full sm:w-auto rounded-[5px] border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 focus:border-[#0D6EFD] focus:outline-none min-w-[180px]"
                   >
-                    Réinitialiser
-                  </button>
-                )}
+                    <option value="">Tous les niveaux</option>
+                    <option value="L3">Licence 3 (SI / ISIL)</option>
+                    <option value="M2">Master 2 (toutes spécialités)</option>
+                  </select>
+
+                  <select
+                    aria-label="Filtrer par domaine"
+                    value={topicDomainFilter}
+                    onChange={(e) => {
+                      setTopicDomainFilter(e.target.value);
+                      setTopicPage(1);
+                    }}
+                    className="w-full sm:w-auto rounded-[5px] border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 focus:border-[#0D6EFD] focus:outline-none min-w-[200px]"
+                  >
+                    <option value="">Tous les domaines ({topicDomains.length})</option>
+                    {topicDomains.map((dom) => (
+                      <option key={dom} value={dom}>
+                        {dom}
+                      </option>
+                    ))}
+                  </select>
+
+                  <input
+                    value={topicSkillFilter}
+                    onChange={(e) => {
+                      setTopicSkillFilter(e.target.value);
+                      setTopicPage(1);
+                    }}
+                    placeholder="Rechercher (mot-clé, compétence, enseignant)..."
+                    className="w-full sm:w-auto sm:flex-1 rounded-[5px] border border-slate-300 bg-white px-3.5 py-2 text-xs text-slate-700 focus:border-[#0D6EFD] focus:outline-none min-w-[220px]"
+                  />
+
+                  {(topicDomainFilter || topicSkillFilter || topicLevelFilter) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTopicDomainFilter('');
+                        setTopicSkillFilter('');
+                        setTopicLevelFilter('');
+                        setTopicPage(1);
+                      }}
+                      className="text-xs font-semibold text-[#0D6EFD] hover:underline px-2"
+                    >
+                      Réinitialiser
+                    </button>
+                  )}
+                </div>
               </div>
 
               {/* Centered Numbered Pagination (Exact Official Portal Style) */}
@@ -1719,17 +1830,37 @@ export const StudentDashboard: React.FC = () => {
                                   </Badge>
                                 )}
                               </div>
+                              {(tp as any).match_reasons?.length > 0 && (
+                                <div className="mt-1.5 rounded border border-emerald-200 bg-emerald-50/70 px-2.5 py-1 text-[11px] text-emerald-900">
+                                  <strong>Pourquoi ce sujet :</strong>{' '}
+                                  {(tp as any).match_reasons.join(' · ')}
+                                </div>
+                              )}
 
                               <p className="mt-3 text-[13px] leading-relaxed text-slate-700">
                                 {tp.description}
                               </p>
 
                               <div className="mt-2.5 flex flex-wrap gap-1">
-                                {[...tp.required_skills, ...tp.required_technologies].map((sk) => (
-                                  <Badge key={sk} variant="neutral">
-                                    {sk}
-                                  </Badge>
-                                ))}
+                                {(() => {
+                                  const allTags = Array.from(
+                                    new Set([...tp.required_skills, ...tp.required_technologies])
+                                  );
+                                  const shown = allTags.slice(0, 6);
+                                  const extra = allTags.length - shown.length;
+                                  return (
+                                    <>
+                                      {shown.map((sk) => (
+                                        <Badge key={sk} variant="neutral">
+                                          {sk}
+                                        </Badge>
+                                      ))}
+                                      {extra > 0 && (
+                                        <Badge variant="neutral">+{extra} autres</Badge>
+                                      )}
+                                    </>
+                                  );
+                                })()}
                               </div>
 
                               <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-300/70 pt-3">
@@ -2222,8 +2353,12 @@ export const StudentDashboard: React.FC = () => {
 
                                     <Button
                                       size="sm"
-                                      disabled={alreadyRequested}
+                                      disabled={
+                                        alreadyRequested ||
+                                        Boolean(projects.find((p) => p.id === selectedProjectId)?.supervisor_id)
+                                      }
                                       onClick={() => {
+                                        setRequestModalError(null);
                                         setRequestTarget(rec);
                                         setRequestMessage(
                                           `Bonjour ${rec.full_name}, mon projet « ${matchingData.project_title} » correspond à votre expertise (${rec.matched_skills.slice(0, 3).join(', ')}). Je souhaite solliciter votre encadrement.`
@@ -2231,7 +2366,11 @@ export const StudentDashboard: React.FC = () => {
                                       }}
                                     >
                                       <Send className="h-3.5 w-3.5" />
-                                      {alreadyRequested ? 'Demande déjà envoyée' : "Demander l'encadrement"}
+                                      {projects.find((p) => p.id === selectedProjectId)?.supervisor_id
+                                        ? 'Projet déjà encadré'
+                                        : alreadyRequested
+                                        ? 'Demande déjà envoyée'
+                                        : "Demander l'encadrement"}
                                     </Button>
                                   </div>
                                 </div>
@@ -2502,18 +2641,24 @@ export const StudentDashboard: React.FC = () => {
                               <Button
                                 size="sm"
                                 variant="secondary"
-                                onClick={() =>
+                                onClick={() => {
+                                  setMilestoneModalError(null);
                                   setEditingMilestone({
                                     projectId: supervisedProject.id,
                                     milestone: m,
                                     progress: m.progress_pct,
-                                    status: m.status === 'NOT_STARTED' ? 'IN_PROGRESS' : m.status,
+                                    status:
+                                      m.status === 'NOT_STARTED'
+                                        ? 'IN_PROGRESS'
+                                        : m.status === 'REVISION_REQUESTED'
+                                        ? 'SUBMITTED'
+                                        : m.status,
                                     link: m.deliverable_link || '',
                                     note: m.student_note || '',
-                                  })
-                                }
+                                  });
+                                }}
                               >
-                                Mettre à jour (%)
+                                Soumettre livrable
                               </Button>
                             )}
                           </div>
@@ -2624,6 +2769,163 @@ export const StudentDashboard: React.FC = () => {
                   </Card>
                 </>
               )}
+            </div>
+          )}
+
+          {/* TAB 7: STUDENT PROFILE MANAGEMENT */}
+          {activeTab === 'profile' && (
+            <div className="grid gap-6 lg:grid-cols-12">
+              <div className="lg:col-span-8">
+                <Card
+                  title="Modifier mon profil académique & technique"
+                  subtitle="Vos compétences, spécialité et centres d'intérêt alimentent directement le moteur IA de recommandation de sujets."
+                >
+                  <form onSubmit={handleSaveStudentProfile} className="space-y-4">
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <div>
+                        <label className="label-field">Nom complet *</label>
+                        <input
+                          required
+                          minLength={3}
+                          value={editFullName}
+                          onChange={(e) => setEditFullName(e.target.value)}
+                          className="input-field"
+                        />
+                      </div>
+                      <div>
+                        <label className="label-field">Parcours / Spécialité LMD *</label>
+                        <select
+                          value={editSpec}
+                          disabled={Boolean(teamState?.in_team)}
+                          onChange={(e) => setEditSpec(e.target.value)}
+                          className="input-field disabled:bg-slate-100 disabled:text-slate-500"
+                        >
+                          {editSpec && !LMD_TRACKS.includes(editSpec) && (
+                            <option value={editSpec}>{editSpec}</option>
+                          )}
+                          {LMD_TRACKS.map((tr) => (
+                            <option key={tr} value={tr}>
+                              {tr}
+                            </option>
+                          ))}
+                        </select>
+                        {teamState?.in_team && (
+                          <p className="mt-1 text-[11px] text-amber-700">
+                            Verrouillée car vous faites partie du groupe « {teamState.team.name} » (règle même spécialité).
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="label-field">
+                        Compétences techniques (séparées par des virgules)
+                      </label>
+                      <input
+                        value={editSkills}
+                        onChange={(e) => setEditSkills(e.target.value)}
+                        placeholder="Ex. Python, PyTorch, React, FastAPI, Docker, SQL"
+                        className="input-field"
+                      />
+                      {editSkills.trim() && (
+                        <div className="mt-2 flex flex-wrap gap-1">
+                          {editSkills
+                            .split(',')
+                            .map((s) => s.trim())
+                            .filter(Boolean)
+                            .map((s) => (
+                              <Badge key={s} variant="teal">
+                                {s}
+                              </Badge>
+                            ))}
+                        </div>
+                      )}
+                    </div>
+
+                    <div>
+                      <label className="label-field">
+                        Centres d&apos;intérêt &amp; axes de recherche (séparés par des virgules)
+                      </label>
+                      <input
+                        value={editResearch}
+                        onChange={(e) => setEditResearch(e.target.value)}
+                        placeholder="Ex. Trustworthy AI, Vision par Ordinateur, Cybersécurité, Cloud"
+                        className="input-field"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="label-field">Présentation / Biographie courte</label>
+                      <textarea
+                        rows={3}
+                        value={editBio}
+                        onChange={(e) => setEditBio(e.target.value)}
+                        placeholder="Décrivez brièvement votre parcours, vos projets antérieurs ou vos objectifs de PFE..."
+                        className="input-field"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="label-field">Visibilité de mon profil</label>
+                      <select
+                        value={editProfileVisibility}
+                        onChange={(e) =>
+                          setEditProfileVisibility(e.target.value as 'PUBLIC' | 'PRIVATE')
+                        }
+                        className="input-field max-w-md"
+                      >
+                        <option value="PUBLIC">Public (visible par les enseignants et camarades)</option>
+                        <option value="PRIVATE">Privé (visible uniquement sur demande)</option>
+                      </select>
+                    </div>
+
+                    <div className="flex justify-end border-t border-slate-200 pt-4">
+                      <Button type="submit" disabled={savingProfile}>
+                        {savingProfile ? 'Enregistrement...' : 'Enregistrer mon profil'}
+                      </Button>
+                    </div>
+                  </form>
+                </Card>
+              </div>
+
+              <div className="space-y-4 lg:col-span-4">
+                <Card title="Carte Étudiant Universitaire">
+                  <div className="space-y-3 text-xs">
+                    <div className="rounded border border-[#D8DEE6] bg-[#F8FAFC] p-3">
+                      <div className="text-[11px] uppercase font-bold text-[#374A67]">Identité</div>
+                      <div className="mt-1 text-sm font-bold text-[#2C4B7C]">
+                        {(studentProfile?.full_name || user?.full_name || '').replace(' [Fictif]', '')}
+                      </div>
+                      <div className="mt-0.5 font-mono text-[11px] text-slate-600">
+                        {studentProfile?.email || user?.email}
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="rounded border border-[#D8DEE6] bg-white p-2.5">
+                        <div className="text-[10px] uppercase text-slate-500">Matricule</div>
+                        <div className="mt-0.5 font-mono font-bold text-[#223247]">
+                          {studentProfile?.student_number || '—'}
+                        </div>
+                      </div>
+                      <div className="rounded border border-[#D8DEE6] bg-white p-2.5">
+                        <div className="text-[10px] uppercase text-slate-500">Année</div>
+                        <div className="mt-0.5 font-semibold text-[#223247]">
+                          {studentProfile?.academic_year || '—'}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="rounded border border-[#D8DEE6] bg-white p-2.5">
+                      <div className="text-[10px] uppercase text-slate-500">Département</div>
+                      <div className="mt-0.5 font-semibold text-[#223247]">
+                        {studentProfile?.department_name || "Département d'Informatique"}
+                      </div>
+                    </div>
+                    <div className="rounded border border-[#B6D4FE] bg-[#EFF6FF] p-3 text-[11px] text-[#1E3A5F]">
+                      <strong>Astuce IA :</strong> plus vos compétences techniques et centres d&apos;intérêt sont précis, plus les <strong>Sujets Recommandés IA</strong> correspondront à votre profil.
+                    </div>
+                  </div>
+                </Card>
+              </div>
             </div>
           )}
         </>
@@ -2834,29 +3136,29 @@ export const StudentDashboard: React.FC = () => {
         })()}
       </Modal>
 
-      {/* Milestone Progress Update Modal */}
+      {/* Milestone Deliverable Submission Modal (Progress % controlled exclusively by Supervisor) */}
       <Modal
         open={Boolean(editingMilestone)}
-        title={`Mettre à jour — ${editingMilestone?.milestone?.title || ''}`}
-        onClose={() => setEditingMilestone(null)}
+        title={`Soumettre un livrable — ${editingMilestone?.milestone?.title || ''}`}
+        onClose={() => {
+          setEditingMilestone(null);
+          setMilestoneModalError(null);
+        }}
       >
         {editingMilestone && (
           <div className="space-y-4">
-            <div>
-              <label className="label-field">
-                Pourcentage d&apos;avancement : {editingMilestone.progress}%
-              </label>
-              <input
-                type="range"
-                min={0}
-                max={100}
-                step={5}
-                value={editingMilestone.progress}
-                onChange={(e) =>
-                  setEditingMilestone({ ...editingMilestone, progress: Number(e.target.value) })
-                }
-                className="w-full accent-[#0D6EFD]"
+            {milestoneModalError && (
+              <AlertBanner
+                type="error"
+                message={milestoneModalError}
+                onDismiss={() => setMilestoneModalError(null)}
               />
+            )}
+            <div className="rounded border border-[#B6D4FE] bg-[#EFF6FF] px-3.5 py-2.5 text-xs text-[#1E3A5F]">
+              <strong>Avancement évalué par l&apos;encadrant : {editingMilestone.progress}%</strong>
+              <div className="mt-0.5 text-[11px] text-slate-600">
+                Seul l&apos;encadrant définit et ajuste le pourcentage d&apos;avancement de chaque étape du mémoire.
+              </div>
             </div>
             <div>
               <label className="label-field">Statut de l&apos;étape</label>
@@ -2895,10 +3197,19 @@ export const StudentDashboard: React.FC = () => {
               />
             </div>
             <div className="flex justify-end gap-2">
-              <Button variant="secondary" onClick={() => setEditingMilestone(null)}>
+              <Button
+                variant="secondary"
+                disabled={savingMilestone}
+                onClick={() => {
+                  setEditingMilestone(null);
+                  setMilestoneModalError(null);
+                }}
+              >
                 Annuler
               </Button>
-              <Button onClick={handleSaveMilestoneModal}>Enregistrer l&apos;avancement</Button>
+              <Button disabled={savingMilestone} onClick={handleSaveMilestoneModal}>
+                {savingMilestone ? 'Enregistrement...' : 'Enregistrer le livrable'}
+              </Button>
             </div>
           </div>
         )}
@@ -2908,10 +3219,20 @@ export const StudentDashboard: React.FC = () => {
       <Modal
         open={Boolean(applyTopicTarget)}
         title={`Postuler au sujet de ${applyTopicTarget?.professor_name || ''}`}
-        onClose={() => setApplyTopicTarget(null)}
+        onClose={() => {
+          setApplyTopicTarget(null);
+          setApplyTopicError(null);
+        }}
       >
         {applyTopicTarget && (
           <div className="space-y-4">
+            {applyTopicError && (
+              <AlertBanner
+                type="error"
+                message={applyTopicError}
+                onDismiss={() => setApplyTopicError(null)}
+              />
+            )}
             <div className="rounded border border-slate-200 bg-[#F8FAFC] p-3 text-xs space-y-1">
               <div className="font-bold text-[#2C4B7C]">{applyTopicTarget.title}</div>
               <div className="text-slate-600">
@@ -2932,7 +3253,14 @@ export const StudentDashboard: React.FC = () => {
               />
             </div>
             <div className="flex justify-end gap-2">
-              <Button variant="secondary" onClick={() => setApplyTopicTarget(null)}>
+              <Button
+                variant="secondary"
+                disabled={applyingTopic}
+                onClick={() => {
+                  setApplyTopicTarget(null);
+                  setApplyTopicError(null);
+                }}
+              >
                 Annuler
               </Button>
               <Button disabled={applyingTopic} onClick={handleDirectApplyTopic}>
@@ -2947,10 +3275,20 @@ export const StudentDashboard: React.FC = () => {
       <Modal
         open={Boolean(requestTarget)}
         title={`Solliciter l'encadrement — ${requestTarget?.full_name || ''}`}
-        onClose={() => setRequestTarget(null)}
+        onClose={() => {
+          setRequestTarget(null);
+          setRequestModalError(null);
+        }}
       >
         {requestTarget && (
           <div className="space-y-4">
+            {requestModalError && (
+              <AlertBanner
+                type="error"
+                message={requestModalError}
+                onDismiss={() => setRequestModalError(null)}
+              />
+            )}
             <div className="rounded border border-slate-200 bg-[#F8FAFC] p-3 text-xs">
               <div className="font-semibold text-[#2C4B7C]">{requestTarget.academic_specialization}</div>
               <div className="mt-1 text-slate-600">
@@ -2968,7 +3306,14 @@ export const StudentDashboard: React.FC = () => {
               />
             </div>
             <div className="flex justify-end gap-2">
-              <Button variant="secondary" onClick={() => setRequestTarget(null)}>
+              <Button
+                variant="secondary"
+                disabled={sendingRequest}
+                onClick={() => {
+                  setRequestTarget(null);
+                  setRequestModalError(null);
+                }}
+              >
                 Annuler
               </Button>
               <Button disabled={sendingRequest} onClick={handleSendRequest}>

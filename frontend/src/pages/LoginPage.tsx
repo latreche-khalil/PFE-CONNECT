@@ -94,19 +94,13 @@ export const LoginPage: React.FC = () => {
           </p>
           <div className="mx-auto mt-2.5 h-[2.5px] w-12 rounded-full bg-[#2BA6E0]" />
         </div>
-        <div className="grid w-full gap-8 lg:grid-cols-12">
-          {/* Left Institutional Info + Login Form */}
-          <div className="space-y-6 lg:col-span-5">
-            <div>
-              <h1 className="text-2xl font-bold text-[#2C4B7C]">Portail Académique PFE</h1>
-              <p className="mt-2 text-sm text-slate-600">
-                Système intégré de gestion du cycle de vie des projets de fin d&apos;études :
-                matching IA encadrant-étudiant explicable et affectation automatisée des jurys par
-                Google OR-Tools CP-SAT.
-              </p>
-            </div>
-
-            <Card title="Connexion au compte universitaire">
+        <div className="grid w-full gap-8 lg:grid-cols-12 items-start">
+          {/* Left Login Form + Institutional Pillars */}
+          <div className="space-y-5 lg:col-span-5">
+            <Card
+              title="Connexion au compte universitaire"
+              subtitle="Identifiez-vous pour accéder à votre espace étudiant, enseignant ou administration."
+            >
               {error && (
                 <div className="mb-4">
                   <AlertBanner type="error" message={error} onDismiss={() => setError(null)} />
@@ -211,11 +205,11 @@ export const LoginPage: React.FC = () => {
                         >
                           <td className="border-r border-[#D8DEE6] px-3 py-3.5 text-center align-middle">
                             <span
-                              className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold italic text-white ${
+                              className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold text-white ${
                                 acc.role === 'ADMIN'
                                   ? 'bg-[#374A67]'
                                   : acc.role === 'PROFESSOR'
-                                  ? 'bg-[#2F7CF6]'
+                                  ? 'bg-[#0D6EFD]'
                                   : 'bg-[#198754]'
                               }`}
                             >

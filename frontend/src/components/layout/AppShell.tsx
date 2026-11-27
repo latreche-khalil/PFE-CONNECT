@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Bell, HelpCircle, LogOut, Menu, RefreshCw, ShieldCheck, X } from 'lucide-react';
+import { Bell, ChevronDown, HelpCircle, LogOut, Menu, RefreshCw, ShieldCheck, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { t } from '../../i18n/fr';
 import { cleanDisplayName } from '../../utils/format';
@@ -12,14 +12,30 @@ export interface NavItem {
   badge?: number;
 }
 
+export interface NavGroup {
+  section: string;
+  items: NavItem[];
+}
+
 export const AppShell: React.FC<{
   navItems: NavItem[];
+  navGroups?: NavGroup[];
+  roleSubtitle?: string;
   activeTab: string;
   onSelectTab: (id: string) => void;
   pageTitle: string;
   pageSubtitle?: string;
   children: React.ReactNode;
-}> = ({ navItems, activeTab, onSelectTab, pageTitle, pageSubtitle, children }) => {
+}> = ({
+  navItems,
+  navGroups,
+  roleSubtitle,
+  activeTab,
+  onSelectTab,
+  pageTitle,
+  pageSubtitle,
+  children,
+}) => {
   const {
     user,
     demoMode,
@@ -34,7 +50,36 @@ export const AppShell: React.FC<{
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [openGroup, setOpenGroup] = useState<string | null>(null);
   const [switching, setSwitching] = useState(false);
+  const notifRef = useRef<HTMLDivElement | null>(null);
+  const navBarRef = useRef<HTMLElement | null>(null);
+
+  const flatItems = navGroups ? navGroups.flatMap((g) => g.items) : navItems;
+  const hasProfileTab = flatItems.some((n) => n.id === 'profile');
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (notifOpen && notifRef.current && !notifRef.current.contains(e.target as Node)) {
+        setNotifOpen(false);
+      }
+      if (openGroup && navBarRef.current && !navBarRef.current.contains(e.target as Node)) {
+        setOpenGroup(null);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setNotifOpen(false);
+        setOpenGroup(null);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [notifOpen, openGroup]);
 
   const handleQuickSwitch = async (email: string) => {
     if (!email || email === user?.email) return;
@@ -48,66 +93,42 @@ export const AppShell: React.FC<{
 
   return (
     <div className="min-h-screen bg-[#F4F7FA] text-[#223247] flex flex-col">
-      {/* Official University Horizontal Top Navbar (#374A67) */}
+      {/* Tier 1: Official University Institutional Top Bar (#374A67) */}
       <header className="univ-header sticky top-0 z-30 text-white shadow-sm">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 lg:px-6">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-2.5 lg:px-6">
           {/* Left Circular University Crest + Brand */}
-          <div className="flex items-center gap-3 shrink-0">
-            <button
-              onClick={() => onSelectTab(navItems[0]?.id || 'overview')}
-              className="flex items-center gap-2.5 text-left"
-            >
-              <div className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-white/80 bg-white text-xs font-extrabold text-[#1E6E43] shadow-sm">
-                <span className="leading-none text-center">
-                  <span className="block text-[10px] text-[#374A67]">INFO</span>
-                  <span className="block text-[11px] text-[#1E6E43]">PFE</span>
-                </span>
+          <button
+            type="button"
+            onClick={() => onSelectTab(flatItems[0]?.id || 'overview')}
+            className="flex items-center gap-2.5 text-left shrink-0"
+          >
+            <div className="flex h-9 w-9 items-center justify-center rounded-full border-2 border-white/80 bg-white text-xs font-extrabold text-[#1E6E43] shadow-sm">
+              <span className="leading-none text-center">
+                <span className="block text-[9px] text-[#374A67]">INFO</span>
+                <span className="block text-[10px] text-[#1E6E43]">PFE</span>
+              </span>
+            </div>
+            <div>
+              <div className="text-sm font-bold tracking-wide text-white leading-tight">
+                {t.appName}
               </div>
-              <div className="hidden sm:block">
-                <div className="text-sm font-bold tracking-wide text-white">{t.appName}</div>
-                <div className="text-[10px] text-slate-300">
-                  {user?.department_name || t.departmentDefault}
-                </div>
+              <div className="hidden text-[10px] text-slate-300 sm:block">
+                {roleSubtitle || user?.department_name || t.departmentDefault}
               </div>
-            </button>
-          </div>
-
-          {/* Center Horizontal Navigation Links (Gold Active Item like Official Site) */}
-          <nav className="hidden items-center gap-1 lg:flex">
-            {navItems.map((item) => {
-              const active = item.id === activeTab;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => onSelectTab(item.id)}
-                  className={`flex items-center gap-1.5 px-2.5 py-1.5 text-[13px] font-medium transition-colors border-b-2 ${
-                    active
-                      ? 'border-[#F5C518] text-[#F5C518] font-semibold'
-                      : 'border-transparent text-slate-100 hover:text-[#F5C518]'
-                  }`}
-                >
-                  <span>{item.label}</span>
-                  {item.badge !== undefined && item.badge > 0 && (
-                    <span className="rounded-full bg-[#2F7CF6] px-1.5 py-0.2 text-[10px] font-bold text-white">
-                      {item.badge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </nav>
+            </div>
+          </button>
 
           {/* Right Controls: Demo Switcher, Notifications, User & Logout */}
           <div className="flex items-center gap-2.5">
             {demoMode && demoAccounts.length > 0 && (
-              <div className="hidden items-center gap-1.5 rounded bg-white/10 px-2.5 py-1 text-xs border border-white/20 xl:flex">
+              <div className="hidden items-center gap-1.5 rounded-[5px] bg-white/10 px-2.5 py-1 text-xs border border-white/20 md:flex">
                 <ShieldCheck className="h-3.5 w-3.5 text-[#F5C518] shrink-0" />
                 <select
                   aria-label="Changer de compte démonstration"
                   disabled={switching}
                   value={user?.email || ''}
                   onChange={(e) => handleQuickSwitch(e.target.value)}
-                  className="bg-transparent text-xs font-medium text-white focus:outline-none max-w-[180px]"
+                  className="bg-transparent text-xs font-medium text-white focus:outline-none max-w-[210px] cursor-pointer"
                 >
                   {!demoAccounts.some((a) => a.email === user?.email) && user && (
                     <option value={user.email} className="text-slate-900">
@@ -124,37 +145,40 @@ export const AppShell: React.FC<{
               </div>
             )}
 
-            {/* Notifications */}
-            <div className="relative">
+            {/* Notifications Dropdown */}
+            <div className="relative" ref={notifRef}>
               <button
+                type="button"
                 onClick={() => setNotifOpen((v) => !v)}
-                className="relative rounded p-1.5 text-slate-100 hover:bg-white/10"
+                className="relative rounded-[5px] p-1.5 text-slate-100 transition-colors hover:bg-white/10"
                 aria-label="Notifications"
+                aria-expanded={notifOpen}
               >
                 <Bell className="h-4 w-4" />
                 {unreadCount > 0 && (
-                  <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">
+                  <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white shadow">
                     {unreadCount}
                   </span>
                 )}
               </button>
 
               {notifOpen && (
-                <div className="absolute right-0 mt-2 w-80 rounded border border-slate-200 bg-white text-slate-800 shadow-lg z-40">
+                <div className="animate-modal-in absolute right-0 mt-2 w-[min(22rem,calc(100vw-2rem))] rounded-[6px] border border-slate-200 bg-white text-slate-800 shadow-xl z-40">
                   <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2.5">
-                    <span className="text-xs font-semibold text-[#2C4B7C]">
+                    <span className="text-xs font-bold text-[#2C4B7C]">
                       Notifications ({unreadCount} non lues)
                     </span>
                     {unreadCount > 0 && (
                       <button
+                        type="button"
                         onClick={markAllRead}
-                        className="text-[11px] font-medium text-[#2F7CF6] hover:underline"
+                        className="text-[11px] font-semibold text-[#0D6EFD] hover:underline"
                       >
                         Tout marquer lu
                       </button>
                     )}
                   </div>
-                  <div className="max-h-72 divide-y divide-slate-100 overflow-y-auto">
+                  <div className="max-h-80 divide-y divide-slate-100 overflow-y-auto">
                     {notifications.length === 0 ? (
                       <div className="px-4 py-6 text-center text-xs text-slate-500">
                         Aucune notification pour le moment.
@@ -164,12 +188,17 @@ export const AppShell: React.FC<{
                         <div
                           key={n.id}
                           onClick={() => !n.is_read && markNotificationRead(n.id)}
-                          className={`cursor-pointer px-4 py-2.5 text-xs ${
-                            n.is_read ? 'bg-white text-slate-500' : 'bg-blue-50/60 text-[#2C4B7C]'
+                          className={`cursor-pointer px-4 py-2.5 text-xs transition-colors hover:bg-slate-50 ${
+                            n.is_read ? 'bg-white text-slate-500' : 'bg-[#EFF6FF]/70 text-[#223247]'
                           }`}
                         >
-                          <div className="font-semibold">{n.title}</div>
-                          <div className="mt-0.5 text-[11px]">{n.message}</div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-semibold text-[#2C4B7C]">{n.title}</span>
+                            {!n.is_read && (
+                              <span className="h-2 w-2 shrink-0 rounded-full bg-[#0D6EFD]" />
+                            )}
+                          </div>
+                          <div className="mt-0.5 text-[11px] leading-relaxed">{n.message}</div>
                         </div>
                       ))
                     )}
@@ -178,19 +207,31 @@ export const AppShell: React.FC<{
               )}
             </div>
 
-            <div className="hidden items-center gap-2 border-l border-white/20 pl-2.5 md:flex">
-              <div className="text-right leading-tight">
-                <div className="text-xs font-semibold text-white max-w-[140px] truncate">
-                  {user?.full_name.replace(' [Fictif]', '')}
-                </div>
-                <div className="text-[10px] text-[#F5C518]">
-                  {user ? t.roles[user.role] : ''}
-                </div>
-              </div>
+            <div className="hidden items-center gap-2 border-l border-white/20 pl-2.5 sm:flex">
               <button
+                type="button"
+                onClick={() => {
+                  if (hasProfileTab) onSelectTab('profile');
+                }}
+                title={hasProfileTab ? 'Ouvrir mon profil' : undefined}
+                className={`text-right leading-tight ${
+                  hasProfileTab
+                    ? 'rounded px-1.5 py-0.5 transition-colors hover:bg-white/10 cursor-pointer'
+                    : 'cursor-default'
+                }`}
+              >
+                <div className="text-xs font-semibold text-white max-w-[160px] truncate">
+                  {cleanDisplayName(user?.full_name || '')}
+                </div>
+                <div className="text-[10px] font-medium text-[#F5C518]">
+                  {roleSubtitle || (user ? t.roles[user.role] : '')}
+                </div>
+              </button>
+              <button
+                type="button"
                 onClick={logout}
                 title="Déconnexion"
-                className="rounded border border-white/25 bg-white/10 p-1.5 text-white hover:bg-white/20"
+                className="rounded-[5px] border border-white/25 bg-white/10 p-1.5 text-white transition-colors hover:bg-white/20"
               >
                 <LogOut className="h-3.5 w-3.5" />
               </button>
@@ -198,8 +239,9 @@ export const AppShell: React.FC<{
 
             {/* Mobile menu button */}
             <button
+              type="button"
               onClick={() => setMobileMenuOpen((v) => !v)}
-              className="rounded border border-white/25 p-1.5 text-white lg:hidden"
+              className="rounded-[5px] border border-white/25 p-1.5 text-white lg:hidden"
               aria-label="Menu"
             >
               {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
@@ -207,35 +249,250 @@ export const AppShell: React.FC<{
           </div>
         </div>
 
+        {/* Tier 2: Horizontal Official Top Navbar (Direct items OR Clean Grouped Dropdowns) */}
+        <nav
+          ref={navBarRef}
+          aria-label="Navigation principale"
+          className="hidden border-t border-white/10 bg-[#2E3F58] lg:block"
+        >
+          <div className="mx-auto flex max-w-6xl items-center gap-1 px-4 lg:px-6">
+            {navGroups && navGroups.length > 0
+              ? navGroups.map((group) => {
+                  const isSingle = group.items.length === 1;
+                  const activeItem = group.items.find((it) => it.id === activeTab);
+                  const isGroupActive = Boolean(activeItem);
+                  const groupBadge = group.items.reduce((acc, it) => acc + (it.badge || 0), 0);
+
+                  if (isSingle) {
+                    const item = group.items[0];
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => {
+                          onSelectTab(item.id);
+                          setOpenGroup(null);
+                        }}
+                        className={`flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                          isGroupActive
+                            ? 'border-[#F5C518] bg-white/10 text-[#F5C518] font-semibold'
+                            : 'border-transparent text-slate-100 hover:bg-white/5 hover:text-[#F5C518]'
+                        }`}
+                      >
+                        <span className={isGroupActive ? 'text-[#F5C518]' : 'text-slate-300'}>
+                          {item.icon}
+                        </span>
+                        <span>{item.label}</span>
+                        {item.badge !== undefined && item.badge > 0 && (
+                          <span
+                            className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold ${
+                              isGroupActive
+                                ? 'bg-[#F5C518] text-[#223247]'
+                                : 'bg-[#0D6EFD] text-white'
+                            }`}
+                          >
+                            {item.badge}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  }
+
+                  const isOpen = openGroup === group.section;
+                  const groupLabel =
+                    group.section.charAt(0) + group.section.slice(1).toLowerCase();
+
+                  return (
+                    <div key={group.section} className="relative">
+                      <button
+                        type="button"
+                        onClick={() => setOpenGroup(isOpen ? null : group.section)}
+                        className={`flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                          isGroupActive
+                            ? 'border-[#F5C518] bg-white/10 text-[#F5C518] font-semibold'
+                            : 'border-transparent text-slate-100 hover:bg-white/5 hover:text-[#F5C518]'
+                        }`}
+                      >
+                        <span className={isGroupActive ? 'text-[#F5C518]' : 'text-slate-300'}>
+                          {(activeItem || group.items[0]).icon}
+                        </span>
+                        <span>{activeItem ? activeItem.label : groupLabel}</span>
+                        {groupBadge > 0 && (
+                          <span
+                            className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold ${
+                              isGroupActive
+                                ? 'bg-[#F5C518] text-[#223247]'
+                                : 'bg-[#0D6EFD] text-white'
+                            }`}
+                          >
+                            {groupBadge}
+                          </span>
+                        )}
+                        <ChevronDown
+                          className={`h-3.5 w-3.5 transition-transform ${
+                            isOpen ? 'rotate-180' : ''
+                          }`}
+                        />
+                      </button>
+
+                      {isOpen && (
+                        <div className="animate-modal-in absolute left-0 top-full mt-1 w-60 rounded-[6px] border border-[#D8DEE6] bg-white py-1.5 text-[#223247] shadow-xl z-40">
+                          <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                            {group.section}
+                          </div>
+                          {group.items.map((item) => {
+                            const active = item.id === activeTab;
+                            return (
+                              <button
+                                key={item.id}
+                                type="button"
+                                onClick={() => {
+                                  onSelectTab(item.id);
+                                  setOpenGroup(null);
+                                }}
+                                className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs transition-colors ${
+                                  active
+                                    ? 'bg-[#EFF6FF] font-semibold text-[#0D6EFD]'
+                                    : 'text-[#223247] hover:bg-slate-50'
+                                }`}
+                              >
+                                <span className="flex items-center gap-2">
+                                  <span className={active ? 'text-[#0D6EFD]' : 'text-slate-400'}>
+                                    {item.icon}
+                                  </span>
+                                  <span>{item.label}</span>
+                                </span>
+                                {item.badge !== undefined && item.badge > 0 && (
+                                  <span className="rounded-full bg-[#EFF6FF] px-1.5 py-0.5 text-[10px] font-bold text-[#0D6EFD]">
+                                    {item.badge}
+                                  </span>
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+              : navItems.map((item) => {
+                  const active = item.id === activeTab;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => onSelectTab(item.id)}
+                      className={`flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                        active
+                          ? 'border-[#F5C518] bg-white/10 text-[#F5C518] font-semibold'
+                          : 'border-transparent text-slate-100 hover:bg-white/5 hover:text-[#F5C518]'
+                      }`}
+                    >
+                      <span className={active ? 'text-[#F5C518]' : 'text-slate-300'}>
+                        {item.icon}
+                      </span>
+                      <span>{item.label}</span>
+                      {item.badge !== undefined && item.badge > 0 && (
+                        <span
+                          className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold ${
+                            active ? 'bg-[#F5C518] text-[#223247]' : 'bg-[#0D6EFD] text-white'
+                          }`}
+                        >
+                          {item.badge}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+          </div>
+        </nav>
+
         {/* Mobile Dropdown Navigation */}
         {mobileMenuOpen && (
-          <div className="border-t border-white/15 bg-[#2E3F58] px-4 py-3 lg:hidden">
-            <div className="flex flex-col space-y-1">
-              {navItems.map((item) => (
-                <button
-                  key={item.id}
-                  onClick={() => {
-                    onSelectTab(item.id);
-                    setMobileMenuOpen(false);
-                  }}
-                  className={`flex items-center justify-between rounded px-3 py-2 text-left text-sm ${
-                    item.id === activeTab
-                      ? 'bg-white/10 font-semibold text-[#F5C518]'
-                      : 'text-slate-100 hover:bg-white/5'
-                  }`}
-                >
-                  <span className="flex items-center gap-2">
-                    {item.icon}
-                    <span>{item.label}</span>
-                  </span>
-                  {item.badge !== undefined && item.badge > 0 && (
-                    <span className="rounded-full bg-[#2F7CF6] px-2 py-0.5 text-[10px] text-white">
-                      {item.badge}
-                    </span>
-                  )}
-                </button>
-              ))}
+          <div className="border-t border-white/15 bg-[#2E3F58] px-4 py-3 lg:hidden max-h-[75vh] overflow-y-auto">
+            <div className="flex flex-col space-y-2">
+              {navGroups && navGroups.length > 0
+                ? navGroups.map((group) => (
+                    <div key={group.section} className="space-y-1">
+                      <div className="px-2 pt-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        {group.section}
+                      </div>
+                      {group.items.map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => {
+                            onSelectTab(item.id);
+                            setMobileMenuOpen(false);
+                          }}
+                          className={`flex w-full items-center justify-between rounded px-3 py-2 text-left text-xs ${
+                            item.id === activeTab
+                              ? 'bg-white/10 font-semibold text-[#F5C518]'
+                              : 'text-slate-100 hover:bg-white/5'
+                          }`}
+                        >
+                          <span className="flex items-center gap-2">
+                            {item.icon}
+                            <span>{item.label}</span>
+                          </span>
+                          {item.badge !== undefined && item.badge > 0 && (
+                            <span className="rounded-full bg-[#0D6EFD] px-2 py-0.5 text-[10px] font-bold text-white">
+                              {item.badge}
+                            </span>
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  ))
+                : navItems.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        onSelectTab(item.id);
+                        setMobileMenuOpen(false);
+                      }}
+                      className={`flex items-center justify-between rounded px-3 py-2 text-left text-sm ${
+                        item.id === activeTab
+                          ? 'bg-white/10 font-semibold text-[#F5C518]'
+                          : 'text-slate-100 hover:bg-white/5'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2">
+                        {item.icon}
+                        <span>{item.label}</span>
+                      </span>
+                      {item.badge !== undefined && item.badge > 0 && (
+                        <span className="rounded-full bg-[#0D6EFD] px-2 py-0.5 text-[10px] font-bold text-white">
+                          {item.badge}
+                        </span>
+                      )}
+                    </button>
+                  ))}
+
+              {demoMode && demoAccounts.length > 0 && (
+                <div className="mt-2 rounded border border-white/20 bg-white/5 p-2 md:hidden">
+                  <div className="mb-1 text-[10px] uppercase text-[#F5C518] font-semibold">
+                    Changer de compte démo
+                  </div>
+                  <select
+                    value={user?.email || ''}
+                    onChange={(e) => {
+                      handleQuickSwitch(e.target.value);
+                      setMobileMenuOpen(false);
+                    }}
+                    className="w-full rounded bg-[#223247] px-2 py-1.5 text-xs text-white"
+                  >
+                    {demoAccounts.map((acc) => (
+                      <option key={acc.email} value={acc.email}>
+                        [{t.roles[acc.role]}] {cleanDisplayName(acc.full_name)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
               <button
+                type="button"
                 onClick={logout}
                 className="mt-2 flex items-center gap-2 rounded border border-white/20 px-3 py-2 text-xs text-slate-200"
               >
@@ -247,16 +504,16 @@ export const AppShell: React.FC<{
       </header>
 
       {/* Centered Official Page Title + Short Sky-Blue Underline Accent */}
-      <div className="mx-auto w-full max-w-6xl px-4 pt-7 pb-3 text-center">
-        <h1 className="text-xl font-bold uppercase tracking-wide text-[#374A67] sm:text-2xl">
+      <div className="mx-auto w-full max-w-6xl px-4 pt-6 pb-2 text-center lg:px-6">
+        <h1 className="text-lg font-bold uppercase tracking-wide text-[#374A67] sm:text-xl">
           {pageTitle}
         </h1>
         {pageSubtitle && <p className="mt-1 text-xs text-slate-500">{pageSubtitle}</p>}
-        <div className="mx-auto mt-2.5 h-[2.5px] w-12 rounded-full bg-[#2BA6E0]" />
+        <div className="mx-auto mt-2 h-[2.5px] w-12 rounded-full bg-[#2BA6E0]" />
       </div>
 
       {/* Main Content */}
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-12 pt-4">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-12 pt-4 lg:px-6">
         <div className="space-y-5">{children}</div>
       </main>
 
@@ -264,7 +521,7 @@ export const AppShell: React.FC<{
       <footer className="border-t border-[#D8DEE6] bg-white py-3.5 text-center text-[11px] text-slate-500">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-4 gap-y-1 px-4">
           <span>
-            {t.appName} — {t.departmentDefault} · Plateforme Universitaire PFE (IA &amp; OR-Tools)
+            {t.appName} — {roleSubtitle || t.departmentDefault} · Plateforme Universitaire PFE
           </span>
           <span className="text-slate-300">·</span>
           <Link to="/faq" className="inline-flex items-center gap-1 font-medium text-[#0D6EFD] hover:underline">

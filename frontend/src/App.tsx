@@ -36,26 +36,38 @@ const AppRoutes: React.FC = () => {
       <Route path="/faq" element={<HelpFaqPage />} />
       <Route
         path="/projects/:projectId"
-        element={user ? <ProjectWorkspacePage /> : <Navigate to="/login" replace />}
+        element={user ? <ProjectWorkspacePage key={user.id} /> : <Navigate to="/login" replace />}
       />
       <Route path="/login" element={user ? <Navigate to={homeByRole} replace /> : <LoginPage />} />
       <Route path="/register" element={user ? <Navigate to={homeByRole} replace /> : <RegisterPage />} />
       <Route
         path="/student/*"
         element={
-          user?.role === 'STUDENT' ? <StudentDashboard /> : <Navigate to={homeByRole} replace />
+          user?.role === 'STUDENT' ? (
+            <StudentDashboard key={user.id} />
+          ) : (
+            <Navigate to={homeByRole} replace />
+          )
         }
       />
       <Route
         path="/professor/*"
         element={
-          user?.role === 'PROFESSOR' ? <ProfessorDashboard /> : <Navigate to={homeByRole} replace />
+          user?.role === 'PROFESSOR' ? (
+            <ProfessorDashboard key={user.id} />
+          ) : (
+            <Navigate to={homeByRole} replace />
+          )
         }
       />
       <Route
         path="/admin/*"
         element={
-          user?.role === 'ADMIN' ? <AdminDashboard /> : <Navigate to={homeByRole} replace />
+          user?.role === 'ADMIN' ? (
+            <AdminDashboard key={user.id} />
+          ) : (
+            <Navigate to={homeByRole} replace />
+          )
         }
       />
       <Route path="*" element={<Navigate to={homeByRole} replace />} />

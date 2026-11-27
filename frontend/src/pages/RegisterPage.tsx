@@ -163,11 +163,13 @@ export const RegisterPage: React.FC = () => {
           <h1 className="text-2xl font-bold uppercase tracking-wide text-[#374A67]">
             CRÉATION DE COMPTE UNIVERSITAIRE
           </h1>
+          <p className="mt-1 text-xs text-slate-500">
+            Inscrivez-vous en tant qu&apos;étudiant (L3 SI/ISIL ou Master 2) ou enseignant-chercheur.
+          </p>
           <div className="mx-auto mt-2.5 h-[2.5px] w-12 rounded-full bg-[#2BA6E0]" />
         </div>
         <Card
-          title="Créer un compte universitaire — PFE CONNECT"
-          subtitle="Inscrivez-vous en tant qu'étudiant (L3 SI/ISIL ou Master 2) ou enseignant-chercheur."
+          title="Formulaire d'inscription"
           actions={<Badge variant="teal">Département d&apos;Informatique</Badge>}
         >
           {/* Role Selector */}

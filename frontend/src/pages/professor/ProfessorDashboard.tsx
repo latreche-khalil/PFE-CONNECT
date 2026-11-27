@@ -21,12 +21,14 @@ import {
   Badge,
   Button,
   Card,
+  DashboardSkeleton,
   EmptyState,
   Modal,
-  Spinner,
+  ToastNotification,
   statusBadgeVariant,
 } from '../../components/ui';
 import { t } from '../../i18n/fr';
+import { cleanDisplayName } from '../../utils/format';
 import { ProfessorProfile, ProjectTopicItem, SupervisionRequestItem } from '../../types';
 
 export const ProfessorDashboard: React.FC = () => {
@@ -54,6 +56,7 @@ export const ProfessorDashboard: React.FC = () => {
   const [evalScores, setEvalScores] = useState<Record<string, number>>({});
   const [evalComments, setEvalComments] = useState('');
   const [savingEval, setSavingEval] = useState(false);
+  const [evalError, setEvalError] = useState<string | null>(null);
 
   // Request decision modal
   const [decisionTarget, setDecisionTarget] = useState<{
@@ -61,6 +64,11 @@ export const ProfessorDashboard: React.FC = () => {
     action: 'accept' | 'reject';
   } | null>(null);
   const [decisionNote, setDecisionNote] = useState('');
+  const [decisionError, setDecisionError] = useState<string | null>(null);
+  const [revisionProgress, setRevisionProgress] = useState<number>(50);
+  const [revisionStatus, setRevisionStatus] = useState<string>('IN_PROGRESS');
+  const [savingRevision, setSavingRevision] = useState(false);
+  const [revisionError, setRevisionError] = useState<string | null>(null);
   const [processingDecision, setProcessingDecision] = useState(false);
 
   // Publish topic form
@@ -72,10 +80,13 @@ export const ProfessorDashboard: React.FC = () => {
   const [topicObj, setTopicObj] = useState('');
   const [topicDifficulty, setTopicDifficulty] = useState('Intermédiaire');
   const [topicCapacity, setTopicCapacity] = useState(1);
+  const [creatingTopic, setCreatingTopic] = useState(false);
 
   // Bidirectional interest modal
   const [interestTarget, setInterestTarget] = useState<any | null>(null);
   const [interestMsg, setInterestMsg] = useState('');
+  const [sendingInterest, setSendingInterest] = useState(false);
+  const [interestError, setInterestError] = useState<string | null>(null);
   const [discoverDomain, setDiscoverDomain] = useState('');
   const [discoverSkill, setDiscoverSkill] = useState('');
 
@@ -88,9 +99,10 @@ export const ProfessorDashboard: React.FC = () => {
   const [editMaxSup, setEditMaxSup] = useState(4);
   const [editMaxJury, setEditMaxJury] = useState(5);
   const [editAvail, setEditAvail] = useState(true);
+  const [savingProfile, setSavingProfile] = useState(false);
 
-  const loadAll = useCallback(async () => {
-    setLoading(true);
+  const loadAll = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const [profRes, reqRes, supRes, topRes, pubRes, avRes, juryRes, rubRes] = await Promise.all([
         api.get<ProfessorProfile>('/professors/me'),
@@ -134,6 +146,7 @@ export const ProfessorDashboard: React.FC = () => {
   const handleDecision = async () => {
     if (!decisionTarget) return;
     setProcessingDecision(true);
+    setDecisionError(null);
     try {
       const endpoint =
         decisionTarget.action === 'accept'
@@ -149,10 +162,11 @@ export const ProfessorDashboard: React.FC = () => {
       });
       setDecisionTarget(null);
       setDecisionNote('');
-      await loadAll();
+      setDecisionError(null);
+      await loadAll(true);
       await refreshNotifications();
     } catch (err) {
-      setBanner({ type: 'error', message: extractErrorMessage(err) });
+      setDecisionError(extractErrorMessage(err));
     } finally {
       setProcessingDecision(false);
     }
@@ -160,6 +174,7 @@ export const ProfessorDashboard: React.FC = () => {
 
   const handleCreateTopic = async (e: React.FormEvent) => {
     e.preventDefault();
+    setCreatingTopic(true);
     const csv = (v: string) =>
       v
         .split(',')
@@ -182,14 +197,18 @@ export const ProfessorDashboard: React.FC = () => {
       setTopicSkills('');
       setTopicTech('');
       setTopicObj('');
-      await loadAll();
+      await loadAll(true);
     } catch (err) {
       setBanner({ type: 'error', message: extractErrorMessage(err) });
+    } finally {
+      setCreatingTopic(false);
     }
   };
 
   const handleExpressInterest = async () => {
     if (!interestTarget) return;
+    setSendingInterest(true);
+    setInterestError(null);
     try {
       await api.post(`/professors/projects/${interestTarget.id}/interest`, {
         message:
@@ -202,14 +221,18 @@ export const ProfessorDashboard: React.FC = () => {
       });
       setInterestTarget(null);
       setInterestMsg('');
-      await loadAll();
+      setInterestError(null);
+      await loadAll(true);
     } catch (err) {
-      setBanner({ type: 'error', message: extractErrorMessage(err) });
+      setInterestError(extractErrorMessage(err));
+    } finally {
+      setSendingInterest(false);
     }
   };
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSavingProfile(true);
     const csv = (v: string) =>
       v
         .split(',')
@@ -227,9 +250,11 @@ export const ProfessorDashboard: React.FC = () => {
         availability: editAvail,
       });
       setBanner({ type: 'success', message: 'Profil enseignant mis à jour.' });
-      await loadAll();
+      await loadAll(true);
     } catch (err) {
       setBanner({ type: 'error', message: extractErrorMessage(err) });
+    } finally {
+      setSavingProfile(false);
     }
   };
 
@@ -243,7 +268,7 @@ export const ProfessorDashboard: React.FC = () => {
           is_available: !slot.is_available,
         },
       ]);
-      await loadAll();
+      await loadAll(true);
     } catch (err) {
       setBanner({ type: 'error', message: extractErrorMessage(err) });
     }
@@ -262,7 +287,7 @@ export const ProfessorDashboard: React.FC = () => {
           ? `Projet « ${proj.title} » marqué prêt pour la soutenance.`
           : `Projet « ${proj.title} » repassé en cours.`,
       });
-      await loadAll();
+      await loadAll(true);
     } catch (err) {
       setBanner({ type: 'error', message: extractErrorMessage(err) });
     }
@@ -276,7 +301,7 @@ export const ProfessorDashboard: React.FC = () => {
         professor_feedback: 'Validé par l’encadrant.',
       });
       setBanner({ type: 'success', message: 'Étape validée (100%).' });
-      await loadAll();
+      await loadAll(true);
     } catch (err) {
       setBanner({ type: 'error', message: extractErrorMessage(err) });
     }
@@ -284,24 +309,35 @@ export const ProfessorDashboard: React.FC = () => {
 
   const handleRequestRevision = async () => {
     if (!revisionTarget) return;
+    setSavingRevision(true);
+    setRevisionError(null);
     try {
       await api.patch(
         `/projects/${revisionTarget.projectId}/milestones/${revisionTarget.milestone.id}`,
         {
-          status: 'REVISION_REQUESTED',
-          professor_feedback: revisionFeedback.trim() || 'Révision demandée par l’encadrant.',
+          status: revisionStatus,
+          progress_pct: revisionStatus === 'APPROVED' ? 100 : Number(revisionProgress),
+          professor_feedback: revisionFeedback.trim() || undefined,
         }
       );
-      setBanner({ type: 'info', message: 'Étape renvoyée à l’étudiant pour révision.' });
+      setBanner({
+        type: 'success',
+        message: `Avancement mis à jour (${revisionStatus === 'APPROVED' ? 100 : revisionProgress}%).`,
+      });
       setRevisionTarget(null);
       setRevisionFeedback('');
-      await loadAll();
+      await loadAll(true);
     } catch (err) {
-      setBanner({ type: 'error', message: extractErrorMessage(err) });
+      const msg = extractErrorMessage(err);
+      setRevisionError(msg);
+      setBanner({ type: 'error', message: msg });
+    } finally {
+      setSavingRevision(false);
     }
   };
 
   const openEvaluationModal = (item: any) => {
+    setEvalError(null);
     setEvalTarget(item);
     const initial: Record<string, number> = {};
     rubric.forEach((c) => {
@@ -313,6 +349,14 @@ export const ProfessorDashboard: React.FC = () => {
 
   const handleSaveEvaluation = async () => {
     if (!evalTarget) return;
+    setEvalError(null);
+    for (const c of rubric) {
+      const val = Number(evalScores[c.key]);
+      if (Number.isNaN(val) || val < 0 || val > 20) {
+        setEvalError(`La note pour « ${c.label} » doit être comprise entre 0 et 20.`);
+        return;
+      }
+    }
     setSavingEval(true);
     try {
       const res = await api.post(`/evaluations/projects/${evalTarget.project_id}`, {
@@ -324,9 +368,10 @@ export const ProfessorDashboard: React.FC = () => {
         message: `Évaluation enregistrée (${res.data.weighted_score}/20) en tant que ${t.juryRole[evalTarget.jury_role] || evalTarget.jury_role}.`,
       });
       setEvalTarget(null);
-      await loadAll();
+      setEvalError(null);
+      await loadAll(true);
     } catch (err) {
-      setBanner({ type: 'error', message: extractErrorMessage(err) });
+      setEvalError(extractErrorMessage(err));
     } finally {
       setSavingEval(false);
     }
@@ -371,14 +416,18 @@ export const ProfessorDashboard: React.FC = () => {
       activeTab={activeTab}
       onSelectTab={setActiveTab}
       pageTitle="Espace Enseignant — PFE CONNECT"
-      pageSubtitle={`${user?.full_name || ''} · ${profile?.academic_specialization || ''}`}
+      pageSubtitle={`${cleanDisplayName(user?.full_name || '')} · ${profile?.academic_specialization || ''}`}
     >
       {banner && (
-        <AlertBanner type={banner.type} message={banner.message} onDismiss={() => setBanner(null)} />
+        <ToastNotification
+          type={banner.type}
+          message={banner.message}
+          onDismiss={() => setBanner(null)}
+        />
       )}
 
       {loading || !profile ? (
-        <Spinner label="Chargement de votre espace enseignant..." />
+        <DashboardSkeleton />
       ) : (
         <>
           {/* OVERVIEW */}
@@ -650,26 +699,31 @@ export const ProfessorDashboard: React.FC = () => {
                                     </Badge>
                                     {m.is_delayed && <Badge variant="red">En retard</Badge>}
                                   </div>
-                                  {m.status !== 'APPROVED' && (
-                                    <div className="flex gap-1.5">
+                                  <div className="flex gap-1.5">
+                                    <Button
+                                      size="sm"
+                                      variant="secondary"
+                                      onClick={() => {
+                                        setRevisionError(null);
+                                        setRevisionTarget({ projectId: p.id, milestone: m });
+                                        setRevisionProgress(m.progress_pct ?? 0);
+                                        setRevisionStatus(
+                                          m.status === 'NOT_STARTED' ? 'IN_PROGRESS' : m.status
+                                        );
+                                        setRevisionFeedback(m.professor_feedback || '');
+                                      }}
+                                    >
+                                      Évaluer (%)
+                                    </Button>
+                                    {m.status !== 'APPROVED' && (
                                       <Button
                                         size="sm"
                                         onClick={() => handleApproveMilestone(p.id, m.id)}
                                       >
                                         Valider
                                       </Button>
-                                      <Button
-                                        size="sm"
-                                        variant="secondary"
-                                        onClick={() => {
-                                          setRevisionTarget({ projectId: p.id, milestone: m });
-                                          setRevisionFeedback(m.professor_feedback || '');
-                                        }}
-                                      >
-                                        Révision
-                                      </Button>
-                                    </div>
-                                  )}
+                                    )}
+                                  </div>
                                 </div>
                                 {m.deliverable_link && (
                                   <div className="mt-1.5 truncate text-[11px]">
@@ -874,7 +928,9 @@ export const ProfessorDashboard: React.FC = () => {
                         />
                       </div>
                     </div>
-                    <Button type="submit">Publier dans le catalogue</Button>
+                    <Button type="submit" disabled={creatingTopic}>
+                      {creatingTopic ? 'Publication...' : 'Publier dans le catalogue'}
+                    </Button>
                   </form>
                 </Card>
               </div>
@@ -1070,7 +1126,9 @@ export const ProfessorDashboard: React.FC = () => {
                         </label>
                       </div>
                     </div>
-                    <Button type="submit">Enregistrer le profil</Button>
+                    <Button type="submit" disabled={savingProfile}>
+                      {savingProfile ? 'Enregistrement...' : 'Enregistrer le profil'}
+                    </Button>
                   </form>
                 </Card>
               </div>
@@ -1123,10 +1181,20 @@ export const ProfessorDashboard: React.FC = () => {
             ? "Confirmer l'acceptation d'encadrement"
             : 'Refuser la demande d’encadrement'
         }
-        onClose={() => setDecisionTarget(null)}
+        onClose={() => {
+          setDecisionTarget(null);
+          setDecisionError(null);
+        }}
       >
         {decisionTarget && (
           <div className="space-y-4">
+            {decisionError && (
+              <AlertBanner
+                type="error"
+                message={decisionError}
+                onDismiss={() => setDecisionError(null)}
+              />
+            )}
             <p className="text-xs text-slate-700">
               Projet : <strong>{decisionTarget.req.project_title}</strong> — Étudiant :{' '}
               <strong>{decisionTarget.req.student_name}</strong>
@@ -1141,7 +1209,14 @@ export const ProfessorDashboard: React.FC = () => {
               />
             </div>
             <div className="flex justify-end gap-2">
-              <Button variant="secondary" onClick={() => setDecisionTarget(null)}>
+              <Button
+                variant="secondary"
+                disabled={processingDecision}
+                onClick={() => {
+                  setDecisionTarget(null);
+                  setDecisionError(null);
+                }}
+              >
                 Annuler
               </Button>
               <Button
@@ -1160,20 +1235,63 @@ export const ProfessorDashboard: React.FC = () => {
         )}
       </Modal>
 
-      {/* Request Revision Modal (Supervisor) */}
+      {/* Supervisor Milestone Progress & Review Modal */}
       <Modal
         open={Boolean(revisionTarget)}
-        title={`Demander une révision — ${revisionTarget?.milestone?.title || ''}`}
-        onClose={() => setRevisionTarget(null)}
+        title={`Définir l'avancement — ${revisionTarget?.milestone?.title || ''}`}
+        onClose={() => {
+          setRevisionTarget(null);
+          setRevisionError(null);
+        }}
       >
         <div className="space-y-4">
           <p className="text-xs text-slate-600">
-            Indiquez clairement les corrections attendues afin que l&apos;étudiant améliore cette étape.
+            En tant qu&apos;encadrant, vous définissez le pourcentage officiel d&apos;avancement de cette étape du mémoire.
           </p>
+          {revisionError && (
+            <div className="rounded border border-red-300 bg-red-50 px-3 py-2 text-xs font-medium text-red-800">
+              {revisionError}
+            </div>
+          )}
           <div>
-            <label className="label-field">Remarques / Corrections demandées *</label>
+            <label className="label-field">
+              Pourcentage d&apos;avancement :{' '}
+              <strong className="text-[#0D6EFD]">
+                {revisionStatus === 'APPROVED' ? 100 : revisionProgress}%
+              </strong>
+            </label>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              disabled={revisionStatus === 'APPROVED'}
+              value={revisionStatus === 'APPROVED' ? 100 : revisionProgress}
+              onChange={(e) => setRevisionProgress(Number(e.target.value))}
+              className="w-full accent-[#0D6EFD]"
+            />
+          </div>
+          <div>
+            <label className="label-field">Statut de l&apos;étape</label>
+            <select
+              value={revisionStatus}
+              onChange={(e) => {
+                setRevisionStatus(e.target.value);
+                if (e.target.value === 'APPROVED') setRevisionProgress(100);
+              }}
+              className="input-field"
+            >
+              <option value="NOT_STARTED">Non commencé</option>
+              <option value="IN_PROGRESS">En cours</option>
+              <option value="SUBMITTED">Soumis par l&apos;étudiant (en revue)</option>
+              <option value="REVISION_REQUESTED">Révision demandée</option>
+              <option value="APPROVED">Validé (100%)</option>
+            </select>
+          </div>
+          <div>
+            <label className="label-field">Remarques / Corrections demandées</label>
             <textarea
-              rows={4}
+              rows={3}
               value={revisionFeedback}
               onChange={(e) => setRevisionFeedback(e.target.value)}
               placeholder="Ex. Compléter les diagrammes de séquence UML et préciser les métriques de test..."
@@ -1181,10 +1299,19 @@ export const ProfessorDashboard: React.FC = () => {
             />
           </div>
           <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setRevisionTarget(null)}>
+            <Button
+              variant="secondary"
+              disabled={savingRevision}
+              onClick={() => {
+                setRevisionTarget(null);
+                setRevisionError(null);
+              }}
+            >
               Annuler
             </Button>
-            <Button onClick={handleRequestRevision}>Renvoyer pour révision</Button>
+            <Button disabled={savingRevision} onClick={handleRequestRevision}>
+              {savingRevision ? 'Enregistrement...' : "Enregistrer l'avancement"}
+            </Button>
           </div>
         </div>
       </Modal>
@@ -1193,11 +1320,21 @@ export const ProfessorDashboard: React.FC = () => {
       <Modal
         open={Boolean(evalTarget)}
         title={`Évaluation Jury (${evalTarget ? t.juryRole[evalTarget.jury_role] || evalTarget.jury_role : ''})`}
-        onClose={() => setEvalTarget(null)}
+        onClose={() => {
+          setEvalTarget(null);
+          setEvalError(null);
+        }}
         maxWidth="max-w-2xl"
       >
         {evalTarget && (
           <div className="space-y-4">
+            {evalError && (
+              <AlertBanner
+                type="error"
+                message={evalError}
+                onDismiss={() => setEvalError(null)}
+              />
+            )}
             <div className="rounded border border-[#D8DEE6] border-l-4 border-l-[#2BA6E0] bg-[#F8FAFC] p-3 text-xs">
               <div className="font-bold text-[#2C4B7C]">{evalTarget.project_title}</div>
               <div className="mt-0.5 text-slate-600">
@@ -1223,9 +1360,11 @@ export const ProfessorDashboard: React.FC = () => {
                       max={20}
                       step={0.5}
                       value={evalScores[c.key] ?? 0}
-                      onChange={(e) =>
-                        setEvalScores({ ...evalScores, [c.key]: Number(e.target.value) })
-                      }
+                      onChange={(e) => {
+                        const raw = Number(e.target.value);
+                        const clamped = Number.isNaN(raw) ? 0 : Math.max(0, Math.min(20, raw));
+                        setEvalScores({ ...evalScores, [c.key]: clamped });
+                      }}
                       className="input-field text-right font-bold"
                     />
                     <span className="text-slate-500">/ 20</span>
@@ -1255,7 +1394,14 @@ export const ProfessorDashboard: React.FC = () => {
             </div>
 
             <div className="flex justify-end gap-2">
-              <Button variant="secondary" onClick={() => setEvalTarget(null)}>
+              <Button
+                variant="secondary"
+                disabled={savingEval}
+                onClick={() => {
+                  setEvalTarget(null);
+                  setEvalError(null);
+                }}
+              >
                 Annuler
               </Button>
               <Button disabled={savingEval} onClick={handleSaveEvaluation}>
@@ -1270,9 +1416,19 @@ export const ProfessorDashboard: React.FC = () => {
       <Modal
         open={Boolean(interestTarget)}
         title={`Manifester votre intérêt — ${interestTarget?.title || ''}`}
-        onClose={() => setInterestTarget(null)}
+        onClose={() => {
+          setInterestTarget(null);
+          setInterestError(null);
+        }}
       >
         <div className="space-y-4">
+          {interestError && (
+            <AlertBanner
+              type="error"
+              message={interestError}
+              onDismiss={() => setInterestError(null)}
+            />
+          )}
           <p className="text-xs text-slate-600">
             L&apos;étudiant recevra une notification et restera libre d&apos;accepter ou de décliner.
           </p>
@@ -1286,10 +1442,19 @@ export const ProfessorDashboard: React.FC = () => {
             />
           </div>
           <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setInterestTarget(null)}>
+            <Button
+              variant="secondary"
+              disabled={sendingInterest}
+              onClick={() => {
+                setInterestTarget(null);
+                setInterestError(null);
+              }}
+            >
               Annuler
             </Button>
-            <Button onClick={handleExpressInterest}>Envoyer</Button>
+            <Button disabled={sendingInterest} onClick={handleExpressInterest}>
+              {sendingInterest ? 'Envoi...' : 'Envoyer'}
+            </Button>
           </div>
         </div>
       </Modal>

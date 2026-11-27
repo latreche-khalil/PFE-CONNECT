@@ -6,11 +6,13 @@ import {
   Calendar,
   CheckCircle2,
   ClipboardList,
+  Download,
   ExternalLink,
   FileText,
   Layers,
   MessageSquare,
   Plus,
+  Printer,
   Send,
   ShieldCheck,
   Trash2,
@@ -19,8 +21,20 @@ import {
 } from 'lucide-react';
 import { api, extractErrorMessage } from '../api/client';
 import { useAuth } from '../context/AuthContext';
-import { AlertBanner, Badge, Button, Card, EmptyState, Modal, ScoreBar, Spinner, statusBadgeVariant } from '../components/ui';
+import {
+  AlertBanner,
+  Badge,
+  Button,
+  Card,
+  DashboardSkeleton,
+  EmptyState,
+  Modal,
+  ScoreBar,
+  ToastNotification,
+  statusBadgeVariant,
+} from '../components/ui';
 import { t } from '../i18n/fr';
+import { cleanDisplayName } from '../utils/format';
 
 const DOC_TYPE_LABELS: Record<string, string> = {
   PROPOSAL: 'Proposition PFE',
@@ -49,7 +63,10 @@ export const ProjectWorkspacePage: React.FC = () => {
   const [banner, setBanner] = useState<{ type: 'success' | 'error' | 'info'; message: string } | null>(null);
   const [subTab, setSubTab] = useState<'overview' | 'tasks' | 'documents' | 'comments' | 'defense'>('overview');
 
-  // Document upload form
+  // Document upload form (Offline Local File OR External URL)
+  const [uploadMode, setUploadMode] = useState<'file' | 'url'>('file');
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [fileInputKey, setFileInputKey] = useState(0);
   const [docType, setDocType] = useState('REQUIREMENTS');
   const [docTitle, setDocTitle] = useState('');
   const [docUrl, setDocUrl] = useState('');
@@ -57,11 +74,15 @@ export const ProjectWorkspacePage: React.FC = () => {
   const [uploadingDoc, setUploadingDoc] = useState(false);
   const [reviewDocTarget, setReviewDocTarget] = useState<any | null>(null);
   const [reviewDocFeedback, setReviewDocFeedback] = useState('');
+  const [reviewingDoc, setReviewingDoc] = useState(false);
+  const [reviewDocError, setReviewDocError] = useState<string | null>(null);
+  const [showPvModal, setShowPvModal] = useState(false);
 
   // Task creation form
   const [taskTitle, setTaskTitle] = useState('');
   const [taskAssignee, setTaskAssignee] = useState('');
   const [taskDue, setTaskDue] = useState('');
+  const [creatingTask, setCreatingTask] = useState(false);
 
   // Comment composer
   const [commentText, setCommentText] = useState('');
@@ -75,15 +96,21 @@ export const ProjectWorkspacePage: React.FC = () => {
     link: string;
     note: string;
   } | null>(null);
+  const [savingMs, setSavingMs] = useState(false);
+  const [editingMsError, setEditingMsError] = useState<string | null>(null);
   const [revisionMs, setRevisionMs] = useState<any | null>(null);
+  const [revisionProgress, setRevisionProgress] = useState<number>(50);
+  const [revisionStatus, setRevisionStatus] = useState<string>('IN_PROGRESS');
   const [revisionText, setRevisionText] = useState('');
+  const [savingRevisionMs, setSavingRevisionMs] = useState(false);
+  const [revisionMsError, setRevisionMsError] = useState<string | null>(null);
 
   const backPath =
     user?.role === 'ADMIN' ? '/admin' : user?.role === 'PROFESSOR' ? '/professor' : '/student';
 
-  const loadWorkspace = useCallback(async () => {
+  const loadWorkspace = useCallback(async (silent = false) => {
     if (!projectId) return;
-    setLoading(true);
+    if (!silent) setLoading(true);
     setErrorMsg(null);
     try {
       const res = await api.get(`/projects/${projectId}/workspace`);
@@ -113,7 +140,7 @@ export const ProjectWorkspacePage: React.FC = () => {
           ? 'Projet autorisé pour la soutenance (éligible au solveur OR-Tools).'
           : 'Autorisation de soutenance retirée.',
       });
-      await loadWorkspace();
+      await loadWorkspace(true);
     } catch (err) {
       setBanner({ type: 'error', message: extractErrorMessage(err) });
     }
@@ -121,18 +148,25 @@ export const ProjectWorkspacePage: React.FC = () => {
 
   const handleSaveMilestone = async () => {
     if (!editingMs || !data?.project) return;
+    setSavingMs(true);
+    setEditingMsError(null);
     try {
       await api.patch(`/projects/${data.project.id}/milestones/${editingMs.milestone.id}`, {
         status: editingMs.status,
-        progress_pct: Number(editingMs.progress),
         deliverable_link: editingMs.link.trim() || undefined,
         student_note: editingMs.note.trim() || undefined,
       });
       setEditingMs(null);
-      setBanner({ type: 'success', message: 'Jalon mis à jour avec succès.' });
-      await loadWorkspace();
+      setEditingMsError(null);
+      setBanner({
+        type: 'success',
+        message: "Livrable soumis. L'encadrant évaluera et mettra à jour le pourcentage d'avancement.",
+      });
+      await loadWorkspace(true);
     } catch (err) {
-      setBanner({ type: 'error', message: extractErrorMessage(err) });
+      setEditingMsError(extractErrorMessage(err));
+    } finally {
+      setSavingMs(false);
     }
   };
 
@@ -145,7 +179,7 @@ export const ProjectWorkspacePage: React.FC = () => {
         professor_feedback: 'Étape validée par l’encadrant.',
       });
       setBanner({ type: 'success', message: 'Étape validée (100%).' });
-      await loadWorkspace();
+      await loadWorkspace(true);
     } catch (err) {
       setBanner({ type: 'error', message: extractErrorMessage(err) });
     }
@@ -153,17 +187,23 @@ export const ProjectWorkspacePage: React.FC = () => {
 
   const handleRequestRevisionMs = async () => {
     if (!revisionMs || !data?.project) return;
+    setSavingRevisionMs(true);
+    setRevisionMsError(null);
     try {
       await api.patch(`/projects/${data.project.id}/milestones/${revisionMs.id}`, {
-        status: 'REVISION_REQUESTED',
-        professor_feedback: revisionText.trim() || 'Veuillez apporter les corrections demandées.',
+        status: revisionStatus,
+        progress_pct: revisionStatus === 'APPROVED' ? 100 : Number(revisionProgress),
+        professor_feedback: revisionText.trim() || undefined,
       });
       setRevisionMs(null);
       setRevisionText('');
-      setBanner({ type: 'info', message: 'Étape renvoyée en révision avec remarque.' });
-      await loadWorkspace();
+      setRevisionMsError(null);
+      setBanner({ type: 'success', message: "Avancement et évaluation de l'étape enregistrés." });
+      await loadWorkspace(true);
     } catch (err) {
-      setBanner({ type: 'error', message: extractErrorMessage(err) });
+      setRevisionMsError(extractErrorMessage(err));
+    } finally {
+      setSavingRevisionMs(false);
     }
   };
 
@@ -171,21 +211,43 @@ export const ProjectWorkspacePage: React.FC = () => {
     e.preventDefault();
     if (!data?.project) return;
     setUploadingDoc(true);
+    setBanner(null);
     try {
-      const res = await api.post(`/projects/${data.project.id}/documents`, {
-        doc_type: docType,
-        title: docTitle,
-        file_url: docUrl,
-        notes: docNotes,
-      });
+      let versionNum = 1;
+      if (uploadMode === 'file') {
+        if (!selectedFile) {
+          setBanner({ type: 'error', message: 'Veuillez sélectionner un fichier (PDF, DOCX, ZIP...).' });
+          setUploadingDoc(false);
+          return;
+        }
+        const formData = new FormData();
+        formData.append('doc_type', docType);
+        formData.append('title', docTitle);
+        formData.append('notes', docNotes);
+        formData.append('file', selectedFile);
+        const res = await api.post(`/projects/${data.project.id}/documents/upload`, formData, {
+          headers: { 'Content-Type': 'multipart/form-data' },
+        });
+        versionNum = res.data.version_number;
+        setSelectedFile(null);
+        setFileInputKey((k) => k + 1);
+      } else {
+        const res = await api.post(`/projects/${data.project.id}/documents`, {
+          doc_type: docType,
+          title: docTitle,
+          file_url: docUrl,
+          notes: docNotes,
+        });
+        versionNum = res.data.version_number;
+      }
       setDocTitle('');
       setDocUrl('');
       setDocNotes('');
       setBanner({
         type: 'success',
-        message: `Document enregistré en version v${res.data.version_number} !`,
+        message: `Document enregistré en version v${versionNum} !`,
       });
-      await loadWorkspace();
+      await loadWorkspace(true);
     } catch (err) {
       setBanner({ type: 'error', message: extractErrorMessage(err) });
     } finally {
@@ -193,8 +255,38 @@ export const ProjectWorkspacePage: React.FC = () => {
     }
   };
 
+  const handleDownloadLocalDoc = async (doc: any) => {
+    if (!data?.project) return;
+    try {
+      const res = await api.get(`/projects/${data.project.id}/documents/${doc.id}/download`, {
+        responseType: 'blob',
+      });
+      let downloadName = `${doc.title.replace(/[^a-z0-9._-]+/gi, '_')}_v${doc.version_number}`;
+      const disposition = res.headers?.['content-disposition'] as string | undefined;
+      const match = disposition?.match(/filename\*?=(?:UTF-8''|"?)([^";\n]+)"?/i);
+      if (match?.[1]) {
+        downloadName = decodeURIComponent(match[1].replace(/^"|"$/g, ''));
+      } else {
+        const extMatch = (doc.file_url || '').match(/(\.[a-z0-9]{2,6})$/i);
+        downloadName += extMatch ? extMatch[1] : '.pdf';
+      }
+      const url = window.URL.createObjectURL(new Blob([res.data]));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = downloadName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      setBanner({ type: 'error', message: extractErrorMessage(err) });
+    }
+  };
+
   const handleReviewDoc = async (status: 'APPROVED' | 'REVISION_REQUESTED') => {
     if (!reviewDocTarget || !data?.project) return;
+    setReviewingDoc(true);
+    setReviewDocError(null);
     try {
       await api.patch(`/projects/${data.project.id}/documents/${reviewDocTarget.id}/review`, {
         status,
@@ -202,16 +294,20 @@ export const ProjectWorkspacePage: React.FC = () => {
       });
       setReviewDocTarget(null);
       setReviewDocFeedback('');
+      setReviewDocError(null);
       setBanner({ type: 'success', message: 'Évaluation du document enregistrée.' });
-      await loadWorkspace();
+      await loadWorkspace(true);
     } catch (err) {
-      setBanner({ type: 'error', message: extractErrorMessage(err) });
+      setReviewDocError(extractErrorMessage(err));
+    } finally {
+      setReviewingDoc(false);
     }
   };
 
   const handleCreateTask = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!data?.project || taskTitle.trim().length < 3) return;
+    setCreatingTask(true);
     try {
       await api.post(`/projects/${data.project.id}/tasks`, {
         title: taskTitle.trim(),
@@ -221,9 +317,11 @@ export const ProjectWorkspacePage: React.FC = () => {
       setTaskTitle('');
       setTaskAssignee('');
       setTaskDue('');
-      await loadWorkspace();
+      await loadWorkspace(true);
     } catch (err) {
       setBanner({ type: 'error', message: extractErrorMessage(err) });
+    } finally {
+      setCreatingTask(false);
     }
   };
 
@@ -231,7 +329,7 @@ export const ProjectWorkspacePage: React.FC = () => {
     if (!data?.project) return;
     try {
       await api.patch(`/projects/${data.project.id}/tasks/${taskId}`, { status });
-      await loadWorkspace();
+      await loadWorkspace(true);
     } catch (err) {
       setBanner({ type: 'error', message: extractErrorMessage(err) });
     }
@@ -241,7 +339,7 @@ export const ProjectWorkspacePage: React.FC = () => {
     if (!data?.project) return;
     try {
       await api.delete(`/projects/${data.project.id}/tasks/${taskId}`);
-      await loadWorkspace();
+      await loadWorkspace(true);
     } catch (err) {
       setBanner({ type: 'error', message: extractErrorMessage(err) });
     }
@@ -254,7 +352,7 @@ export const ProjectWorkspacePage: React.FC = () => {
     try {
       await api.post(`/projects/${data.project.id}/comments`, { content: commentText.trim() });
       setCommentText('');
-      await loadWorkspace();
+      await loadWorkspace(true);
     } catch (err) {
       setBanner({ type: 'error', message: extractErrorMessage(err) });
     } finally {
@@ -306,11 +404,15 @@ export const ProjectWorkspacePage: React.FC = () => {
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-7 lg:px-6 space-y-5">
         {banner && (
-          <AlertBanner type={banner.type} message={banner.message} onDismiss={() => setBanner(null)} />
+          <ToastNotification
+            type={banner.type}
+            message={banner.message}
+            onDismiss={() => setBanner(null)}
+          />
         )}
 
         {loading ? (
-          <Spinner label="Chargement de l'espace de travail du projet..." />
+          <DashboardSkeleton />
         ) : errorMsg || !data ? (
           <Card title="Accès à l'espace projet">
             <EmptyState
@@ -321,8 +423,15 @@ export const ProjectWorkspacePage: React.FC = () => {
           </Card>
         ) : (
           <>
-            {/* Centered Official Title + Quick Role Actions */}
+            {/* Centered Official Title + Breadcrumb */}
             <div className="text-center">
+              <div className="mb-2 flex items-center justify-center gap-1.5 text-[11px] text-slate-500">
+                <Link to={backPath} className="hover:text-[#0D6EFD] hover:underline">
+                  Tableau de bord
+                </Link>
+                <span>/</span>
+                <span className="font-semibold text-[#374A67]">Projet PFE #{proj.id}</span>
+              </div>
               <div className="flex flex-wrap items-center justify-center gap-2 mb-1.5">
                 <span className="univ-pill">{proj.domain}</span>
                 {proj.subdomain && <Badge variant="navy">{proj.subdomain}</Badge>}
@@ -338,6 +447,11 @@ export const ProjectWorkspacePage: React.FC = () => {
             </div>
 
             {/* Unified Lifecycle State Machine Stepper */}
+            {data.viewer_role_in_project === 'ADMIN' && (
+              <div className="rounded-[4px] border border-[#B6D4FE] border-l-4 border-l-[#374A67] bg-[#EFF6FF] px-4 py-2.5 text-xs text-[#1E3A5F]">
+                <strong>Supervision administrative (lecture seule pédagogique) :</strong> vous consultez l&apos;état d&apos;avancement et gérez l&apos;éligibilité soutenance sans interférer dans les tâches, livrables, jalons ni échanges entre l&apos;étudiant et son encadrant.
+              </div>
+            )}
             <div className="rounded-[4px] border border-[#D8DEE6] bg-white p-4 shadow-sm">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div className="text-xs font-bold uppercase tracking-wide text-[#374A67]">
@@ -539,34 +653,47 @@ export const ProjectWorkspacePage: React.FC = () => {
                                 <Button
                                   size="sm"
                                   variant="secondary"
-                                  onClick={() =>
+                                  onClick={() => {
+                                    setEditingMsError(null);
                                     setEditingMs({
                                       milestone: m,
                                       progress: m.progress_pct,
-                                      status: m.status === 'NOT_STARTED' ? 'IN_PROGRESS' : m.status,
+                                      status:
+                                        m.status === 'NOT_STARTED'
+                                          ? 'IN_PROGRESS'
+                                          : m.status === 'REVISION_REQUESTED'
+                                          ? 'SUBMITTED'
+                                          : m.status,
                                       link: m.deliverable_link || '',
                                       note: m.student_note || '',
-                                    })
-                                  }
+                                    });
+                                  }}
                                 >
-                                  Mettre à jour (%)
+                                  Soumettre livrable
                                 </Button>
                               )}
-                              {m.status !== 'APPROVED' && perms.can_review_milestones && (
+                              {perms.can_review_milestones && (
                                 <div className="flex gap-1.5">
-                                  <Button size="sm" onClick={() => handleApproveMilestone(m.id)}>
-                                    Valider
-                                  </Button>
                                   <Button
                                     size="sm"
                                     variant="secondary"
                                     onClick={() => {
+                                      setRevisionMsError(null);
                                       setRevisionMs(m);
+                                      setRevisionProgress(m.progress_pct ?? 0);
+                                      setRevisionStatus(
+                                        m.status === 'NOT_STARTED' ? 'IN_PROGRESS' : m.status
+                                      );
                                       setRevisionText(m.professor_feedback || '');
                                     }}
                                   >
-                                    Révision
+                                    Évaluer (%)
                                   </Button>
+                                  {m.status !== 'APPROVED' && (
+                                    <Button size="sm" onClick={() => handleApproveMilestone(m.id)}>
+                                      Valider (100%)
+                                    </Button>
+                                  )}
                                 </div>
                               )}
                             </div>
@@ -615,8 +742,8 @@ export const ProjectWorkspacePage: React.FC = () => {
                         />
                       </div>
                       <div className="sm:col-span-2">
-                        <Button type="submit" className="w-full">
-                          <Plus className="h-3.5 w-3.5" /> Ajouter
+                        <Button type="submit" disabled={creatingTask} className="w-full">
+                          <Plus className="h-3.5 w-3.5" /> {creatingTask ? 'Ajout...' : 'Ajouter'}
                         </Button>
                       </div>
                     </form>
@@ -705,8 +832,30 @@ export const ProjectWorkspacePage: React.FC = () => {
               <div className="space-y-5">
                 {perms.can_upload_documents && (
                   <Card
-                    title="Déposer un document / livrable (Versionnement automatique v1, v2...)"
-                    subtitle="Chaque nouveau dépôt pour un même type de document incrémente automatiquement le numéro de version."
+                    title="Déposer un document / livrable (Hors-ligne PDF/DOCX ou Lien)"
+                    subtitle="Chaque nouveau dépôt pour un même type de document incrémente automatiquement la version (v1, v2...)."
+                    actions={
+                      <div className="inline-flex rounded-[4px] border border-white/30 bg-white/10 p-0.5 text-[11px]">
+                        <button
+                          type="button"
+                          onClick={() => setUploadMode('file')}
+                          className={`rounded px-2.5 py-1 font-semibold transition-colors ${
+                            uploadMode === 'file' ? 'bg-[#0D6EFD] text-white' : 'text-slate-100 hover:bg-white/10'
+                          }`}
+                        >
+                          Fichier local (PDF/DOCX)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setUploadMode('url')}
+                          className={`rounded px-2.5 py-1 font-semibold transition-colors ${
+                            uploadMode === 'url' ? 'bg-[#0D6EFD] text-white' : 'text-slate-100 hover:bg-white/10'
+                          }`}
+                        >
+                          Lien externe
+                        </button>
+                      </div>
+                    }
                   >
                     <form onSubmit={handleUploadDoc} className="grid gap-3 sm:grid-cols-12">
                       <div className="sm:col-span-4">
@@ -735,15 +884,31 @@ export const ProjectWorkspacePage: React.FC = () => {
                         />
                       </div>
                       <div className="sm:col-span-4">
-                        <label className="label-field">Lien (PDF Drive, Overleaf, GitHub...) *</label>
-                        <input
-                          required
-                          minLength={4}
-                          value={docUrl}
-                          onChange={(e) => setDocUrl(e.target.value)}
-                          placeholder="https://..."
-                          className="input-field"
-                        />
+                        {uploadMode === 'file' ? (
+                          <>
+                            <label className="label-field">Fichier local (.pdf, .docx, .zip — max 15 Mo) *</label>
+                            <input
+                              key={fileInputKey}
+                              type="file"
+                              required
+                              accept=".pdf,.docx,.doc,.pptx,.zip,.txt,.md"
+                              onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
+                              className="input-field py-1.5 text-xs file:mr-2 file:rounded file:border-0 file:bg-[#EFF6FF] file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-[#0D6EFD]"
+                            />
+                          </>
+                        ) : (
+                          <>
+                            <label className="label-field">Lien (PDF Drive, Overleaf, GitHub...) *</label>
+                            <input
+                              required
+                              minLength={4}
+                              value={docUrl}
+                              onChange={(e) => setDocUrl(e.target.value)}
+                              placeholder="https://..."
+                              className="input-field"
+                            />
+                          </>
+                        )}
                       </div>
                       <div className="sm:col-span-9">
                         <input
@@ -810,19 +975,30 @@ export const ProjectWorkspacePage: React.FC = () => {
                             </td>
                             <td className="p-3 text-right align-top whitespace-nowrap">
                               <div className="flex justify-end gap-1.5">
-                                <a
-                                  href={doc.file_url}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="inline-flex items-center gap-1 rounded-[4px] border border-[#CBD5E1] bg-white px-2.5 py-1 text-xs font-medium text-[#0D6EFD] hover:bg-blue-50"
-                                >
-                                  Ouvrir <ExternalLink className="h-3 w-3" />
-                                </a>
+                                {doc.is_local_file ? (
+                                  <Button
+                                    size="sm"
+                                    variant="secondary"
+                                    onClick={() => handleDownloadLocalDoc(doc)}
+                                  >
+                                    <Download className="h-3 w-3" /> Télécharger
+                                  </Button>
+                                ) : (
+                                  <a
+                                    href={doc.file_url}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="inline-flex items-center gap-1 rounded-[4px] border border-[#CBD5E1] bg-white px-2.5 py-1 text-xs font-medium text-[#0D6EFD] hover:bg-blue-50"
+                                  >
+                                    Ouvrir <ExternalLink className="h-3 w-3" />
+                                  </a>
+                                )}
                                 {perms.can_review_documents && (
                                   <Button
                                     size="sm"
                                     variant="secondary"
                                     onClick={() => {
+                                      setReviewDocError(null);
                                       setReviewDocTarget(doc);
                                       setReviewDocFeedback(doc.supervisor_feedback || '');
                                     }}
@@ -845,7 +1021,7 @@ export const ProjectWorkspacePage: React.FC = () => {
             {subTab === 'comments' && (
               <Card
                 title="Fil de discussion & remarques du projet"
-                subtitle="Échanges centralisés entre les membres du groupe, l'encadrant, le jury et l'administration."
+                subtitle="Échanges pédagogiques entre les membres du groupe, l'encadrant et le jury (consultation seule pour l'administration)."
               >
                 <div className="space-y-3 mb-5">
                   {data.comments.length === 0 ? (
@@ -901,6 +1077,13 @@ export const ProjectWorkspacePage: React.FC = () => {
                 <Card
                   title="Planning officiel de soutenance & Commission de Jury (OR-Tools CP-SAT)"
                   subtitle="Date, horaire, salle et membres du jury affectés automatiquement sans conflit."
+                  actions={
+                    (data.defense_schedule || data.evaluation_summary) && (
+                      <Button size="sm" variant="secondary" onClick={() => setShowPvModal(true)}>
+                        <Printer className="h-3.5 w-3.5" /> Imprimer PV Officiel (PDF)
+                      </Button>
+                    )
+                  }
                 >
                   {!data.defense_schedule ? (
                     <EmptyState
@@ -1024,25 +1207,29 @@ export const ProjectWorkspacePage: React.FC = () => {
         )}
       </main>
 
-      {/* Student Milestone Edit Modal */}
+      {/* Student Milestone Submission Modal (Progress % set only by Supervisor) */}
       <Modal
         open={Boolean(editingMs)}
-        title={`Mettre à jour — ${editingMs?.milestone?.title || ''}`}
-        onClose={() => setEditingMs(null)}
+        title={`Soumettre un livrable — ${editingMs?.milestone?.title || ''}`}
+        onClose={() => {
+          setEditingMs(null);
+          setEditingMsError(null);
+        }}
       >
         {editingMs && (
           <div className="space-y-4">
-            <div>
-              <label className="label-field">Avancement : {editingMs.progress}%</label>
-              <input
-                type="range"
-                min={0}
-                max={100}
-                step={5}
-                value={editingMs.progress}
-                onChange={(e) => setEditingMs({ ...editingMs, progress: Number(e.target.value) })}
-                className="w-full accent-[#0D6EFD]"
+            {editingMsError && (
+              <AlertBanner
+                type="error"
+                message={editingMsError}
+                onDismiss={() => setEditingMsError(null)}
               />
+            )}
+            <div className="rounded border border-[#B6D4FE] bg-[#EFF6FF] px-3.5 py-2.5 text-xs text-[#1E3A5F]">
+              <strong>Avancement défini par l&apos;encadrant : {editingMs.progress}%</strong>
+              <div className="mt-0.5 text-[11px] text-slate-600">
+                Seul l&apos;encadrant peut modifier le pourcentage d&apos;avancement officiel du mémoire.
+              </div>
             </div>
             <div>
               <label className="label-field">Statut</label>
@@ -1074,34 +1261,100 @@ export const ProjectWorkspacePage: React.FC = () => {
               />
             </div>
             <div className="flex justify-end gap-2">
-              <Button variant="secondary" onClick={() => setEditingMs(null)}>
+              <Button
+                variant="secondary"
+                disabled={savingMs}
+                onClick={() => {
+                  setEditingMs(null);
+                  setEditingMsError(null);
+                }}
+              >
                 Annuler
               </Button>
-              <Button onClick={handleSaveMilestone}>Enregistrer</Button>
+              <Button disabled={savingMs} onClick={handleSaveMilestone}>
+                {savingMs ? 'Enregistrement...' : 'Enregistrer le livrable'}
+              </Button>
             </div>
           </div>
         )}
       </Modal>
 
-      {/* Supervisor Revision Modal */}
+      {/* Supervisor Progress & Review Modal */}
       <Modal
         open={Boolean(revisionMs)}
-        title={`Demander une révision — ${revisionMs?.title || ''}`}
-        onClose={() => setRevisionMs(null)}
+        title={`Évaluer l'avancement — ${revisionMs?.title || ''}`}
+        onClose={() => {
+          setRevisionMs(null);
+          setRevisionMsError(null);
+        }}
       >
         <div className="space-y-4">
-          <textarea
-            rows={4}
-            value={revisionText}
-            onChange={(e) => setRevisionText(e.target.value)}
-            placeholder="Précisez les corrections attendues par les étudiants..."
-            className="input-field"
-          />
+          {revisionMsError && (
+            <AlertBanner
+              type="error"
+              message={revisionMsError}
+              onDismiss={() => setRevisionMsError(null)}
+            />
+          )}
+          <div>
+            <label className="label-field">
+              Pourcentage d&apos;avancement du mémoire :{' '}
+              <strong className="text-[#0D6EFD]">
+                {revisionStatus === 'APPROVED' ? 100 : revisionProgress}%
+              </strong>
+            </label>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              disabled={revisionStatus === 'APPROVED'}
+              value={revisionStatus === 'APPROVED' ? 100 : revisionProgress}
+              onChange={(e) => setRevisionProgress(Number(e.target.value))}
+              className="w-full accent-[#0D6EFD]"
+            />
+          </div>
+          <div>
+            <label className="label-field">Statut de l&apos;étape</label>
+            <select
+              value={revisionStatus}
+              onChange={(e) => {
+                setRevisionStatus(e.target.value);
+                if (e.target.value === 'APPROVED') setRevisionProgress(100);
+              }}
+              className="input-field"
+            >
+              <option value="NOT_STARTED">Non commencé</option>
+              <option value="IN_PROGRESS">En cours</option>
+              <option value="SUBMITTED">Soumis par l&apos;étudiant (en revue)</option>
+              <option value="REVISION_REQUESTED">Révision demandée</option>
+              <option value="APPROVED">Validé (100%)</option>
+            </select>
+          </div>
+          <div>
+            <label className="label-field">Remarque de l&apos;encadrant</label>
+            <textarea
+              rows={3}
+              value={revisionText}
+              onChange={(e) => setRevisionText(e.target.value)}
+              placeholder="Observations, corrections demandées ou validation..."
+              className="input-field"
+            />
+          </div>
           <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setRevisionMs(null)}>
+            <Button
+              variant="secondary"
+              disabled={savingRevisionMs}
+              onClick={() => {
+                setRevisionMs(null);
+                setRevisionMsError(null);
+              }}
+            >
               Annuler
             </Button>
-            <Button onClick={handleRequestRevisionMs}>Renvoyer en révision</Button>
+            <Button disabled={savingRevisionMs} onClick={handleRequestRevisionMs}>
+              {savingRevisionMs ? 'Enregistrement...' : "Enregistrer l'avancement"}
+            </Button>
           </div>
         </div>
       </Modal>
@@ -1110,9 +1363,19 @@ export const ProjectWorkspacePage: React.FC = () => {
       <Modal
         open={Boolean(reviewDocTarget)}
         title={`Évaluer le livrable — ${reviewDocTarget?.title || ''} (v${reviewDocTarget?.version_number || ''})`}
-        onClose={() => setReviewDocTarget(null)}
+        onClose={() => {
+          setReviewDocTarget(null);
+          setReviewDocError(null);
+        }}
       >
         <div className="space-y-4">
+          {reviewDocError && (
+            <AlertBanner
+              type="error"
+              message={reviewDocError}
+              onDismiss={() => setReviewDocError(null)}
+            />
+          )}
           <div>
             <label className="label-field">Remarque de l&apos;encadrant</label>
             <textarea
@@ -1124,15 +1387,147 @@ export const ProjectWorkspacePage: React.FC = () => {
             />
           </div>
           <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => handleReviewDoc('REVISION_REQUESTED')}>
-              Demander révision
+            <Button
+              variant="secondary"
+              disabled={reviewingDoc}
+              onClick={() => handleReviewDoc('REVISION_REQUESTED')}
+            >
+              {reviewingDoc ? 'Envoi...' : 'Demander révision'}
             </Button>
-            <Button onClick={() => handleReviewDoc('APPROVED')}>
-              <CheckCircle2 className="h-3.5 w-3.5" /> Approuver ce livrable
+            <Button disabled={reviewingDoc} onClick={() => handleReviewDoc('APPROVED')}>
+              <CheckCircle2 className="h-3.5 w-3.5" /> {reviewingDoc ? 'Envoi...' : 'Approuver ce livrable'}
             </Button>
           </div>
         </div>
       </Modal>
+      {/* Printable Official Procès-Verbal (PV) Modal */}
+      {showPvModal && data && (
+        <div
+          className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-[#1F2D40]/60 backdrop-blur-[1px] p-4 py-6 overflow-y-auto"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowPvModal(false);
+          }}
+        >
+          <div className="print-pv-sheet w-full max-w-3xl rounded-[4px] border border-[#D8DEE6] bg-white p-8 shadow-2xl text-[#223247]">
+            <div className="no-print mb-4 flex items-center justify-between border-b border-slate-200 pb-3">
+              <span className="text-xs font-bold uppercase text-[#374A67]">
+                Aperçu officiel — Procès-Verbal de Soutenance PFE
+              </span>
+              <div className="flex gap-2">
+                <Button size="sm" onClick={() => window.print()}>
+                  <Printer className="h-3.5 w-3.5" /> Imprimer / Sauvegarder PDF
+                </Button>
+                <Button size="sm" variant="secondary" onClick={() => setShowPvModal(false)}>
+                  Fermer
+                </Button>
+              </div>
+            </div>
+
+            <div className="border-b-2 border-[#374A67] pb-4 text-center">
+              <div className="text-xs font-semibold uppercase tracking-wider text-slate-600">
+                République Algérienne Démocratique et Populaire · Ministère de l&apos;Enseignement Supérieur
+              </div>
+              <div className="mt-1 text-sm font-bold text-[#374A67]">
+                Faculté d&apos;Informatique et des Mathématiques — {t.departmentDefault}
+              </div>
+              <h2 className="mt-2 text-lg font-extrabold uppercase tracking-wide text-[#2C4B7C]">
+                PROCÈS-VERBAL DE SOUTENANCE DE FIN D&apos;ÉTUDES (PFE)
+              </h2>
+            </div>
+
+            <div className="mt-5 grid gap-3 sm:grid-cols-2 text-xs">
+              <div className="rounded border border-slate-300 p-3">
+                <div className="font-bold uppercase text-[11px] text-[#374A67]">Projet PFE</div>
+                <div className="mt-1 font-bold text-sm text-[#2C4B7C]">{proj.title}</div>
+                <div className="mt-1 text-slate-600">
+                  Domaine : <strong>{proj.domain}</strong> · Statut :{' '}
+                  <strong>{t.projectStatus[proj.status] || proj.status}</strong>
+                </div>
+              </div>
+              <div className="rounded border border-slate-300 p-3">
+                <div className="font-bold uppercase text-[11px] text-[#374A67]">
+                  Candidat(s) &amp; Encadrant
+                </div>
+                <div className="mt-1">
+                  <strong>Étudiant(s) :</strong>{' '}
+                  {data.team
+                    ? data.team.members.map((m: any) => cleanDisplayName(m.full_name)).join(', ')
+                    : cleanDisplayName(proj.student_name)}
+                </div>
+                <div className="mt-1">
+                  <strong>Encadrant :</strong> {cleanDisplayName(proj.supervisor_name) || '—'}
+                </div>
+                {data.defense_schedule && (
+                  <div className="mt-1">
+                    <strong>Date &amp; Salle :</strong> {data.defense_schedule.date} (
+                    {data.defense_schedule.start_time}–{data.defense_schedule.end_time}) ·{' '}
+                    {data.defense_schedule.room_name}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {data.defense_schedule && (
+              <div className="mt-5">
+                <div className="mb-2 text-xs font-bold uppercase text-[#374A67]">
+                  Commission du Jury &amp; Émargement
+                </div>
+                <table className="w-full border-collapse border border-slate-400 text-xs">
+                  <thead>
+                    <tr className="bg-[#3B4C66] text-white">
+                      <th className="border border-slate-400 p-2 text-left">Qualité</th>
+                      <th className="border border-slate-400 p-2 text-left">Nom &amp; Prénom</th>
+                      <th className="border border-slate-400 p-2 text-left">Grade</th>
+                      <th className="border border-slate-400 p-2 text-center w-36">Signature</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.defense_schedule.jury_members.map((jm: any) => (
+                      <tr key={jm.professor_id}>
+                        <td className="border border-slate-300 p-2 font-semibold">
+                          {t.juryRole[jm.role] || jm.role}
+                        </td>
+                        <td className="border border-slate-300 p-2">
+                          {cleanDisplayName(jm.professor_name)}
+                        </td>
+                        <td className="border border-slate-300 p-2">{jm.academic_grade}</td>
+                        <td className="border border-slate-300 p-4" />
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            <div className="mt-5 rounded border-2 border-[#374A67] bg-[#F8FAFC] p-4 flex items-center justify-between">
+              <div>
+                <div className="text-[11px] font-bold uppercase text-[#374A67]">
+                  Décision Officielle du Jury
+                </div>
+                <div className="mt-1 text-2xl font-extrabold text-[#2C4B7C]">
+                  {data.evaluation_summary?.final_score !== null &&
+                  data.evaluation_summary?.final_score !== undefined
+                    ? `${data.evaluation_summary.final_score.toFixed(2)} / 20`
+                    : 'En cours de délibération'}
+                </div>
+              </div>
+              <div className="text-right text-xs">
+                <div className="font-bold text-sm text-[#2C4B7C]">
+                  Mention : {data.evaluation_summary?.mention || '—'}
+                </div>
+                <div className="text-slate-500 mt-0.5">
+                  {data.evaluation_summary?.is_published ? 'Validé par le Département ✓' : 'Provisoire'}
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-6 flex justify-between text-[11px] text-slate-500 border-t border-slate-200 pt-3">
+              <span>Généré localement par PFE CONNECT</span>
+              <span>Visa du Chef de Département : ________________________</span>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -69,9 +69,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     init();
   }, [loadDemoAccounts, refreshNotifications]);
 
+  useEffect(() => {
+    if (!user) return;
+    const onFocus = () => {
+      void refreshNotifications();
+    };
+    window.addEventListener('focus', onFocus);
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void refreshNotifications();
+      }
+    }, 30000);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      window.clearInterval(interval);
+    };
+  }, [user, refreshNotifications]);
+
   const login = async (email: string, password: string): Promise<UserProfile> => {
     const res = await api.post('/auth/login', { email, password });
     localStorage.setItem('pfe_access_token', res.data.access_token);
+    setNotifications([]);
+    setUnreadCount(0);
     setUser(res.data.user);
     await refreshNotifications();
     return res.data.user;
@@ -80,6 +99,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const demoLogin = async (email: string): Promise<UserProfile> => {
     const res = await api.post('/auth/demo-login', { email });
     localStorage.setItem('pfe_access_token', res.data.access_token);
+    setNotifications([]);
+    setUnreadCount(0);
     setUser(res.data.user);
     await refreshNotifications();
     return res.data.user;

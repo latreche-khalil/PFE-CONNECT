@@ -195,7 +195,7 @@ export const LandingPage: React.FC = () => {
             {
               step: 'ÉTAPE 3',
               title: 'Encadrement & Suivi (7 étapes)',
-              desc: "Envoyez votre demande à l'encadrant le plus compatible. Une fois accepté, mettez à jour l'avancement (%) et échangez sur chaque livrable.",
+              desc: "Envoyez votre demande à l'encadrant le plus compatible. Une fois accepté, déposez vos livrables et suivez l'avancement officiel évalué par votre encadrant.",
             },
             {
               step: 'ÉTAPE 4',
@@ -251,7 +251,7 @@ export const LandingPage: React.FC = () => {
                 </li>
                 <li className="flex items-start gap-2">
                   <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0D6EFD]" />
-                  <span>Mettre à jour les 7 étapes d&apos;avancement et consulter la note officielle.</span>
+                  <span>Déposer les livrables des 7 étapes, suivre l&apos;avancement encadrant et consulter la note officielle.</span>
                 </li>
               </ul>
             </div>
@@ -322,13 +322,13 @@ export const LandingPage: React.FC = () => {
 
         <div className="mt-7 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-7">
           {[
-            ['1', 'Proposal', 'Cadrage & validation'],
-            ['2', 'Requirements', 'Analyse des besoins'],
-            ['3', 'Design', 'UML & Architecture'],
-            ['4', 'Implementation', 'Code & Prototypes'],
-            ['5', 'Testing', 'Tests & Benchmarks'],
+            ['1', 'Proposition', 'Cadrage & validation'],
+            ['2', 'Cahier des charges', 'Analyse des besoins'],
+            ['3', 'Conception UML', 'Architecture & Modèles'],
+            ['4', 'Implémentation', 'Code & Prototypes'],
+            ['5', 'Tests & Validation', 'Tests & Benchmarks'],
             ['6', 'Documentation', 'Rédaction Mémoire'],
-            ['7', 'Final Review', 'Autorisation Jury'],
+            ['7', 'Revue Finale', 'Autorisation Jury'],
           ].map(([num, name, desc]) => (
             <div
               key={num}

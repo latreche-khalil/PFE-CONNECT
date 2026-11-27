@@ -1,13 +1,13 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 
 type BadgeVariant = 'teal' | 'navy' | 'green' | 'amber' | 'red' | 'neutral';
 
 const VARIANT_CLASSES: Record<BadgeVariant, string> = {
-  teal: 'bg-[#2F7CF6] text-white border-[#2F7CF6] italic',
+  teal: 'bg-[#EFF6FF] text-[#0B5ED7] border-[#BFDBFE]',
   navy: 'bg-[#374A67] text-white border-[#374A67]',
-  green: 'bg-emerald-50 text-emerald-800 border-emerald-300',
-  amber: 'bg-amber-50 text-amber-800 border-amber-300',
-  red: 'bg-red-50 text-red-800 border-red-300',
+  green: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+  amber: 'bg-amber-50 text-amber-800 border-amber-200',
+  red: 'bg-red-50 text-red-800 border-red-200',
   neutral: 'bg-[#F1F5F9] text-[#334155] border-[#CBD5E1]',
 };
 
@@ -17,7 +17,7 @@ export const Badge: React.FC<{
   className?: string;
 }> = ({ children, variant = 'neutral', className = '' }) => (
   <span
-    className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${VARIANT_CLASSES[variant]} ${className}`}
+    className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold leading-tight ${VARIANT_CLASSES[variant]} ${className}`}
   >
     {children}
   </span>
@@ -29,19 +29,42 @@ export const Card: React.FC<{
   title?: string;
   subtitle?: string;
   actions?: React.ReactNode;
-}> = ({ children, className = '', title, subtitle, actions }) => (
+  headerVariant?: 'light' | 'dark';
+}> = ({ children, className = '', title, subtitle, actions, headerVariant = 'light' }) => (
   <div
-    className={`overflow-hidden rounded-[4px] border border-[#D8DEE6] bg-white shadow-[0_2px_8px_rgba(34,50,71,0.06)] ${
+    className={`overflow-hidden rounded-[6px] border border-[#D8DEE6] bg-white shadow-[0_1px_4px_rgba(34,50,71,0.05)] ${
       !title && !actions ? 'border-t-2 border-t-[#2BA6E0]' : ''
     } ${className}`}
   >
     {(title || actions) && (
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D8DEE6] bg-[#3B4C66] px-5 py-3 text-white">
-        <div>
-          {title && <h3 className="text-sm font-bold tracking-wide text-white">{title}</h3>}
-          {subtitle && <p className="mt-0.5 text-[11px] text-slate-200">{subtitle}</p>}
+      <div
+        className={`flex flex-wrap items-center justify-between gap-2 border-b px-5 py-3.5 ${
+          headerVariant === 'dark'
+            ? 'border-[#3B4C66] bg-[#3B4C66] text-white'
+            : 'border-[#E2E8F0] border-t-2 border-t-[#2BA6E0] bg-[#F8FAFC] text-[#223247]'
+        }`}
+      >
+        <div className="min-w-0">
+          {title && (
+            <h3
+              className={`text-sm font-bold tracking-tight ${
+                headerVariant === 'dark' ? 'text-white' : 'text-[#2C4B7C]'
+              }`}
+            >
+              {title}
+            </h3>
+          )}
+          {subtitle && (
+            <p
+              className={`mt-0.5 text-xs ${
+                headerVariant === 'dark' ? 'text-slate-200' : 'text-slate-500'
+              }`}
+            >
+              {subtitle}
+            </p>
+          )}
         </div>
-        {actions && <div className="flex items-center gap-2">{actions}</div>}
+        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>
     )}
     <div className="p-5">{children}</div>
@@ -65,7 +88,7 @@ export const Button: React.FC<
 > = ({ variant = 'primary', size = 'md', className = '', ...props }) => (
   <button
     {...props}
-    className={`inline-flex items-center justify-center gap-1.5 rounded-[4px] border font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+    className={`inline-flex items-center justify-center gap-1.5 rounded-[5px] border font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-[#0D6EFD]/30 disabled:cursor-not-allowed disabled:opacity-50 ${
       size === 'sm' ? 'px-3 py-1.5 text-xs' : 'px-4 py-2 text-sm'
     } ${BTN_CLASSES[variant]} ${className}`}
   />
@@ -88,7 +111,10 @@ export const ScoreBar: React.FC<{ label: string; value: number; weightLabel?: st
         <span className="font-bold text-[#374A67]">{clamped.toFixed(0)}%</span>
       </div>
       <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200">
-        <div className={`h-full rounded-full ${barColor}`} style={{ width: `${clamped}%` }} />
+        <div
+          className={`h-full rounded-full transition-all duration-300 ${barColor}`}
+          style={{ width: `${clamped}%` }}
+        />
       </div>
     </div>
   );
@@ -101,23 +127,46 @@ export const Modal: React.FC<{
   children: React.ReactNode;
   maxWidth?: string;
 }> = ({ open, title, onClose, children, maxWidth = 'max-w-lg' }) => {
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open, onClose]);
+
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1F2D40]/60 p-4">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#1F2D40]/60 backdrop-blur-[1px] p-4"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+    >
       <div
-        className={`w-full ${maxWidth} overflow-hidden rounded-[4px] border border-[#D8DEE6] bg-white shadow-xl`}
+        className={`animate-modal-in w-full ${maxWidth} overflow-hidden rounded-[6px] border border-[#D8DEE6] bg-white shadow-2xl`}
       >
         <div className="flex items-center justify-between bg-[#374A67] px-5 py-3.5 text-white">
-          <h3 className="text-sm font-bold tracking-wide text-white">{title}</h3>
+          <h3 className="text-sm font-bold tracking-wide text-white pr-4">{title}</h3>
           <button
+            type="button"
             onClick={onClose}
-            className="rounded px-2 py-0.5 text-sm text-slate-200 hover:bg-white/15 hover:text-white"
+            className="rounded px-2 py-0.5 text-sm text-slate-200 transition-colors hover:bg-white/15 hover:text-white"
             aria-label="Fermer"
           >
             ✕
           </button>
         </div>
-        <div className="max-h-[80vh] overflow-y-auto p-5">{children}</div>
+        <div className="max-h-[82vh] overflow-y-auto p-5">{children}</div>
       </div>
     </div>
   );
@@ -135,13 +184,57 @@ export const AlertBanner: React.FC<{
     info: 'border-[#B6D4FE] border-l-4 border-l-[#0D6EFD] bg-white text-[#223247] shadow-sm',
   }[type];
   return (
-    <div className={`flex items-start justify-between gap-3 rounded-[4px] border px-4 py-3 text-sm ${styles}`}>
+    <div
+      role="status"
+      className={`flex items-start justify-between gap-3 rounded-[5px] border px-4 py-3 text-sm ${styles}`}
+    >
       <span>{message}</span>
       {onDismiss && (
-        <button onClick={onDismiss} className="text-xs font-semibold text-[#374A67] opacity-75 hover:opacity-100">
+        <button
+          type="button"
+          onClick={onDismiss}
+          className="shrink-0 text-xs font-semibold text-[#374A67] opacity-75 hover:opacity-100"
+        >
           Fermer
         </button>
       )}
+    </div>
+  );
+};
+
+export const ToastNotification: React.FC<{
+  type: 'success' | 'error' | 'warning' | 'info';
+  message: string;
+  onDismiss: () => void;
+}> = ({ type, message, onDismiss }) => {
+  useEffect(() => {
+    if (type === 'error') return;
+    const timer = window.setTimeout(onDismiss, 5500);
+    return () => window.clearTimeout(timer);
+  }, [type, message, onDismiss]);
+
+  const styles = {
+    success: 'border-emerald-300 border-l-4 border-l-emerald-600 bg-white text-emerald-950',
+    error: 'border-red-300 border-l-4 border-l-red-600 bg-white text-red-950',
+    warning: 'border-amber-300 border-l-4 border-l-amber-500 bg-white text-amber-950',
+    info: 'border-[#B6D4FE] border-l-4 border-l-[#0D6EFD] bg-white text-[#223247]',
+  }[type];
+
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className={`animate-toast-in fixed bottom-5 right-5 z-40 flex max-w-md items-start justify-between gap-3 rounded-[6px] border px-4 py-3 text-xs font-medium shadow-xl ${styles}`}
+    >
+      <span className="leading-relaxed">{message}</span>
+      <button
+        type="button"
+        onClick={onDismiss}
+        className="shrink-0 rounded px-1.5 py-0.5 text-[11px] font-bold text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+        aria-label="Fermer la notification"
+      >
+        ✕
+      </button>
     </div>
   );
 };
@@ -151,7 +244,7 @@ export const EmptyState: React.FC<{
   description: string;
   action?: React.ReactNode;
 }> = ({ title, description, action }) => (
-  <div className="rounded-[4px] border border-dashed border-[#CBD5E1] bg-[#F8FAFC] px-6 py-10 text-center">
+  <div className="rounded-[6px] border border-dashed border-[#CBD5E1] bg-[#F8FAFC] px-6 py-10 text-center">
     <h4 className="text-sm font-bold text-[#374A67]">{title}</h4>
     <p className="mx-auto mt-1 max-w-md text-xs text-slate-600">{description}</p>
     {action && <div className="mt-4">{action}</div>}
@@ -162,6 +255,29 @@ export const Spinner: React.FC<{ label?: string }> = ({ label = 'Chargement...' 
   <div className="flex items-center justify-center gap-2 py-8 text-sm text-[#374A67]">
     <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#0D6EFD] border-t-transparent" />
     <span>{label}</span>
+  </div>
+);
+
+export const DashboardSkeleton: React.FC = () => (
+  <div className="space-y-5 animate-pulse">
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {[1, 2, 3, 4].map((n) => (
+        <div key={n} className="rounded-[6px] border border-[#D8DEE6] bg-white p-5">
+          <div className="h-3 w-24 rounded bg-slate-200" />
+          <div className="mt-3 h-7 w-16 rounded bg-slate-200" />
+          <div className="mt-2 h-2.5 w-32 rounded bg-slate-100" />
+        </div>
+      ))}
+    </div>
+    <div className="rounded-[6px] border border-[#D8DEE6] bg-white p-5 space-y-3">
+      <div className="h-4 w-56 rounded bg-slate-200" />
+      <div className="h-3 w-full max-w-xl rounded bg-slate-100" />
+      <div className="grid gap-4 pt-2 md:grid-cols-3">
+        {[1, 2, 3].map((n) => (
+          <div key={n} className="h-28 rounded bg-slate-100" />
+        ))}
+      </div>
+    </div>
   </div>
 );
 

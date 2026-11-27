@@ -10,7 +10,7 @@ const FAQS = [
   },
   {
     q: "Comment l'Intelligence Artificielle est-elle utilisée dans PFE CONNECT ?",
-    a: "L'IA intervient uniquement là où elle apporte une valeur réelle et explicable : (1) extraction des compétences et du domaine à partir de votre description, (2) recommandation de sujets adaptés à votre profil, et (3) matching pondéré entre votre projet et les 50 enseignants (45% compétences, 25% sémantique, 20% domaine, 10% axes de recherche) avec filtrage strict de la capacité d'encadrement.",
+    a: "L'IA intervient uniquement là où elle apporte une valeur réelle et explicable : (1) extraction des compétences et du domaine à partir de votre description, (2) recommandation de sujets adaptés à votre profil, et (3) matching pondéré entre votre projet et les 70 enseignants (45% compétences, 25% sémantique, 20% domaine, 10% axes de recherche) avec filtrage strict de la capacité d'encadrement.",
   },
   {
     q: "L'IA décide-t-elle de la note finale de soutenance ?",
@@ -22,7 +22,7 @@ const FAQS = [
   },
   {
     q: "Qu'est-ce que le Project Workspace unifié ?",
-    a: "Chaque projet dispose d'un espace centralisé unique (/projects/:id) dont l'affichage s'adapte au rôle : les étudiants y gèrent leurs tâches, livrables versionnés (v1, v2...) et jalons ; l'encadrant y valide les étapes et commente ; le jury y consulte les livrables ; l'administration y supervise l'état et l'éligibilité.",
+    a: "Chaque projet dispose d'un espace centralisé unique (/projects/:id) dont l'affichage s'adapte au rôle : les étudiants y gèrent leurs tâches et déposent leurs livrables versionnés (v1, v2...) ; l'encadrant y définit seul le pourcentage d'avancement (%), valide les étapes et commente ; le jury y consulte les livrables ; l'administration y supervise l'état et l'éligibilité en lecture seule pédagogique.",
   },
 ];
 
