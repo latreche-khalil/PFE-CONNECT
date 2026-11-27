@@ -1,0 +1,282 @@
+export type UserRole = 'STUDENT' | 'PROFESSOR' | 'ADMIN';
+
+export interface UserProfile {
+  id: number;
+  full_name: string;
+  email: string;
+  role: UserRole;
+  student_id?: number | null;
+  professor_id?: number | null;
+  department_name?: string | null;
+  demo_mode: boolean;
+}
+
+export interface DemoAccount {
+  email: string;
+  full_name: string;
+  role: UserRole;
+  scenario_label: string;
+}
+
+export interface ProjectAnalysis {
+  main_domain: string;
+  subdomain: string | null;
+  technical_skills: string[];
+  programming_languages: string[];
+  frameworks: string[];
+  research_areas: string[];
+  keywords: string[];
+  evidence: Record<string, string>;
+  confidence_note: string;
+}
+
+export interface Milestone {
+  id: number;
+  title: string;
+  description?: string;
+  order_index?: number;
+  due_date: string | null;
+  status: string;
+  progress_pct: number;
+  deliverable_link?: string | null;
+  is_delayed?: boolean;
+  student_note?: string | null;
+  professor_feedback?: string | null;
+}
+
+export interface ProjectItem {
+  id: number;
+  student_id: number;
+  student_name: string;
+  student_number: string;
+  title: string;
+  description: string;
+  domain: string;
+  subdomain: string | null;
+  extracted_skills: string[];
+  preferred_technologies: string[];
+  research_interests: string[];
+  project_type: 'INDIVIDUAL' | 'TEAM';
+  team_member_names?: string[];
+  status: string;
+  visibility: 'PRIVATE' | 'PUBLIC';
+  supervisor_id: number | null;
+  supervisor_name: string | null;
+  supervisor_email: string | null;
+  supervisor_specialization: string | null;
+  defense_eligible: boolean;
+  overall_progress_pct?: number;
+  delayed_milestones_count?: number;
+  health_status?: 'ON_TRACK' | 'AT_RISK' | 'DELAYED';
+  milestones: Milestone[];
+  created_at: string;
+}
+
+export interface ProjectTopicItem {
+  id: number;
+  professor_id: number;
+  professor_name: string;
+  professor_email: string;
+  professor_specialization: string;
+  professor_remaining_capacity: number;
+  title: string;
+  description: string;
+  domain: string;
+  required_skills: string[];
+  required_technologies: string[];
+  expected_objectives: string;
+  difficulty_level: string;
+  preferred_student_profile: string;
+  available_capacity: number;
+  status: string;
+  created_at: string;
+  match_score?: number;
+  matched_skills?: string[];
+}
+
+export interface SupervisorRecommendation {
+  professor_id: number;
+  full_name: string;
+  email: string;
+  department_name: string;
+  academic_grade: string;
+  academic_specialization: string;
+  overall_score: number;
+  score_breakdown: {
+    technical_skills: number;
+    semantic_similarity: number;
+    academic_domain: number;
+    research_interests: number;
+  };
+  matched_skills: string[];
+  missing_or_unverified_skills: string[];
+  matched_research_interests: string[];
+  explanations: string[];
+  is_eligible: boolean;
+  ineligibility_reason: string | null;
+  current_supervision_count: number;
+  maximum_supervision_capacity: number;
+  remaining_capacity: number;
+  availability: boolean;
+  supervision_history: string[];
+  all_skills: string[];
+  research_interests: string[];
+}
+
+export interface MatchingResponse {
+  project_id?: number;
+  project_title?: string;
+  semantic_backend: string;
+  matching_time_ms?: number;
+  weights_used: {
+    technical_skills: number;
+    semantic_similarity: number;
+    academic_domain: number;
+    research_interests: number;
+  };
+  disclaimer: string;
+  eligible_count: number;
+  filtered_out_count: number;
+  recommendations: SupervisorRecommendation[];
+  filtered_out: SupervisorRecommendation[];
+}
+
+export interface SupervisionRequestItem {
+  id: number;
+  project_id: number;
+  project_title: string;
+  project_description: string;
+  project_domain: string;
+  project_subdomain: string | null;
+  project_skills: string[];
+  project_technologies: string[];
+  student_name: string;
+  student_email: string;
+  student_number: string;
+  professor_id: number;
+  professor_name: string;
+  professor_email: string;
+  professor_specialization: string;
+  professor_current_count: number;
+  professor_max_capacity: number;
+  status: 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'CANCELLED';
+  message: string;
+  professor_response_note: string | null;
+  compatibility_score: number | null;
+  created_at: string;
+  response_at: string | null;
+}
+
+export interface ProfessorProfile {
+  id: number;
+  user_id: number;
+  full_name: string;
+  email: string;
+  department_name: string;
+  academic_grade: string;
+  academic_specialization: string;
+  domains: string[];
+  technical_skills: string[];
+  programming_languages: string[];
+  frameworks: string[];
+  research_interests: string[];
+  previous_experience: string;
+  supervision_history: string[];
+  maximum_supervision_capacity: number;
+  current_supervision_count: number;
+  remaining_capacity: number;
+  maximum_jury_capacity: number;
+  availability: boolean;
+  is_jury_eligible: boolean;
+}
+
+export interface NotificationItem {
+  id: number;
+  title: string;
+  message: string;
+  is_read: boolean;
+  created_at: string;
+}
+
+export interface JuryMemberAssignment {
+  professor_id: number;
+  professor_name: string;
+  role: string;
+  compatibility_score: number;
+  explanation: string[];
+}
+
+export interface ScheduledDefense {
+  project_id: number;
+  project_title: string;
+  student_name: string;
+  domain: string;
+  supervisor_id: number | null;
+  supervisor_name: string | null;
+  room_id: number;
+  room_name: string;
+  slot_id: number;
+  date: string;
+  start_time: string;
+  end_time: string;
+  slot_label: string;
+  jury_members: JuryMemberAssignment[];
+}
+
+export interface ValidationCheck {
+  rule_code: string;
+  rule_name: string;
+  passed: boolean;
+  violations: string[];
+}
+
+export interface ValidationReport {
+  is_valid: boolean;
+  checks: ValidationCheck[];
+}
+
+export interface ScheduleResponse {
+  scheduled_count: number;
+  scheduled_defenses: ScheduledDefense[];
+  workload_distribution: {
+    professor_id: number;
+    full_name: string;
+    assigned_jury_count: number;
+    maximum_jury_capacity: number;
+    utilization_pct: number;
+  }[];
+  validation_report: ValidationReport;
+  latest_job?: {
+    id: number;
+    status: string;
+    execution_time: number | null;
+    created_at: string;
+    completed_at: string | null;
+    summary?: Record<string, any>;
+  } | null;
+}
+
+export interface AdminAnalytics {
+  kpis: {
+    total_students: number;
+    total_professors: number;
+    registered_projects: number;
+    pending_supervision_requests: number;
+    accepted_supervision_requests: number;
+    total_supervision_capacity: number;
+    available_supervision_capacity: number;
+    projects_awaiting_supervisor: number;
+    projects_ready_for_defense: number;
+    scheduled_defenses: number;
+    unscheduled_defenses: number;
+    active_rooms: number;
+  };
+  charts: {
+    projects_by_domain: { domain: string; count: number }[];
+    supervision_workload: { professor_id: number; name: string; current: number; capacity: number; remaining: number }[];
+    projects_by_status: { status: string; label: string; count: number }[];
+    skill_demand: { skill: string; count: number }[];
+    jury_workload: { professor_id: number; name: string; assigned: number; max_capacity: number }[];
+    matching_distribution: { range: string; count: number }[];
+  };
+}
