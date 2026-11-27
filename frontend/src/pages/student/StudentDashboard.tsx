@@ -38,6 +38,12 @@ import {
   ToastNotification,
   statusBadgeVariant,
 } from '../../components/ui';
+import {
+  CampaignCalendarCard,
+  PfeCalendarData,
+  PhaseDeadlineBanner,
+} from '../../components/CampaignCalendarCard';
+import { DepartmentDocumentsCard } from '../../components/DepartmentDocumentsCard';
 import { t } from '../../i18n/fr';
 import {
   MatchingResponse,
@@ -64,6 +70,7 @@ export const StudentDashboard: React.FC = () => {
   const [teamState, setTeamState] = useState<any | null>(null);
   const [availableStudents, setAvailableStudents] = useState<any[]>([]);
   const [studentProfile, setStudentProfile] = useState<any | null>(null);
+  const [pfeCalendar, setPfeCalendar] = useState<PfeCalendarData | null>(null);
 
   // Student Profile edit state
   const [editFullName, setEditFullName] = useState('');
@@ -160,10 +167,18 @@ export const StudentDashboard: React.FC = () => {
   const [applyingTopic, setApplyingTopic] = useState(false);
   const [applyTopicError, setApplyTopicError] = useState<string | null>(null);
 
+  // Resubmit revised supervision request modal
+  const [resubmitTarget, setResubmitTarget] = useState<SupervisionRequestItem | null>(null);
+  const [resubmitTitle, setResubmitTitle] = useState('');
+  const [resubmitDesc, setResubmitDesc] = useState('');
+  const [resubmitMsg, setResubmitMsg] = useState('');
+  const [resubmitting, setResubmitting] = useState(false);
+  const [resubmitError, setResubmitError] = useState<string | null>(null);
+
   const loadAll = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
     try {
-      const [projRes, topRes, reqRes, intRes, profRes, teamRes, availRes, meRes] = await Promise.all([
+      const [projRes, topRes, reqRes, intRes, profRes, teamRes, availRes, meRes, calRes] = await Promise.all([
         api.get<ProjectItem[]>('/projects'),
         api.get<ProjectTopicItem[]>('/topics'),
         api.get<SupervisionRequestItem[]>('/supervision-requests'),
@@ -172,6 +187,7 @@ export const StudentDashboard: React.FC = () => {
         api.get('/teams/me'),
         api.get('/teams/available-students'),
         api.get('/students/me'),
+        api.get<PfeCalendarData>('/analytics/calendar'),
       ]);
       setProjects(projRes.data);
       setTopics(topRes.data);
@@ -181,6 +197,7 @@ export const StudentDashboard: React.FC = () => {
       setTeamState(teamRes.data);
       setAvailableStudents(availRes.data);
       setStudentProfile(meRes.data);
+      setPfeCalendar(calRes.data);
       setEditFullName((meRes.data.full_name || '').replace(' [Fictif]', ''));
       setEditSpec(meRes.data.specialization || '');
       setEditSkills((meRes.data.technical_skills || []).join(', '));
@@ -441,6 +458,31 @@ export const StudentDashboard: React.FC = () => {
     }
   };
 
+  const handleResubmitRequest = async () => {
+    if (!resubmitTarget) return;
+    setResubmitting(true);
+    setResubmitError(null);
+    try {
+      await api.post(`/supervision-requests/${resubmitTarget.id}/resubmit`, {
+        updated_title: resubmitTitle.trim() || undefined,
+        updated_description: resubmitDesc.trim() || undefined,
+        student_message: resubmitMsg.trim() || undefined,
+      });
+      setResubmitTarget(null);
+      setResubmitError(null);
+      setBanner({
+        type: 'success',
+        message: 'Projet mis à jour et demande resoumise à l’enseignant !',
+      });
+      await loadAll(true);
+      await refreshNotifications();
+    } catch (err) {
+      setResubmitError(extractErrorMessage(err));
+    } finally {
+      setResubmitting(false);
+    }
+  };
+
   const handleSendFeedback = async (profId: number, rating: string, score: number) => {
     if (!selectedProjectId) return;
     try {
@@ -536,15 +578,30 @@ export const StudentDashboard: React.FC = () => {
 
   const handleCreateTeam = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (teamState?.in_team || teamState?.can_create_team === false) {
+      setBanner({
+        type: 'error',
+        message: 'Vous avez déjà créé ou rejoint un groupe PFE. Impossible d’en créer un autre.',
+      });
+      return;
+    }
     if (teamName.trim().length < 3) return;
     setCreatingTeam(true);
     setBanner(null);
     try {
-      await api.post('/teams', { name: teamName.trim(), max_size: teamMaxSize });
+      const res = await api.post('/teams', { name: teamName.trim(), max_size: teamMaxSize });
       setTeamName('');
+      setTeamState((prev: any) =>
+        prev
+          ? { ...prev, in_team: true, can_create_team: false, team: res.data }
+          : { in_team: true, can_create_team: false, team: res.data }
+      );
       setBanner({
         type: 'success',
-        message: 'Groupe PFE créé ! Vous pouvez maintenant inviter un étudiant inscrit sur la plateforme.',
+        message:
+          teamMaxSize === 1
+            ? 'Monôme enregistré ! Vous pouvez maintenant choisir ou déposer votre projet PFE.'
+            : 'Groupe PFE créé ! Vous ne pouvez plus créer un autre groupe.',
       });
       await loadAll(true);
     } catch (err) {
@@ -753,15 +810,15 @@ export const StudentDashboard: React.FC = () => {
   })();
 
   const dynamicTitle: Record<string, string> = {
-    overview: 'ACCUEIL — ESPACE ÉTUDIANT PFE',
-    team: 'FORMATION DU GROUPE PFE (BINÔME / TRINÔME)',
-    projects: 'DÉPOSER ET ANALYSER MON PROJET PFE',
-    explore: `LISTE DES PROJETS PROPOSÉS (${filteredTopics.length} PROJETS)`,
-    professors: `ANNUAIRE & PROFILS DES ENSEIGNANTS (${filteredProfessors.length} ENSEIGNANTS)`,
-    'find-supervisor': 'RECOMMANDATION IA D’ENCADRANTS',
-    requests: `MES DEMANDES D’ENCADREMENT (${requests.length})`,
-    supervisor: 'MON ENCADRANT ET SUIVI DES JALONS',
-    profile: 'MON PROFIL ÉTUDIANT & COMPÉTENCES',
+    overview: 'Espace Étudiant',
+    team: 'Mon Groupe PFE',
+    projects: 'Mon Projet PFE',
+    explore: `Sujets Proposés (${filteredTopics.length})`,
+    professors: `Enseignants (${filteredProfessors.length})`,
+    'find-supervisor': 'Matching IA',
+    requests: `Mes Demandes (${requests.length})`,
+    supervisor: 'Mon Suivi PFE',
+    profile: 'Mon Profil',
   };
 
   const extractCodeAndTitle = (tp: ProjectTopicItem) => {
@@ -859,24 +916,21 @@ export const StudentDashboard: React.FC = () => {
                 </div>
               )}
 
-              <Card
-                title="Parcours PFE guidé"
-                subtitle="Formez votre groupe (Binôme / Trinôme), déposez votre projet unique, sollicitez un encadrant IA puis suivez les 7 étapes jusqu'à la soutenance."
-              >
+              <Card title="Parcours PFE">
                 <div className="grid gap-4 md:grid-cols-4">
                   <div className="rounded border border-slate-200 bg-[#F8FAFC] p-4">
                     <div className="flex items-center justify-between">
                       <Badge variant={teamState?.in_team ? 'green' : 'teal'}>Étape 1</Badge>
                       {teamState?.in_team && <CheckCircle2 className="h-4 w-4 text-emerald-700" />}
                     </div>
-                    <h4 className="mt-2 text-sm font-semibold text-[#2C4B7C]">Former mon groupe</h4>
+                    <h4 className="mt-2 text-sm font-semibold text-[#2C4B7C]">Mon groupe</h4>
                     <p className="mt-1 text-xs text-slate-600">
                       {teamState?.in_team
-                        ? `Groupe « ${teamState.team.name} » (${teamState.team.current_size}/${teamState.team.max_size} membres).`
-                        : 'Créez un binôme/trinôme et invitez un étudiant inscrit (verrouillage automatique dès acceptation).'}
+                        ? `${teamState.team.name} (${teamState.team.current_size}/${teamState.team.max_size})`
+                        : 'Créez un binôme ou trinôme.'}
                     </p>
                     <Button size="sm" variant="secondary" className="mt-3" onClick={() => setActiveTab('team')}>
-                      {teamState?.in_team ? 'Voir mon groupe' : 'Créer / Rejoindre'}
+                      {teamState?.in_team ? 'Voir' : 'Créer / Rejoindre'}
                     </Button>
                   </div>
 
@@ -885,12 +939,12 @@ export const StudentDashboard: React.FC = () => {
                       <Badge variant={projects.length > 0 ? 'green' : 'teal'}>Étape 2</Badge>
                       {projects.length > 0 && <CheckCircle2 className="h-4 w-4 text-emerald-700" />}
                     </div>
-                    <h4 className="mt-2 text-sm font-semibold text-[#2C4B7C]">Déposer le projet PFE</h4>
+                    <h4 className="mt-2 text-sm font-semibold text-[#2C4B7C]">Mon sujet PFE</h4>
                     <p className="mt-1 text-xs text-slate-600">
-                      Décrivez votre sujet ou choisissez un des {topics.length} sujets proposés et laissez l&apos;IA extraire les compétences.
+                      Choisissez un sujet ou proposez votre idée.
                     </p>
                     <Button size="sm" className="mt-3" onClick={() => setActiveTab('projects')}>
-                      {projects.length > 0 ? 'Voir notre projet' : 'Soumettre un projet'}
+                      {projects.length > 0 ? 'Voir mon projet' : 'Déposer'}
                     </Button>
                   </div>
 
@@ -899,9 +953,9 @@ export const StudentDashboard: React.FC = () => {
                       <Badge variant={requests.length > 0 ? 'green' : 'teal'}>Étape 3</Badge>
                       {requests.length > 0 && <CheckCircle2 className="h-4 w-4 text-emerald-700" />}
                     </div>
-                    <h4 className="mt-2 text-sm font-semibold text-[#2C4B7C]">Découvrir les encadrants IA</h4>
+                    <h4 className="mt-2 text-sm font-semibold text-[#2C4B7C]">Encadrant IA</h4>
                     <p className="mt-1 text-xs text-slate-600">
-                      Comparez les scores expliqués (compétences, sémantique, domaine, recherche) et la capacité restante.
+                      Comparez les enseignants compatibles.
                     </p>
                     <Button
                       size="sm"
@@ -909,7 +963,7 @@ export const StudentDashboard: React.FC = () => {
                       className="mt-3"
                       onClick={() => setActiveTab('find-supervisor')}
                     >
-                      Trouver un encadrant
+                      Matching IA
                     </Button>
                   </div>
 
@@ -918,9 +972,9 @@ export const StudentDashboard: React.FC = () => {
                       <Badge variant={supervisedProject ? 'green' : 'neutral'}>Étape 4</Badge>
                       {supervisedProject && <CheckCircle2 className="h-4 w-4 text-emerald-700" />}
                     </div>
-                    <h4 className="mt-2 text-sm font-semibold text-[#2C4B7C]">Suivi & Jalons PFE</h4>
+                    <h4 className="mt-2 text-sm font-semibold text-[#2C4B7C]">Suivi &amp; Soutenance</h4>
                     <p className="mt-1 text-xs text-slate-600">
-                      Suivez vos 7 étapes officielles avec votre encadrant et consultez votre note finale validée.
+                      Suivez vos 7 étapes et votre note finale.
                     </p>
                     <Button
                       size="sm"
@@ -928,17 +982,21 @@ export const StudentDashboard: React.FC = () => {
                       className="mt-3"
                       onClick={() => setActiveTab('supervisor')}
                     >
-                      Voir mon suivi
+                      Mon suivi
                     </Button>
                   </div>
                 </div>
               </Card>
+
+              <CampaignCalendarCard calendar={pfeCalendar} />
+              <DepartmentDocumentsCard />
             </div>
           )}
 
           {/* TAB: MON GROUPE (TEAM FORMATION, PEER INVITATIONS & MUTUAL LOCK) */}
           {activeTab === 'team' && (
             <div className="mx-auto max-w-5xl space-y-5">
+              <PhaseDeadlineBanner calendar={pfeCalendar} phaseKey="team_formation" />
               {/* Incoming Invitations */}
               {(teamState?.incoming_invitations || []).length > 0 && (
                 <Card
@@ -962,7 +1020,13 @@ export const StudentDashboard: React.FC = () => {
                                 Groupe « {inv.team_name} »
                               </span>
                               <Badge variant="navy">
-                                {inv.team_max_size === 2 ? 'Binôme (max 2)' : 'Trinôme (max 3)'}
+                                {inv.team_max_size === 1
+                                  ? 'Monôme (1)'
+                                  : inv.team_max_size === 2
+                                  ? 'Binôme (max 2)'
+                                  : inv.team_max_size === 3
+                                  ? 'Trinôme (max 3)'
+                                  : `Quadrinôme (max ${inv.team_max_size})`}
                               </Badge>
                               <Badge variant={statusBadgeVariant(inv.status)}>{inv.status}</Badge>
                             </div>
@@ -1020,10 +1084,7 @@ export const StudentDashboard: React.FC = () => {
               {!teamState?.in_team ? (
                 <div className="grid gap-6 lg:grid-cols-12">
                   <div className="lg:col-span-7">
-                    <Card
-                      title="Créer un groupe PFE (Binôme ou Trinôme)"
-                      subtitle="Créez votre groupe puis invitez un ou deux étudiants déjà inscrits sur PFE CONNECT."
-                    >
+                    <Card title="Créer un groupe (1 à 4 étudiants)">
                       <form onSubmit={handleCreateTeam} className="space-y-4">
                         <div>
                           <label className="label-field">Nom du groupe *</label>
@@ -1033,48 +1094,46 @@ export const StudentDashboard: React.FC = () => {
                             maxLength={140}
                             value={teamName}
                             onChange={(e) => setTeamName(e.target.value)}
-                            placeholder="Ex. Binôme IA Médicale 2026"
+                            placeholder="Ex. Groupe IA Médicale 2026"
                             className="input-field"
                           />
                         </div>
                         <div>
-                          <label className="label-field">Type de groupe (Taille maximale) *</label>
+                          <label className="label-field">Nombre d&apos;étudiants (1 à 4) *</label>
                           <select
                             value={teamMaxSize}
                             onChange={(e) => setTeamMaxSize(Number(e.target.value))}
                             className="input-field"
                           >
-                            <option value={2}>Binôme (2 étudiants maximum)</option>
-                            <option value={3}>Trinôme (3 étudiants maximum)</option>
+                            <option value={1}>Monôme — 1 étudiant (Individuel)</option>
+                            <option value={2}>Binôme — 2 étudiants maximum</option>
+                            <option value={3}>Trinôme — 3 étudiants maximum</option>
+                            <option value={4}>Quadrinôme — 4 étudiants maximum</option>
                           </select>
                         </div>
                         <Button type="submit" disabled={creatingTeam}>
                           <UserPlus className="h-4 w-4" />
-                          {creatingTeam ? 'Création du groupe...' : 'Créer mon groupe PFE'}
+                          {creatingTeam ? 'Création...' : 'Créer'}
                         </Button>
                       </form>
                     </Card>
                   </div>
 
                   <div className="lg:col-span-5">
-                    <Card title="Règles officielles des groupes PFE">
-                      <ul className="space-y-2.5 text-xs text-slate-700">
+                    <Card title="Règles des groupes">
+                      <ul className="space-y-2 text-xs text-slate-700">
                         <li className="flex items-start gap-2">
                           <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#0D6EFD]" />
-                          <span>
-                            <strong>1 seul groupe par étudiant :</strong> un étudiant déjà membre d&apos;un groupe ne peut ni créer ni rejoindre un autre groupe.
-                          </span>
+                          <span>1 seul groupe et 1 seul projet PFE par étudiant.</span>
                         </li>
                         <li className="flex items-start gap-2">
                           <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[#0D6EFD]" />
-                          <span>
-                            <strong>1 seul projet PFE partagé :</strong> après acceptation de l&apos;invitation, tous les membres partagent le même projet, le même encadrant, les 7 jalons de suivi et la note officielle.
-                          </span>
+                          <span>Tous les membres partagent le même projet, encadrant et suivi.</span>
                         </li>
                         <li className="flex items-start gap-2">
                           <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
                           <span>
-                            <strong>Même niveau &amp; même spécialité :</strong> un étudiant de Master ne peut inviter qu&apos;un étudiant de Master inscrit dans la même spécialité (<strong>{teamState?.my_specialization}</strong>).
+                            Même niveau et même spécialité (<strong>{teamState?.my_specialization}</strong>).
                           </span>
                         </li>
                       </ul>
@@ -1176,10 +1235,7 @@ export const StudentDashboard: React.FC = () => {
                   {/* Invite Another Registered Student (Leader only, when team not full) */}
                   {teamState.team.leader_student_id === teamState.my_student_id &&
                     !teamState.team.is_full && (
-                      <Card
-                        title={`Inviter un camarade — ${teamState.my_specialization || 'Même spécialité'}`}
-                        subtitle={`Règle académique active : seuls les étudiants disponibles inscrits dans la même spécialité (${teamState.my_specialization || ''}) et sans groupe/projet apparaissent ci-dessous.`}
-                      >
+                      <Card title={`Inviter un camarade · ${teamState.my_specialization || ''}`}>
                         <div className="mb-4 grid gap-3 sm:grid-cols-2">
                           <div>
                             <label className="label-field">Rechercher un camarade inscrit</label>
@@ -1235,10 +1291,22 @@ export const StudentDashboard: React.FC = () => {
                                       className={idx % 2 === 0 ? 'bg-[#EFEFEF]' : 'bg-white'}
                                     >
                                       <td className="border-r border-slate-200 px-4 py-3">
-                                        <div className="font-bold text-[#2C4B7C]">{st.full_name}</div>
+                                        <div className="flex flex-wrap items-center gap-1.5">
+                                          <span className="font-bold text-[#2C4B7C]">{st.full_name}</span>
+                                          {st.team_match_score !== undefined && (
+                                            <Badge variant="green">
+                                              Match Binôme IA : {Math.round(st.team_match_score)}%
+                                            </Badge>
+                                          )}
+                                        </div>
                                         <div className="text-[11px] text-slate-500">
                                           {st.student_number}
                                         </div>
+                                        {st.match_reason && (
+                                          <div className="mt-1 text-[11px] text-emerald-800">
+                                            {st.match_reason}
+                                          </div>
+                                        )}
                                       </td>
                                       <td className="border-r border-slate-200 px-4 py-3">
                                         <div className="font-medium text-slate-700">{st.academic_year}</div>
@@ -1246,11 +1314,19 @@ export const StudentDashboard: React.FC = () => {
                                       </td>
                                       <td className="border-r border-slate-200 px-4 py-3">
                                         <div className="flex flex-wrap gap-1">
-                                          {(st.technical_skills || []).slice(0, 5).map((sk: string) => (
-                                            <Badge key={sk} variant="neutral">
-                                              {sk}
+                                          {(st.complementary_skills || []).slice(0, 3).map((sk: string) => (
+                                            <Badge key={`comp-${sk}`} variant="teal">
+                                              + {sk}
                                             </Badge>
                                           ))}
+                                          {(st.technical_skills || [])
+                                            .filter((sk: string) => !(st.complementary_skills || []).slice(0, 3).includes(sk))
+                                            .slice(0, 3)
+                                            .map((sk: string) => (
+                                              <Badge key={sk} variant="neutral">
+                                                {sk}
+                                              </Badge>
+                                            ))}
                                         </div>
                                       </td>
                                       <td className="px-4 py-3 text-center">
@@ -1320,15 +1396,16 @@ export const StudentDashboard: React.FC = () => {
 
           {/* TAB 2: MY PROJECTS + SUBMIT & AI ANALYSIS */}
           {activeTab === 'projects' && (
-            <div className="grid gap-6 lg:grid-cols-12">
+            <div className="space-y-5">
+              <PhaseDeadlineBanner calendar={pfeCalendar} phaseKey="project_selection" />
+              <div className="grid gap-6 lg:grid-cols-12">
               <div className="lg:col-span-7">
                 <Card
-                  title="Soumettre mon idée de projet PFE"
-                  subtitle="Saisissez votre description en français ou en anglais, puis lancez l'analyse IA avant de valider."
+                  title="Soumettre mon projet PFE"
                   actions={
                     <div className="flex flex-wrap gap-1.5">
                       <Button size="sm" variant="secondary" type="button" onClick={fillMedicalExample}>
-                        Exemple IA Médicale
+                        Exemple IA
                       </Button>
                       <Button size="sm" variant="secondary" type="button" onClick={fillTrustworthyAiExample}>
                         Exemple Trustworthy AI
@@ -1388,10 +1465,7 @@ export const StudentDashboard: React.FC = () => {
                         placeholder="Décrivez le contexte, les objectifs techniques, les méthodes ou technologies envisagées..."
                         className="input-field"
                       />
-                      <div className="mt-2 flex items-center justify-between">
-                        <span className="text-[11px] text-slate-500">
-                          L&apos;analyse IA extrait uniquement des termes fondés sur votre texte (aucune compétence inventée).
-                        </span>
+                      <div className="mt-2 flex justify-end">
                         <Button
                           type="button"
                           size="sm"
@@ -1400,7 +1474,7 @@ export const StudentDashboard: React.FC = () => {
                           onClick={handleAnalyze}
                         >
                           <Sparkles className="h-3.5 w-3.5 text-[#0D6EFD]" />
-                          {analyzing ? 'Analyse IA...' : 'Analyser avec l’IA'}
+                          {analyzing ? 'Analyse...' : 'Analyser avec l’IA'}
                         </Button>
                       </div>
                     </div>
@@ -1639,6 +1713,7 @@ export const StudentDashboard: React.FC = () => {
                 </Card>
               </div>
             </div>
+            </div>
           )}
 
           {/* TAB 3: EXPLORE PROFESSOR TOPICS — OFFICIAL UNIVERSITY PORTAL TABLE STYLE */}
@@ -1826,14 +1901,19 @@ export const StudentDashboard: React.FC = () => {
                                 </Badge>
                                 {tp.match_score !== undefined && (
                                   <Badge variant="green">
-                                    Match IA profil : {tp.match_score.toFixed(0)}%
+                                    Match {tp.match_score.toFixed(0)}%
                                   </Badge>
                                 )}
                               </div>
                               {(tp as any).match_reasons?.length > 0 && (
-                                <div className="mt-1.5 rounded border border-emerald-200 bg-emerald-50/70 px-2.5 py-1 text-[11px] text-emerald-900">
-                                  <strong>Pourquoi ce sujet :</strong>{' '}
-                                  {(tp as any).match_reasons.join(' · ')}
+                                <div className="mt-1.5 space-y-1 rounded border border-emerald-200 bg-emerald-50/70 px-2.5 py-1.5 text-[11px] text-emerald-950">
+                                  <div>{(tp as any).match_reasons.join(' · ')}</div>
+                                  {(tp as any).missing_skills?.length > 0 && (
+                                    <div className="text-amber-900">
+                                      <strong>À développer :</strong>{' '}
+                                      {(tp as any).missing_skills.slice(0, 5).join(', ')}
+                                    </div>
+                                  )}
                                 </div>
                               )}
 
@@ -2153,8 +2233,7 @@ export const StudentDashboard: React.FC = () => {
               ) : (
                 <>
                   <Card
-                    title="Recommandation IA d'encadrants explicable"
-                    subtitle="Classement pondéré par compétences techniques, similarité sémantique, domaine académique et intérêts de recherche."
+                    title="Encadrants recommandés"
                     actions={
                       <div className="flex flex-wrap items-center gap-2">
                         <select
@@ -2181,21 +2260,15 @@ export const StudentDashboard: React.FC = () => {
                       <Spinner label="Calcul de compatibilité IA en cours..." />
                     ) : matchingData ? (
                       <div className="space-y-4">
-                        <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-slate-200 bg-[#F1F5F9] px-3.5 py-2.5 text-xs text-slate-700">
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-slate-200 bg-[#F1F5F9] px-3.5 py-2 text-xs text-slate-700">
                           <div>
-                            <strong>Pondérations actives :</strong> Compétences{' '}
+                            <strong>Pondérations :</strong> Compétences{' '}
                             {Math.round(matchingData.weights_used.technical_skills * 100)}% · Sémantique{' '}
                             {Math.round(matchingData.weights_used.semantic_similarity * 100)}% · Domaine{' '}
                             {Math.round(matchingData.weights_used.academic_domain * 100)}% · Recherche{' '}
                             {Math.round(matchingData.weights_used.research_interests * 100)}%
                           </div>
-                          <div className="text-[11px] text-slate-500">
-                            Moteur : <code>{matchingData.semantic_backend}</code> ·{' '}
-                            {matchingData.matching_time_ms} ms
-                          </div>
                         </div>
-
-                        <p className="text-xs text-slate-500 italic">{matchingData.disclaimer}</p>
 
                         <div className="space-y-3">
                           {matchingData.recommendations.map((rec, index) => {
@@ -2444,11 +2517,29 @@ export const StudentDashboard: React.FC = () => {
                               Projet : <strong>{r.project_title}</strong>
                             </div>
                           </div>
-                          {r.status === 'PENDING' && (
-                            <Button size="sm" variant="secondary" onClick={() => handleCancelRequest(r.id)}>
-                              Annuler la demande
-                            </Button>
-                          )}
+                          <div className="flex flex-wrap gap-2">
+                            {r.status === 'REVISION_REQUESTED' && (
+                              <Button
+                                size="sm"
+                                onClick={() => {
+                                  setResubmitError(null);
+                                  setResubmitTarget(r);
+                                  setResubmitTitle(r.project_title);
+                                  setResubmitDesc(r.project_description || '');
+                                  setResubmitMsg(
+                                    `Bonjour ${r.professor_name}, j'ai pris en compte vos remarques et mis à jour mon projet.`
+                                  );
+                                }}
+                              >
+                                Modifier l&apos;idée &amp; Resoumettre
+                              </Button>
+                            )}
+                            {(r.status === 'PENDING' || r.status === 'REVISION_REQUESTED') && (
+                              <Button size="sm" variant="secondary" onClick={() => handleCancelRequest(r.id)}>
+                                Annuler la demande
+                              </Button>
+                            )}
+                          </div>
                         </div>
                         {r.message && (
                           <p className="mt-2 text-xs text-slate-600">
@@ -2574,11 +2665,45 @@ export const StudentDashboard: React.FC = () => {
                       </Badge>
                     }
                   >
-                    <div className="mb-4">
+                    <div className="mb-4 space-y-2.5 rounded-[5px] border border-[#D8DEE6] bg-[#F8FAFC] p-3.5">
                       <ScoreBar
-                        label="Progression globale du mémoire & projet"
+                        label="Avancement réel (évalué par l'encadrant)"
                         value={supervisedProject.overall_progress_pct ?? 0}
                       />
+                      <ScoreBar
+                        label="Avancement attendu à ce jour (selon les échéances)"
+                        value={(supervisedProject as any).expected_progress_pct ?? 0}
+                      />
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-[11px] text-slate-600">
+                        <span>
+                          Écart réel vs attendu :{' '}
+                          <strong
+                            className={
+                              ((supervisedProject as any).progress_delta_pct ?? 0) < 0
+                                ? 'text-red-700'
+                                : 'text-emerald-700'
+                            }
+                          >
+                            {((supervisedProject as any).progress_delta_pct ?? 0) >= 0 ? '+' : ''}
+                            {(supervisedProject as any).progress_delta_pct ?? 0}%
+                          </strong>
+                        </span>
+                        <Badge
+                          variant={
+                            (supervisedProject as any).schedule_pace === 'BEHIND'
+                              ? 'red'
+                              : (supervisedProject as any).schedule_pace === 'AHEAD'
+                              ? 'green'
+                              : 'teal'
+                          }
+                        >
+                          {(supervisedProject as any).schedule_pace === 'BEHIND'
+                            ? 'En retard sur le planning'
+                            : (supervisedProject as any).schedule_pace === 'AHEAD'
+                            ? 'En avance sur le planning'
+                            : 'Rythme conforme au planning'}
+                        </Badge>
+                      </div>
                     </div>
                     <div className="space-y-3">
                       {supervisedProject.milestones.map((m) => (
@@ -2667,11 +2792,7 @@ export const StudentDashboard: React.FC = () => {
                     </div>
                   </Card>
 
-                  {/* Real OR-Tools Defense Schedule & Jury Panel */}
-                  <Card
-                    title="Soutenance & Commission de Jury (OR-Tools CP-SAT)"
-                    subtitle="Date, horaire, salle et composition officielle du jury affectée sans conflit."
-                  >
+                  <Card title="Soutenance & Commission de Jury">
                     {defenseSchedule ? (
                       <div className="space-y-3">
                         <div className="grid gap-3 sm:grid-cols-3 text-xs">
@@ -2712,16 +2833,13 @@ export const StudentDashboard: React.FC = () => {
                       </div>
                     ) : (
                       <p className="text-xs text-slate-600">
-                        Votre soutenance n&apos;est pas encore planifiée. Dès que le département exécutera le solveur OR-Tools, votre date, salle et jury apparaîtront ici.
+                        Votre soutenance n&apos;est pas encore planifiée. Votre date, salle et jury apparaîtront ici dès publication du planning.
                       </p>
                     )}
                   </Card>
 
-                  {/* Official Defense Grade & Mention Card (published ONLY after Department Approval) */}
-                  <Card
-                    title="Note officielle de soutenance & appréciation du jury"
-                    subtitle="La note est saisie par les membres du jury selon la grille officielle et publiée après validation du département."
-                  >
+                  {/* Official Defense Grade & Mention Card */}
+                  <Card title="Note de soutenance & appréciation du jury">
                     {publishedGrade?.is_published && publishedGrade.defense_result ? (
                       <div className="space-y-4">
                         <div className="flex flex-wrap items-center justify-between gap-4 rounded border border-emerald-300 bg-emerald-50/70 p-4">
@@ -2776,10 +2894,7 @@ export const StudentDashboard: React.FC = () => {
           {activeTab === 'profile' && (
             <div className="grid gap-6 lg:grid-cols-12">
               <div className="lg:col-span-8">
-                <Card
-                  title="Modifier mon profil académique & technique"
-                  subtitle="Vos compétences, spécialité et centres d'intérêt alimentent directement le moteur IA de recommandation de sujets."
-                >
+                <Card title="Mon profil">
                   <form onSubmit={handleSaveStudentProfile} className="space-y-4">
                     <div className="grid gap-4 sm:grid-cols-2">
                       <div>
@@ -2919,9 +3034,6 @@ export const StudentDashboard: React.FC = () => {
                       <div className="mt-0.5 font-semibold text-[#223247]">
                         {studentProfile?.department_name || "Département d'Informatique"}
                       </div>
-                    </div>
-                    <div className="rounded border border-[#B6D4FE] bg-[#EFF6FF] p-3 text-[11px] text-[#1E3A5F]">
-                      <strong>Astuce IA :</strong> plus vos compétences techniques et centres d&apos;intérêt sont précis, plus les <strong>Sujets Recommandés IA</strong> correspondront à votre profil.
                     </div>
                   </div>
                 </Card>
@@ -3209,6 +3321,76 @@ export const StudentDashboard: React.FC = () => {
               </Button>
               <Button disabled={savingMilestone} onClick={handleSaveMilestoneModal}>
                 {savingMilestone ? 'Enregistrement...' : 'Enregistrer le livrable'}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Resubmit Revised Project Idea Modal */}
+      <Modal
+        open={Boolean(resubmitTarget)}
+        title={`Réviser et resoumettre — ${resubmitTarget?.professor_name || ''}`}
+        onClose={() => {
+          setResubmitTarget(null);
+          setResubmitError(null);
+        }}
+        maxWidth="max-w-xl"
+      >
+        {resubmitTarget && (
+          <div className="space-y-4">
+            {resubmitError && (
+              <AlertBanner
+                type="error"
+                message={resubmitError}
+                onDismiss={() => setResubmitError(null)}
+              />
+            )}
+            {resubmitTarget.professor_response_note && (
+              <div className="rounded border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
+                <strong>Modifications demandées par l&apos;enseignant :</strong>{' '}
+                {resubmitTarget.professor_response_note}
+              </div>
+            )}
+            <div>
+              <label className="label-field">Titre révisé du projet *</label>
+              <input
+                value={resubmitTitle}
+                onChange={(e) => setResubmitTitle(e.target.value)}
+                className="input-field"
+              />
+            </div>
+            <div>
+              <label className="label-field">Description mise à jour *</label>
+              <textarea
+                rows={4}
+                value={resubmitDesc}
+                onChange={(e) => setResubmitDesc(e.target.value)}
+                className="input-field"
+              />
+            </div>
+            <div>
+              <label className="label-field">Message de réponse à l&apos;enseignant</label>
+              <textarea
+                rows={2}
+                value={resubmitMsg}
+                onChange={(e) => setResubmitMsg(e.target.value)}
+                className="input-field"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button
+                variant="secondary"
+                disabled={resubmitting}
+                onClick={() => {
+                  setResubmitTarget(null);
+                  setResubmitError(null);
+                }}
+              >
+                Annuler
+              </Button>
+              <Button disabled={resubmitting} onClick={handleResubmitRequest}>
+                {resubmitting ? 'Envoi...' : 'Mettre à jour & Resoumettre'}
               </Button>
             </div>
           </div>

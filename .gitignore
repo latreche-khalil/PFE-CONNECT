@@ -7,9 +7,10 @@ venv/
 *.egg-info/
 .pytest_cache/
 
-# Databases
+# Databases & local uploads
 *.db
 *.sqlite3
+backend/uploads/
 
 # Environment
 .env

@@ -103,12 +103,9 @@ export const LandingPage: React.FC = () => {
           </h1>
           <div className="mx-auto mt-3 h-[3px] w-14 rounded-full bg-[#2BA6E0]" />
 
-          <p className="mx-auto mt-5 max-w-3xl text-sm leading-relaxed text-slate-600 sm:text-base">
-            Une plateforme universitaire complète qui accompagne tout le cycle de vie du PFE :
-            découverte de sujets recommandés par IA, mise en relation explicable entre étudiants et
-            encadrants, suivi structuré en 7 étapes, affectation automatique des jurys par{' '}
-            <strong className="text-[#374A67]">Google OR-Tools CP-SAT</strong> et notation officielle
-            selon une grille pondérée transparente.
+          <p className="mx-auto mt-5 max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-base">
+            Plateforme complète de gestion du cycle PFE : choix des sujets, formation des groupes,
+            matching IA étudiant–encadrant, suivi en 7 étapes, planification des jurys et notes officielles.
           </p>
 
           <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
@@ -116,7 +113,7 @@ export const LandingPage: React.FC = () => {
               to={user ? dashboardPath : '/login'}
               className="inline-flex items-center gap-2 rounded-[4px] bg-[#0D6EFD] px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#0B5ED7]"
             >
-              {user ? 'Accéder à mon tableau de bord' : 'Se connecter / Tester la démo'}
+              {user ? 'Accéder à mon espace' : 'Se connecter'}
               <ArrowRight className="h-4 w-4" />
             </Link>
             {!user && (
@@ -125,7 +122,7 @@ export const LandingPage: React.FC = () => {
                 className="inline-flex items-center gap-2 rounded-[4px] border border-[#374A67]/40 bg-white px-5 py-2.5 text-sm font-semibold text-[#374A67] hover:bg-[#F0F4F8]"
               >
                 <UserPlus className="h-4 w-4" />
-                Créer un compte Étudiant ou Enseignant
+                Créer un compte
               </Link>
             )}
           </div>
@@ -134,34 +131,30 @@ export const LandingPage: React.FC = () => {
           <div className="mt-10 grid gap-4 text-left sm:grid-cols-2 lg:grid-cols-4">
             <div className="rounded-[4px] border border-[#D8DEE6] border-t-2 border-t-[#2BA6E0] bg-[#F8FAFC] p-4">
               <Sparkles className="h-5 w-5 text-[#0D6EFD]" />
-              <div className="mt-2 text-sm font-bold text-[#2C4B7C]">Matching IA Explicable</div>
+              <div className="mt-2 text-sm font-bold text-[#2C4B7C]">Matching IA</div>
               <p className="mt-1 text-xs text-slate-600">
-                Analyse NLP de votre idée et classement justifié des encadrants selon leurs vraies
-                compétences et leur capacité libre.
+                Recommandation expliquée de sujets, binômes et encadrants selon les compétences.
               </p>
             </div>
             <div className="rounded-[4px] border border-[#D8DEE6] border-t-2 border-t-[#2BA6E0] bg-[#F8FAFC] p-4">
               <ClipboardCheck className="h-5 w-5 text-[#0D6EFD]" />
               <div className="mt-2 text-sm font-bold text-[#2C4B7C]">Suivi en 7 Étapes</div>
               <p className="mt-1 text-xs text-slate-600">
-                De la proposition à la revue finale avec pourcentage d&apos;avancement, liens livrables,
-                retours encadrant et détection de retards.
+                Livrables versionnés, avancement évalué par l&apos;encadrant et suivi des délais.
               </p>
             </div>
             <div className="rounded-[4px] border border-[#D8DEE6] border-t-2 border-t-[#2BA6E0] bg-[#F8FAFC] p-4">
               <Cpu className="h-5 w-5 text-[#0D6EFD]" />
-              <div className="mt-2 text-sm font-bold text-[#2C4B7C]">Jurys OR-Tools CP-SAT</div>
+              <div className="mt-2 text-sm font-bold text-[#2C4B7C]">Jurys &amp; Planning</div>
               <p className="mt-1 text-xs text-slate-600">
-                Génération automatique des jurys, salles et créneaux sans conflit, validée par un
-                contrôleur indépendant de 8 règles dures.
+                Affectation automatique des jurys, salles et créneaux sans conflit.
               </p>
             </div>
             <div className="rounded-[4px] border border-[#D8DEE6] border-t-2 border-t-[#2BA6E0] bg-[#F8FAFC] p-4">
               <Award className="h-5 w-5 text-[#0D6EFD]" />
               <div className="mt-2 text-sm font-bold text-[#2C4B7C]">Notation Officielle</div>
               <p className="mt-1 text-xs text-slate-600">
-                Grille pondérée configurable par le département. Chaque membre du jury note en toute
-                indépendance ; l&apos;IA ne décide jamais de la note.
+                Grille pondérée saisie par le jury et validée par le département.
               </p>
             </div>
           </div>

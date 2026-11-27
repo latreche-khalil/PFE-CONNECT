@@ -18,9 +18,11 @@ export const fr = {
     READY_FOR_DEFENSE: 'Prêt soutenance',
     SCHEDULED: 'Soutenance planifiée',
     DEFENDED: 'Soutenu',
+    ARCHIVED: 'Archivé',
   } as Record<string, string>,
   requestStatus: {
     PENDING: 'En attente',
+    REVISION_REQUESTED: 'Modification demandée',
     ACCEPTED: 'Acceptée',
     REJECTED: 'Refusée',
     CANCELLED: 'Annulée',
@@ -36,6 +38,7 @@ export const fr = {
     IN_PROGRESS: 'En cours',
     SUBMITTED: 'Soumis',
     APPROVED: 'Validé',
+    FINAL_APPROVED: 'Version Finale Validée',
     REVISION_REQUESTED: 'Révision demandée',
   } as Record<string, string>,
 };

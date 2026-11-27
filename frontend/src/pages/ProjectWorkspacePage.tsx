@@ -283,7 +283,21 @@ export const ProjectWorkspacePage: React.FC = () => {
     }
   };
 
-  const handleReviewDoc = async (status: 'APPROVED' | 'REVISION_REQUESTED') => {
+  const handleArchiveProject = async () => {
+    if (!data?.project) return;
+    try {
+      await api.post(`/projects/${data.project.id}/archive`);
+      setBanner({
+        type: 'success',
+        message: 'Projet PFE archivé officiellement avec conservation de ses livrables finaux.',
+      });
+      await loadWorkspace(true);
+    } catch (err) {
+      setBanner({ type: 'error', message: extractErrorMessage(err) });
+    }
+  };
+
+  const handleReviewDoc = async (status: 'APPROVED' | 'REVISION_REQUESTED' | 'FINAL_APPROVED') => {
     if (!reviewDocTarget || !data?.project) return;
     setReviewingDoc(true);
     setReviewDocError(null);
@@ -295,7 +309,13 @@ export const ProjectWorkspacePage: React.FC = () => {
       setReviewDocTarget(null);
       setReviewDocFeedback('');
       setReviewDocError(null);
-      setBanner({ type: 'success', message: 'Évaluation du document enregistrée.' });
+      setBanner({
+        type: 'success',
+        message:
+          status === 'FINAL_APPROVED'
+            ? 'Document désigné officiellement comme Version Finale Validée !'
+            : 'Évaluation du document enregistrée.',
+      });
       await loadWorkspace(true);
     } catch (err) {
       setReviewDocError(extractErrorMessage(err));
@@ -378,10 +398,7 @@ export const ProjectWorkspacePage: React.FC = () => {
             </button>
             <div className="hidden sm:block">
               <div className="text-sm font-bold tracking-wide text-white">
-                {t.appName} — PROJECT WORKSPACE
-              </div>
-              <div className="text-[11px] text-slate-300">
-                Espace projet centralisé adapté à votre rôle
+                {t.appName} — Espace Projet
               </div>
             </div>
           </div>
@@ -448,8 +465,8 @@ export const ProjectWorkspacePage: React.FC = () => {
 
             {/* Unified Lifecycle State Machine Stepper */}
             {data.viewer_role_in_project === 'ADMIN' && (
-              <div className="rounded-[4px] border border-[#B6D4FE] border-l-4 border-l-[#374A67] bg-[#EFF6FF] px-4 py-2.5 text-xs text-[#1E3A5F]">
-                <strong>Supervision administrative (lecture seule pédagogique) :</strong> vous consultez l&apos;état d&apos;avancement et gérez l&apos;éligibilité soutenance sans interférer dans les tâches, livrables, jalons ni échanges entre l&apos;étudiant et son encadrant.
+              <div className="rounded-[4px] border border-[#B6D4FE] border-l-4 border-l-[#374A67] bg-[#EFF6FF] px-4 py-2 text-xs text-[#1E3A5F]">
+                Mode supervision (lecture seule sur le suivi pédagogique).
               </div>
             )}
             <div className="rounded-[4px] border border-[#D8DEE6] bg-white p-4 shadow-sm">
@@ -458,12 +475,19 @@ export const ProjectWorkspacePage: React.FC = () => {
                   Cycle de vie du projet — Étape actuelle :{' '}
                   <span className="text-[#0D6EFD]">{data.lifecycle.current_label}</span>
                 </div>
-                {perms.can_toggle_defense_eligible && proj.supervisor_id && (
-                  <Button size="sm" variant="secondary" onClick={handleToggleDefenseEligible}>
-                    <ShieldCheck className="h-3.5 w-3.5" />
-                    {proj.defense_eligible ? 'Retirer autorisation soutenance' : 'Autoriser pour soutenance'}
-                  </Button>
-                )}
+                <div className="flex flex-wrap gap-2">
+                  {perms.can_toggle_defense_eligible && proj.supervisor_id && proj.status !== 'ARCHIVED' && (
+                    <Button size="sm" variant="secondary" onClick={handleToggleDefenseEligible}>
+                      <ShieldCheck className="h-3.5 w-3.5" />
+                      {proj.defense_eligible ? 'Retirer autorisation soutenance' : 'Autoriser pour soutenance'}
+                    </Button>
+                  )}
+                  {perms.can_archive && proj.status !== 'ARCHIVED' && (
+                    <Button size="sm" variant="secondary" onClick={handleArchiveProject}>
+                      Archiver le projet
+                    </Button>
+                  )}
+                </div>
               </div>
               <div className="grid gap-2 grid-cols-2 sm:grid-cols-4 lg:grid-cols-7">
                 {data.lifecycle.steps.map((s: any, idx: number) => (
@@ -591,11 +615,47 @@ export const ProjectWorkspacePage: React.FC = () => {
                     title="Suivi structuré en 7 étapes officielles"
                     subtitle={`Avancement global : ${proj.overall_progress_pct ?? 0}% · Jalons en retard : ${proj.delayed_milestones_count ?? 0}`}
                   >
-                    <div className="mb-4">
+                    <div className="mb-4 space-y-2.5 rounded-[5px] border border-[#D8DEE6] bg-[#F8FAFC] p-3.5">
                       <ScoreBar
-                        label="Progression globale du mémoire & projet"
-                        value={proj.overall_progress_pct ?? 0}
+                        label={`Avancement tâches — Étudiant (${data.progress_metrics?.tasks_done ?? 0}/${data.progress_metrics?.tasks_total ?? 0})`}
+                        value={data.progress_metrics?.task_completion_pct ?? 0}
                       />
+                      <ScoreBar
+                        label="Avancement réel — Encadrant"
+                        value={data.progress_metrics?.actual_progress_pct ?? proj.overall_progress_pct ?? 0}
+                      />
+                      <ScoreBar
+                        label="Avancement attendu — Planning"
+                        value={data.progress_metrics?.expected_progress_pct ?? proj.expected_progress_pct ?? 0}
+                      />
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-slate-600">
+                        <span>
+                          Écart réel vs attendu :{' '}
+                          <strong
+                            className={
+                              (proj.progress_delta_pct ?? 0) < 0 ? 'text-red-700' : 'text-emerald-700'
+                            }
+                          >
+                            {(proj.progress_delta_pct ?? 0) >= 0 ? '+' : ''}
+                            {proj.progress_delta_pct ?? 0}%
+                          </strong>
+                        </span>
+                        <Badge
+                          variant={
+                            proj.schedule_pace === 'BEHIND'
+                              ? 'red'
+                              : proj.schedule_pace === 'AHEAD'
+                              ? 'green'
+                              : 'teal'
+                          }
+                        >
+                          {proj.schedule_pace === 'BEHIND'
+                            ? 'En retard sur le planning'
+                            : proj.schedule_pace === 'AHEAD'
+                            ? 'En avance sur le planning'
+                            : 'Rythme conforme au planning'}
+                        </Badge>
+                      </div>
                     </div>
                     {proj.milestones.length === 0 ? (
                       <EmptyState
@@ -832,27 +892,26 @@ export const ProjectWorkspacePage: React.FC = () => {
               <div className="space-y-5">
                 {perms.can_upload_documents && (
                   <Card
-                    title="Déposer un document / livrable (Hors-ligne PDF/DOCX ou Lien)"
-                    subtitle="Chaque nouveau dépôt pour un même type de document incrémente automatiquement la version (v1, v2...)."
+                    title="Déposer un document"
                     actions={
-                      <div className="inline-flex rounded-[4px] border border-white/30 bg-white/10 p-0.5 text-[11px]">
+                      <div className="inline-flex rounded-[4px] border border-[#D8DEE6] bg-[#F1F5F9] p-0.5 text-[11px]">
                         <button
                           type="button"
                           onClick={() => setUploadMode('file')}
                           className={`rounded px-2.5 py-1 font-semibold transition-colors ${
-                            uploadMode === 'file' ? 'bg-[#0D6EFD] text-white' : 'text-slate-100 hover:bg-white/10'
+                            uploadMode === 'file' ? 'bg-[#0D6EFD] text-white' : 'text-[#374A67] hover:bg-white'
                           }`}
                         >
-                          Fichier local (PDF/DOCX)
+                          Fichier
                         </button>
                         <button
                           type="button"
                           onClick={() => setUploadMode('url')}
                           className={`rounded px-2.5 py-1 font-semibold transition-colors ${
-                            uploadMode === 'url' ? 'bg-[#0D6EFD] text-white' : 'text-slate-100 hover:bg-white/10'
+                            uploadMode === 'url' ? 'bg-[#0D6EFD] text-white' : 'text-[#374A67] hover:bg-white'
                           }`}
                         >
-                          Lien externe
+                          Lien
                         </button>
                       </div>
                     }
@@ -964,9 +1023,13 @@ export const ProjectWorkspacePage: React.FC = () => {
                               {doc.notes && <p className="mt-1 text-slate-600">{doc.notes}</p>}
                             </td>
                             <td className="p-3 align-top">
-                              <Badge variant={statusBadgeVariant(doc.status)}>
-                                {t.milestoneStatus[doc.status] || doc.status}
-                              </Badge>
+                              <div className="flex flex-wrap items-center gap-1">
+                                <Badge variant={statusBadgeVariant(doc.status)}>
+                                  {doc.is_final_approved
+                                    ? '★ Version Finale Validée'
+                                    : t.milestoneStatus[doc.status] || doc.status}
+                                </Badge>
+                              </div>
                               {doc.supervisor_feedback && (
                                 <div className="mt-1.5 rounded border border-[#B6D4FE] bg-white px-2.5 py-1.5 text-[11px] text-[#223247]">
                                   <strong>Encadrant :</strong> {doc.supervisor_feedback}
@@ -1019,10 +1082,7 @@ export const ProjectWorkspacePage: React.FC = () => {
 
             {/* SUB-TAB 4: SHARED COMMENTS & FEEDBACK LOG */}
             {subTab === 'comments' && (
-              <Card
-                title="Fil de discussion & remarques du projet"
-                subtitle="Échanges pédagogiques entre les membres du groupe, l'encadrant et le jury (consultation seule pour l'administration)."
-              >
+              <Card title="Discussion du projet">
                 <div className="space-y-3 mb-5">
                   {data.comments.length === 0 ? (
                     <EmptyState
@@ -1071,16 +1131,15 @@ export const ProjectWorkspacePage: React.FC = () => {
               </Card>
             )}
 
-            {/* SUB-TAB 5: DEFENSE SCHEDULE (OR-TOOLS) & OFFICIAL RESULTS */}
+            {/* SUB-TAB 5: DEFENSE SCHEDULE & OFFICIAL RESULTS */}
             {subTab === 'defense' && (
               <div className="space-y-5">
                 <Card
-                  title="Planning officiel de soutenance & Commission de Jury (OR-Tools CP-SAT)"
-                  subtitle="Date, horaire, salle et membres du jury affectés automatiquement sans conflit."
+                  title="Soutenance & Commission de Jury"
                   actions={
                     (data.defense_schedule || data.evaluation_summary) && (
                       <Button size="sm" variant="secondary" onClick={() => setShowPvModal(true)}>
-                        <Printer className="h-3.5 w-3.5" /> Imprimer PV Officiel (PDF)
+                        <Printer className="h-3.5 w-3.5" /> Imprimer PV
                       </Button>
                     )
                   }
@@ -1088,7 +1147,7 @@ export const ProjectWorkspacePage: React.FC = () => {
                   {!data.defense_schedule ? (
                     <EmptyState
                       title="Soutenance non encore planifiée"
-                      description="Une fois le projet autorisé et le solveur OR-Tools exécuté par l'administration, la date, la salle et le jury apparaîtront ici automatiquement."
+                      description="La date, la salle et le jury apparaîtront ici dès publication du planning."
                     />
                   ) : (
                     <div className="space-y-4">
@@ -1120,7 +1179,7 @@ export const ProjectWorkspacePage: React.FC = () => {
                           <div className="mt-1.5 text-sm font-bold text-emerald-700">
                             {data.defense_schedule.jury_members.length} enseignant(s)
                           </div>
-                          <div className="text-slate-600">Validé sans conflit (OR-Tools)</div>
+                          <div className="text-slate-600">Planning validé sans conflit</div>
                         </div>
                       </div>
 
@@ -1386,7 +1445,7 @@ export const ProjectWorkspacePage: React.FC = () => {
               className="input-field"
             />
           </div>
-          <div className="flex justify-end gap-2">
+          <div className="flex flex-wrap justify-end gap-2">
             <Button
               variant="secondary"
               disabled={reviewingDoc}
@@ -1394,8 +1453,15 @@ export const ProjectWorkspacePage: React.FC = () => {
             >
               {reviewingDoc ? 'Envoi...' : 'Demander révision'}
             </Button>
-            <Button disabled={reviewingDoc} onClick={() => handleReviewDoc('APPROVED')}>
-              <CheckCircle2 className="h-3.5 w-3.5" /> {reviewingDoc ? 'Envoi...' : 'Approuver ce livrable'}
+            <Button
+              variant="secondary"
+              disabled={reviewingDoc}
+              onClick={() => handleReviewDoc('APPROVED')}
+            >
+              <CheckCircle2 className="h-3.5 w-3.5" /> Approuver
+            </Button>
+            <Button disabled={reviewingDoc} onClick={() => handleReviewDoc('FINAL_APPROVED')}>
+              <Award className="h-3.5 w-3.5" /> {reviewingDoc ? 'Envoi...' : 'Désigner Version Finale'}
             </Button>
           </div>
         </div>

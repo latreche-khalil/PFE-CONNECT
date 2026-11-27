@@ -27,6 +27,12 @@ import {
   ToastNotification,
   statusBadgeVariant,
 } from '../../components/ui';
+import {
+  CampaignCalendarCard,
+  PfeCalendarData,
+  PhaseDeadlineBanner,
+} from '../../components/CampaignCalendarCard';
+import { DepartmentDocumentsCard } from '../../components/DepartmentDocumentsCard';
 import { t } from '../../i18n/fr';
 import { cleanDisplayName } from '../../utils/format';
 import { ProfessorProfile, ProjectTopicItem, SupervisionRequestItem } from '../../types';
@@ -46,6 +52,7 @@ export const ProfessorDashboard: React.FC = () => {
   const [availabilitySlots, setAvailabilitySlots] = useState<any[]>([]);
   const [juryAssignments, setJuryAssignments] = useState<any[]>([]);
   const [rubric, setRubric] = useState<{ key: string; label: string; weight: number }[]>([]);
+  const [pfeCalendar, setPfeCalendar] = useState<PfeCalendarData | null>(null);
 
   // Supervisor revision feedback modal
   const [revisionTarget, setRevisionTarget] = useState<{ projectId: number; milestone: any } | null>(null);
@@ -55,13 +62,15 @@ export const ProfessorDashboard: React.FC = () => {
   const [evalTarget, setEvalTarget] = useState<any | null>(null);
   const [evalScores, setEvalScores] = useState<Record<string, number>>({});
   const [evalComments, setEvalComments] = useState('');
+  const [evalRevisionReason, setEvalRevisionReason] = useState('');
   const [savingEval, setSavingEval] = useState(false);
   const [evalError, setEvalError] = useState<string | null>(null);
+  const [verifyingProjId, setVerifyingProjId] = useState<number | null>(null);
 
   // Request decision modal
   const [decisionTarget, setDecisionTarget] = useState<{
     req: SupervisionRequestItem;
-    action: 'accept' | 'reject';
+    action: 'accept' | 'reject' | 'revise';
   } | null>(null);
   const [decisionNote, setDecisionNote] = useState('');
   const [decisionError, setDecisionError] = useState<string | null>(null);
@@ -104,7 +113,7 @@ export const ProfessorDashboard: React.FC = () => {
   const loadAll = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
     try {
-      const [profRes, reqRes, supRes, topRes, pubRes, avRes, juryRes, rubRes] = await Promise.all([
+      const [profRes, reqRes, supRes, topRes, pubRes, avRes, juryRes, rubRes, calRes] = await Promise.all([
         api.get<ProfessorProfile>('/professors/me'),
         api.get<SupervisionRequestItem[]>('/supervision-requests'),
         api.get('/professors/me/supervised-projects'),
@@ -113,7 +122,9 @@ export const ProfessorDashboard: React.FC = () => {
         api.get('/professors/me/availability'),
         api.get('/evaluations/my-jury-assignments'),
         api.get('/evaluations/rubric'),
+        api.get<PfeCalendarData>('/analytics/calendar'),
       ]);
+      setPfeCalendar(calRes.data);
       const p = profRes.data;
       setProfile(p);
       setEditSpec(p.academic_specialization);
@@ -151,6 +162,8 @@ export const ProfessorDashboard: React.FC = () => {
       const endpoint =
         decisionTarget.action === 'accept'
           ? `/supervision-requests/${decisionTarget.req.id}/accept`
+          : decisionTarget.action === 'revise'
+          ? `/supervision-requests/${decisionTarget.req.id}/request-revision`
           : `/supervision-requests/${decisionTarget.req.id}/reject`;
       await api.post(endpoint, { note: decisionNote.trim() || undefined });
       setBanner({
@@ -158,6 +171,8 @@ export const ProfessorDashboard: React.FC = () => {
         message:
           decisionTarget.action === 'accept'
             ? `Demande acceptée ! Le projet « ${decisionTarget.req.project_title} » vous est désormais attribué et votre capacité a été mise à jour.`
+            : decisionTarget.action === 'revise'
+            ? `Demande de modification envoyée à ${decisionTarget.req.student_name} pour « ${decisionTarget.req.project_title} ».`
             : `Demande refusée pour « ${decisionTarget.req.project_title} ».`,
       });
       setDecisionTarget(null);
@@ -336,38 +351,49 @@ export const ProfessorDashboard: React.FC = () => {
     }
   };
 
+  const activeEvalRubric: { key: string; label: string; weight: number }[] =
+    evalTarget?.rubric && evalTarget.rubric.length > 0 ? evalTarget.rubric : rubric;
+
   const openEvaluationModal = (item: any) => {
     setEvalError(null);
     setEvalTarget(item);
+    const targetRubric = item?.rubric && item.rubric.length > 0 ? item.rubric : rubric;
     const initial: Record<string, number> = {};
-    rubric.forEach((c) => {
+    targetRubric.forEach((c: { key: string }) => {
       initial[c.key] = item.my_evaluation?.criteria_scores?.[c.key] ?? 14;
     });
     setEvalScores(initial);
     setEvalComments(item.my_evaluation?.comments || '');
+    setEvalRevisionReason('');
   };
 
   const handleSaveEvaluation = async () => {
     if (!evalTarget) return;
     setEvalError(null);
-    for (const c of rubric) {
+    for (const c of activeEvalRubric) {
       const val = Number(evalScores[c.key]);
       if (Number.isNaN(val) || val < 0 || val > 20) {
         setEvalError(`La note pour « ${c.label} » doit être comprise entre 0 et 20.`);
         return;
       }
     }
+    if (evalTarget.my_evaluation && evalRevisionReason.trim().length < 3) {
+      setEvalError('Veuillez indiquer le motif de modification de votre note.');
+      return;
+    }
     setSavingEval(true);
     try {
       const res = await api.post(`/evaluations/projects/${evalTarget.project_id}`, {
         criteria_scores: evalScores,
         comments: evalComments,
+        revision_reason: evalTarget.my_evaluation ? evalRevisionReason.trim() : undefined,
       });
       setBanner({
         type: 'success',
         message: `Évaluation enregistrée (${res.data.weighted_score}/20) en tant que ${t.juryRole[evalTarget.jury_role] || evalTarget.jury_role}.`,
       });
       setEvalTarget(null);
+      setEvalRevisionReason('');
       setEvalError(null);
       await loadAll(true);
     } catch (err) {
@@ -377,7 +403,25 @@ export const ProfessorDashboard: React.FC = () => {
     }
   };
 
-  const computedPreviewScore = rubric.reduce((acc, c) => {
+  const handlePresidentVerify = async (projectId: number) => {
+    setVerifyingProjId(projectId);
+    try {
+      const res = await api.post(`/evaluations/projects/${projectId}/president-verify`, {
+        note: 'Délibération vérifiée par le Président du Jury.',
+      });
+      setBanner({
+        type: 'success',
+        message: `Délibération vérifiée (${res.data.final_score.toFixed(2)}/20 — ${res.data.mention}). Prête pour publication par le département.`,
+      });
+      await loadAll(true);
+    } catch (err) {
+      setBanner({ type: 'error', message: extractErrorMessage(err) });
+    } finally {
+      setVerifyingProjId(null);
+    }
+  };
+
+  const computedPreviewScore = activeEvalRubric.reduce((acc, c) => {
     const val = Number(evalScores[c.key] ?? 0);
     return acc + (val * c.weight) / 100;
   }, 0);
@@ -528,6 +572,9 @@ export const ProfessorDashboard: React.FC = () => {
                   </div>
                 </Card>
               )}
+
+              <CampaignCalendarCard calendar={pfeCalendar} />
+              <DepartmentDocumentsCard />
             </div>
           )}
 
@@ -565,22 +612,37 @@ export const ProfessorDashboard: React.FC = () => {
                           </div>
                         </div>
 
-                        {r.status === 'PENDING' && (
-                          <div className="flex gap-2">
+                        {(r.status === 'PENDING' || r.status === 'REVISION_REQUESTED') && (
+                          <div className="flex flex-wrap gap-2">
                             <Button
                               size="sm"
                               disabled={profile.remaining_capacity <= 0}
                               onClick={() => {
+                                setDecisionError(null);
                                 setDecisionTarget({ req: r, action: 'accept' });
                                 setDecisionNote('Projet pertinent, j’accepte l’encadrement.');
                               }}
                             >
                               <Check className="h-3.5 w-3.5" /> Accepter
                             </Button>
+                            {r.status === 'PENDING' && (
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                onClick={() => {
+                                  setDecisionError(null);
+                                  setDecisionTarget({ req: r, action: 'revise' });
+                                  setDecisionNote('');
+                                }}
+                              >
+                                Demander modification
+                              </Button>
+                            )}
                             <Button
                               size="sm"
                               variant="danger"
                               onClick={() => {
+                                setDecisionError(null);
                                 setDecisionTarget({ req: r, action: 'reject' });
                                 setDecisionNote('');
                               }}
@@ -613,12 +675,9 @@ export const ProfessorDashboard: React.FC = () => {
             </Card>
           )}
 
-          {/* SUPERVISED PROJECTS (ROLE: SUPERVISOR — 7-STAGE PROGRESS TRACKER) */}
+          {/* SUPERVISED PROJECTS */}
           {activeTab === 'supervised' && (
-            <Card
-              title={`Rôle Encadrant — Mes projets encadrés (${supervised.length})`}
-              subtitle="Suivez l'avancement détaillé sur les 7 étapes, validez les livrables ou renvoyez une étape pour révision."
-            >
+            <Card title={`Mes projets encadrés (${supervised.length})`}>
               {supervised.length === 0 ? (
                 <EmptyState
                   title="Aucun projet encadré actuellement"
@@ -635,7 +694,15 @@ export const ProfessorDashboard: React.FC = () => {
                             <Badge variant={statusBadgeVariant(p.status)}>
                               {t.projectStatus[p.status] || p.status}
                             </Badge>
-                            <Badge variant="navy">Avancement : {p.overall_progress_pct ?? 0}%</Badge>
+                            <Badge variant="navy">
+                              Réel : {p.overall_progress_pct ?? 0}% · Attendu : {p.expected_progress_pct ?? 0}%
+                            </Badge>
+                            {p.schedule_pace === 'BEHIND' && (
+                              <Badge variant="red">En retard sur planning</Badge>
+                            )}
+                            {p.schedule_pace === 'AHEAD' && (
+                              <Badge variant="green">En avance</Badge>
+                            )}
                             {p.delayed_milestones_count > 0 && (
                               <Badge variant="red">{p.delayed_milestones_count} étape(s) en retard</Badge>
                             )}
@@ -755,16 +822,13 @@ export const ProfessorDashboard: React.FC = () => {
             </Card>
           )}
 
-          {/* SEPARATE JURY MEMBER WORKSPACE (ROLE: JURY MEMBER — GRADING RUBRIC) */}
+          {/* SEPARATE JURY MEMBER WORKSPACE */}
           {activeTab === 'juries' && (
-            <Card
-              title={`Rôle Membre de Jury — Soutenances à évaluer (${juryAssignments.length})`}
-              subtitle="Espace strictement séparé de votre rôle d'encadrant. Saisissez vos notes selon la grille officielle pondérée."
-            >
+            <Card title={`Mes jurys & soutenances (${juryAssignments.length})`}>
               {juryAssignments.length === 0 ? (
                 <EmptyState
-                  title="Aucune soutenance affectée en tant que membre de jury"
-                  description="Dès que l'administration lance le solveur OR-Tools des jurys, vos soutenances (Président / Examinateur) apparaîtront ici."
+                  title="Aucune soutenance affectée"
+                  description="Vos soutenances (Président / Examinateur) apparaîtront ici dès publication du planning."
                 />
               ) : (
                 <div className="overflow-x-auto rounded-[4px] border border-[#D8DEE6]">
@@ -788,7 +852,14 @@ export const ProfessorDashboard: React.FC = () => {
                             </div>
                           </td>
                           <td className="p-3">
-                            <div className="font-semibold text-[#2C4B7C]">{ja.project_title}</div>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="font-semibold text-[#2C4B7C]">{ja.project_title}</span>
+                              {ja.academic_level && (
+                                <Badge variant={ja.academic_level === 'L3' ? 'amber' : 'navy'}>
+                                  {ja.academic_level}
+                                </Badge>
+                              )}
+                            </div>
                             <div className="text-[11px] text-slate-600">
                               Étudiant : {ja.student_name} · Encadrant : {ja.supervisor_name}
                             </div>
@@ -806,7 +877,13 @@ export const ProfessorDashboard: React.FC = () => {
                                 </span>
                                 {ja.defense_result && (
                                   <div className="text-[11px] text-slate-500">
-                                    Moyenne jury : {ja.defense_result.final_score.toFixed(2)} ({ja.defense_result.status})
+                                    Moyenne : {ja.defense_result.final_score.toFixed(2)} (
+                                    {ja.defense_result.status === 'APPROVED'
+                                      ? 'Publié'
+                                      : ja.defense_result.status === 'PRESIDENT_VERIFIED'
+                                      ? 'Vérifié Président'
+                                      : 'Brouillon'}
+                                    )
                                   </div>
                                 )}
                               </div>
@@ -815,7 +892,7 @@ export const ProfessorDashboard: React.FC = () => {
                             )}
                           </td>
                           <td className="p-3 text-right">
-                            <div className="flex justify-end gap-1.5">
+                            <div className="flex flex-wrap justify-end gap-1.5">
                               <Button
                                 size="sm"
                                 variant="secondary"
@@ -823,8 +900,21 @@ export const ProfessorDashboard: React.FC = () => {
                               >
                                 <ExternalLink className="h-3.5 w-3.5" /> Dossier
                               </Button>
+                              {ja.jury_role === 'PRESIDENT' &&
+                                ja.defense_result?.status === 'DRAFT' && (
+                                  <Button
+                                    size="sm"
+                                    variant="secondary"
+                                    disabled={verifyingProjId === ja.project_id}
+                                    onClick={() => handlePresidentVerify(ja.project_id)}
+                                  >
+                                    {verifyingProjId === ja.project_id
+                                      ? '...'
+                                      : 'Valider délibération'}
+                                  </Button>
+                                )}
                               <Button size="sm" onClick={() => openEvaluationModal(ja)}>
-                                {ja.my_evaluation ? 'Modifier ma note' : 'Évaluer (Grille /20)'}
+                                {ja.my_evaluation ? 'Modifier ma note' : 'Évaluer'}
                               </Button>
                             </div>
                           </td>
@@ -839,7 +929,9 @@ export const ProfessorDashboard: React.FC = () => {
 
           {/* PUBLISH & MANAGE TOPICS */}
           {activeTab === 'topics' && (
-            <div className="grid gap-6 lg:grid-cols-12">
+            <div className="space-y-5">
+              <PhaseDeadlineBanner calendar={pfeCalendar} phaseKey="topic_publication" />
+              <div className="grid gap-6 lg:grid-cols-12">
               <div className="lg:col-span-6">
                 <Card title="Publier un nouveau sujet PFE">
                   <form onSubmit={handleCreateTopic} className="space-y-3.5">
@@ -965,14 +1057,12 @@ export const ProfessorDashboard: React.FC = () => {
                 </Card>
               </div>
             </div>
+            </div>
           )}
 
           {/* BIDIRECTIONAL DISCOVERY OF PUBLIC STUDENT PROJECTS */}
           {activeTab === 'discover' && (
-            <Card
-              title="Découvrir les idées PFE étudiantes (visibilité publique volontaire)"
-              subtitle="Seuls les projets explicitement rendus publics par les étudiants sont affichés, sans exposer leurs coordonnées privées."
-            >
+            <Card title="Idées étudiantes publiques">
               <div className="mb-4 grid gap-3 sm:grid-cols-3">
                 <input
                   value={discoverDomain}
@@ -1134,10 +1224,7 @@ export const ProfessorDashboard: React.FC = () => {
               </div>
 
               <div className="lg:col-span-5">
-                <Card
-                  title="Disponibilités pour les jurys de soutenance"
-                  subtitle="Prises en compte comme contrainte dure par le solveur OR-Tools CP-SAT."
-                >
+                <Card title="Disponibilités pour les jurys">
                   <div className="space-y-2">
                     {availabilitySlots.map((sl) => (
                       <div
@@ -1173,12 +1260,14 @@ export const ProfessorDashboard: React.FC = () => {
         </>
       )}
 
-      {/* Accept / Reject Modal */}
+      {/* Accept / Revise / Reject Modal */}
       <Modal
         open={Boolean(decisionTarget)}
         title={
           decisionTarget?.action === 'accept'
             ? "Confirmer l'acceptation d'encadrement"
+            : decisionTarget?.action === 'revise'
+            ? "Demander une modification de l'idée PFE"
             : 'Refuser la demande d’encadrement'
         }
         onClose={() => {
@@ -1200,11 +1289,20 @@ export const ProfessorDashboard: React.FC = () => {
               <strong>{decisionTarget.req.student_name}</strong>
             </p>
             <div>
-              <label className="label-field">Commentaire / Motif (facultatif)</label>
+              <label className="label-field">
+                {decisionTarget.action === 'revise'
+                  ? 'Modifications demandées sur le sujet (obligatoire) *'
+                  : 'Commentaire / Motif (facultatif)'}
+              </label>
               <textarea
                 rows={3}
                 value={decisionNote}
                 onChange={(e) => setDecisionNote(e.target.value)}
+                placeholder={
+                  decisionTarget.action === 'revise'
+                    ? 'Ex. Précisez le jeu de données cible et la méthodologie d’évaluation avant validation...'
+                    : ''
+                }
                 className="input-field"
               />
             </div>
@@ -1220,7 +1318,13 @@ export const ProfessorDashboard: React.FC = () => {
                 Annuler
               </Button>
               <Button
-                variant={decisionTarget.action === 'accept' ? 'primary' : 'danger'}
+                variant={
+                  decisionTarget.action === 'reject'
+                    ? 'danger'
+                    : decisionTarget.action === 'revise'
+                    ? 'secondary'
+                    : 'primary'
+                }
                 disabled={processingDecision}
                 onClick={handleDecision}
               >
@@ -1228,6 +1332,8 @@ export const ProfessorDashboard: React.FC = () => {
                   ? 'Traitement...'
                   : decisionTarget.action === 'accept'
                   ? "Confirmer l'acceptation"
+                  : decisionTarget.action === 'revise'
+                  ? 'Envoyer la demande de modification'
                   : 'Confirmer le refus'}
               </Button>
             </div>
@@ -1344,14 +1450,14 @@ export const ProfessorDashboard: React.FC = () => {
             </div>
 
             <div className="space-y-3">
-              {rubric.map((c) => (
+              {activeEvalRubric.map((c) => (
                 <div
                   key={c.key}
                   className="grid grid-cols-12 items-center gap-3 rounded border border-[#D8DEE6] bg-white px-3 py-2.5 text-xs"
                 >
                   <div className="col-span-7">
                     <div className="font-semibold text-[#223247]">{c.label}</div>
-                    <div className="text-[11px] text-slate-500">Poids officiel : {c.weight}%</div>
+                    <div className="text-[11px] text-slate-500">Poids : {c.weight}%</div>
                   </div>
                   <div className="col-span-5 flex items-center gap-2">
                     <input
@@ -1375,12 +1481,26 @@ export const ProfessorDashboard: React.FC = () => {
 
             <div className="flex items-center justify-between rounded border border-emerald-300 bg-emerald-50 px-4 py-3">
               <span className="text-xs font-bold uppercase text-emerald-900">
-                Note pondérée calculée (grille officielle)
+                Note pondérée ({evalTarget.academic_level === 'L3' ? 'Grille L3' : 'Grille M2'})
               </span>
               <span className="text-xl font-extrabold text-[#223247]">
                 {computedPreviewScore.toFixed(2)} / 20
               </span>
             </div>
+
+            {evalTarget.my_evaluation && (
+              <div>
+                <label className="label-field">Motif de modification de la note *</label>
+                <input
+                  required
+                  minLength={3}
+                  value={evalRevisionReason}
+                  onChange={(e) => setEvalRevisionReason(e.target.value)}
+                  placeholder="Ex. Ajustement suite à la délibération du jury..."
+                  className="input-field"
+                />
+              </div>
+            )}
 
             <div>
               <label className="label-field">Observations &amp; remarques du membre de jury</label>

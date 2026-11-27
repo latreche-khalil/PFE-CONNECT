@@ -1,0 +1,1792 @@
+"""Academic Reporting, CSV Export & Zero-Redesign CSV Import module (Intégration sans refonte)."""
+from __future__ import annotations
+
+import csv
+import io
+from typing import List, Optional
+
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session, joinedload
+
+from app.core.database import get_db
+from app.core.security import hash_password, require_roles
+from app.domain.enums import ProjectVisibility, TopicStatus, UserRole
+from app.models.entities import (
+    AuditLog,
+    DefenseResult,
+    Department,
+    JuryAssignment,
+    Professor,
+    Project,
+    ProjectTopic,
+    Room,
+    Student,
+    TeamMember,
+    User,
+)
+from app.modules.jury_management.service import get_persisted_schedule
+
+router = APIRouter(prefix="/reporting", tags=["Rapports, Exports & Intégration CSV"])
+
+
+class CsvImportPayload(BaseModel):
+    filename: str = Field(default="import.csv", max_length=200)
+    csv_content: str = Field(min_length=5)
+
+
+def _parse_csv_rows(raw_text: str) -> List[dict]:
+    cleaned = raw_text.lstrip("\ufeff").strip()
+    if not cleaned:
+        return []
+    first_line = cleaned.splitlines()[0]
+    delimiter = ";" if first_line.count(";") >= first_line.count(",") else ","
+    reader = csv.DictReader(io.StringIO(cleaned), delimiter=delimiter)
+    rows = []
+    for r in reader:
+        normalized = {(k or "").strip().lower(): (v or "").strip() for k, v in r.items() if k}
+        if any(normalized.values()):
+            rows.append(normalized)
+    return rows
+
+
+def _split_list(val: str) -> List[str]:
+    if not val:
+        return []
+    return [x.strip() for x in val.replace("|", ",").split(",") if x.strip()]
+
+
+@router.get("/schedule.csv")
+def export_defense_schedule_csv(
+    db: Session = Depends(get_db),
+    _admin: User = Depends(require_roles(UserRole.ADMIN)),
+) -> StreamingResponse:
+    schedule_data = get_persisted_schedule(db)
+    output = io.StringIO()
+    # UTF-8 BOM for clean French accents in Excel
+    output.write("\ufeff")
+    writer = csv.writer(output, delimiter=";")
+    writer.writerow(
+        [
+            "Date",
+            "Début",
+            "Fin",
+            "Salle",
+            "ID Projet",
+            "Titre du Projet",
+            "Étudiant",
+            "Domaine",
+            "Encadrant",
+            "Membres du Jury",
+        ]
+    )
+    for item in schedule_data["scheduled_defenses"]:
+        jury_str = " | ".join(
+            f"{m['role']}: {m['professor_name']} ({m['compatibility_score']}%)"
+            for m in item["jury_members"]
+        )
+        writer.writerow(
+            [
+                item["date"],
+                item["start_time"],
+                item["end_time"],
+                item["room_name"],
+                item["project_id"],
+                item["project_title"],
+                item["student_name"],
+                item["domain"],
+                item["supervisor_name"] or "Non assigné",
+                jury_str,
+            ]
+        )
+    output.seek(0)
+    return StreamingResponse(
+        iter([output.getvalue()]),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="planning_soutenances_pfe.csv"'},
+    )
+
+
+@router.get("/supervision-summary.csv")
+def export_supervision_summary_csv(
+    db: Session = Depends(get_db),
+    _admin: User = Depends(require_roles(UserRole.ADMIN)),
+) -> StreamingResponse:
+    projects = (
+        db.query(Project)
+        .options(
+            joinedload(Project.student).joinedload(Student.user),
+            joinedload(Project.supervisor).joinedload(Professor.user),
+        )
+        .order_by(Project.id)
+        .all()
+    )
+    output = io.StringIO()
+    output.write("\ufeff")
+    writer = csv.writer(output, delimiter=";")
+    writer.writerow(
+        [
+            "ID Projet",
+            "Titre",
+            "Domaine",
+            "Étudiant",
+            "Matricule",
+            "Encadrant",
+            "Statut",
+            "Éligible Soutenance",
+        ]
+    )
+    for p in projects:
+        writer.writerow(
+            [
+                p.id,
+                p.title,
+                p.domain,
+                p.student.user.full_name,
+                p.student.student_number,
+                p.supervisor.user.full_name if p.supervisor else "En attente",
+                p.status,
+                "Oui" if p.defense_eligible else "Non",
+            ]
+        )
+    output.seek(0)
+    return StreamingResponse(
+        iter([output.getvalue()]),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="synthese_encadrements_pfe.csv"'},
+    )
+
+
+def _clean_name(name: Optional[str]) -> str:
+    return (name or "").replace(" [Fictif]", "").strip()
+
+
+def _detect_level(student: Optional[Student]) -> str:
+    if not student:
+        return "Master 2"
+    text = f"{student.academic_year or ''} {student.specialization or ''}".lower()
+    if "licence" in text or "l3" in text:
+        return "Licence 3"
+    return "Master 2"
+
+
+@router.get("/all-projects-complete.csv")
+def export_all_projects_complete_csv(
+    level: str = Query(default="ALL", pattern="^(ALL|L3|M2)$"),
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_roles(UserRole.ADMIN)),
+) -> StreamingResponse:
+    """Export one complete Excel-ready CSV with ALL Licence 3 & Master 2 projects (code, level,
+    specialization, student/group names, supervisor, progress, status) + complete per-professor
+    project count breakdown (L3, M2, total / capacity, and project codes)."""
+    projects = (
+        db.query(Project)
+        .options(
+            joinedload(Project.student).joinedload(Student.user),
+            joinedload(Project.supervisor).joinedload(Professor.user),
+            joinedload(Project.milestones),
+        )
+        .order_by(Project.id)
+        .all()
+    )
+    professors = (
+        db.query(Professor)
+        .options(joinedload(Professor.user))
+        .order_by(Professor.id)
+        .all()
+    )
+    team_members_by_team: dict[int, list[TeamMember]] = {}
+    for tm in (
+        db.query(TeamMember)
+        .options(joinedload(TeamMember.student).joinedload(Student.user))
+        .order_by(TeamMember.joined_at)
+        .all()
+    ):
+        team_members_by_team.setdefault(tm.team_id, []).append(tm)
+
+    status_fr = {
+        "DRAFT": "Brouillon",
+        "SUBMITTED": "Soumis",
+        "SUPERVISED": "Encadré",
+        "IN_PROGRESS": "En cours",
+        "READY_FOR_DEFENSE": "Prêt soutenance",
+        "SCHEDULED": "Soutenance planifiée",
+        "DEFENDED": "Soutenu",
+        "ARCHIVED": "Archivé",
+    }
+
+    # Build enriched project rows + per-professor tallies
+    prof_l3_counts: dict[int, int] = {pr.id: 0 for pr in professors}
+    prof_m2_counts: dict[int, int] = {pr.id: 0 for pr in professors}
+    prof_codes: dict[int, list[str]] = {pr.id: [] for pr in professors}
+
+    enriched_rows = []
+    for p in projects:
+        lvl = _detect_level(p.student)
+        lvl_tag = "L3" if lvl == "Licence 3" else "M2"
+        code = f"PFE-{lvl_tag}-{p.id:03d}"
+
+        if p.supervisor_id is not None:
+            if lvl_tag == "L3":
+                prof_l3_counts[p.supervisor_id] = prof_l3_counts.get(p.supervisor_id, 0) + 1
+            else:
+                prof_m2_counts[p.supervisor_id] = prof_m2_counts.get(p.supervisor_id, 0) + 1
+            prof_codes.setdefault(p.supervisor_id, []).append(code)
+
+        if level == "L3" and lvl_tag != "L3":
+            continue
+        if level == "M2" and lvl_tag != "M2":
+            continue
+
+        if p.team_id and p.team_id in team_members_by_team:
+            members = team_members_by_team[p.team_id]
+            student_names = " / ".join(_clean_name(m.student.user.full_name) for m in members)
+            matricules = " / ".join(m.student.student_number for m in members)
+            proj_type_label = f"Groupe ({len(members)})"
+        else:
+            student_names = _clean_name(p.student.user.full_name) if p.student else ""
+            matricules = p.student.student_number if p.student else ""
+            proj_type_label = "Individuel"
+
+        avg_pct = (
+            round(sum((m.progress_pct or 0) for m in p.milestones) / len(p.milestones))
+            if p.milestones
+            else 0
+        )
+        sup_name = _clean_name(p.supervisor.user.full_name) if p.supervisor else "En attente"
+        sup_load = (
+            f"{p.supervisor.current_supervision_count} / {p.supervisor.maximum_supervision_capacity}"
+            if p.supervisor
+            else "—"
+        )
+        enriched_rows.append(
+            {
+                "sort_key": (0 if lvl_tag == "L3" else 1, (p.student.specialization if p.student else ""), p.id),
+                "code": code,
+                "level": lvl,
+                "specialization": p.student.specialization if p.student else "",
+                "title": p.title,
+                "domain": p.domain,
+                "students": student_names,
+                "matricules": matricules,
+                "type": proj_type_label,
+                "supervisor": sup_name,
+                "sup_load": sup_load,
+                "progress": f"{avg_pct}%",
+                "status": status_fr.get(p.status, p.status),
+                "eligible": "Oui" if p.defense_eligible else "Non",
+            }
+        )
+
+    enriched_rows.sort(key=lambda r: r["sort_key"])
+
+    output = io.StringIO()
+    output.write("\ufeff")
+    writer = csv.writer(output, delimiter=";")
+
+    # Section 1: All Projects (Licence 3 & Master 2)
+    section_label = (
+        "LICENCE 3 UNIQUEMENT"
+        if level == "L3"
+        else "MASTER 2 UNIQUEMENT"
+        if level == "M2"
+        else "LICENCE 3 & MASTER 2"
+    )
+    writer.writerow([f"=== LISTE COMPLÈTE DES PROJETS PFE ({section_label}) — TOTAL: {len(enriched_rows)} ==="])
+    writer.writerow(
+        [
+            "Code Projet",
+            "Niveau",
+            "Spécialité",
+            "Titre du Projet",
+            "Domaine",
+            "Étudiant(s) / Groupe",
+            "Matricule(s)",
+            "Type",
+            "Encadrant",
+            "Charge Encadrant (Projets/Max)",
+            "Avancement (%)",
+            "Statut",
+            "Éligible Soutenance",
+        ]
+    )
+    for r in enriched_rows:
+        writer.writerow(
+            [
+                r["code"],
+                r["level"],
+                r["specialization"],
+                r["title"],
+                r["domain"],
+                r["students"],
+                r["matricules"],
+                r["type"],
+                r["supervisor"],
+                r["sup_load"],
+                r["progress"],
+                r["status"],
+                r["eligible"],
+            ]
+        )
+
+    # Section 2: Complete per-professor project counts (L3, M2, Total / Max Capacity, Codes)
+    writer.writerow([])
+    writer.writerow([f"=== RÉCAPITULATIF PAR ENSEIGNANT — NOMBRE DE PROJETS ENCADRÉS ({len(professors)} ENSEIGNANTS) ==="])
+    writer.writerow(
+        [
+            "Enseignant",
+            "Grade",
+            "Spécialisation",
+            "Projets Licence 3",
+            "Projets Master 2",
+            "Total Projets Encadrés",
+            "Capacité Max",
+            "Places Libres",
+            "Codes Projets Encadrés",
+            "Disponible",
+        ]
+    )
+    sorted_profs = sorted(
+        professors,
+        key=lambda pr: (-(prof_l3_counts.get(pr.id, 0) + prof_m2_counts.get(pr.id, 0)), _clean_name(pr.user.full_name)),
+    )
+    for pr in sorted_profs:
+        c_l3 = prof_l3_counts.get(pr.id, 0)
+        c_m2 = prof_m2_counts.get(pr.id, 0)
+        tot = c_l3 + c_m2
+        rem = max(0, pr.maximum_supervision_capacity - tot)
+        codes_str = ", ".join(prof_codes.get(pr.id, [])) or "Aucun"
+        writer.writerow(
+            [
+                _clean_name(pr.user.full_name),
+                pr.academic_grade,
+                pr.academic_specialization,
+                c_l3,
+                c_m2,
+                tot,
+                pr.maximum_supervision_capacity,
+                rem,
+                codes_str,
+                "Oui" if pr.availability else "Non",
+            ]
+        )
+
+    db.add(
+        AuditLog(
+            user_id=admin.id,
+            action="COMPLETE_PROJECTS_EXPORTED",
+            entity_type="Report",
+            entity_id=None,
+            details={"level": level, "projects_count": len(enriched_rows), "professors_count": len(professors)},
+        )
+    )
+    db.commit()
+
+    fname_suffix = "_L3" if level == "L3" else "_M2" if level == "M2" else "_complet_L3_M2"
+    filename = f"etat_projets_pfe{fname_suffix}.csv"
+    output.seek(0)
+    return StreamingResponse(
+        iter([output.getvalue()]),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+def _style_xlsx_sheet(
+    ws,
+    title_text: str,
+    subtitle_text: str,
+    headers: List[str],
+    rows: List[List],
+    col_widths: List[int],
+    center_cols: Optional[set] = None,
+    totals_row: Optional[List] = None,
+) -> None:
+    """Apply clean official university styling to an openpyxl worksheet."""
+    from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+    from openpyxl.utils import get_column_letter
+
+    n_cols = len(headers)
+    last_col = get_column_letter(n_cols)
+    center_cols = center_cols or set()
+
+    navy_fill = PatternFill("solid", fgColor="374A67")
+    sub_fill = PatternFill("solid", fgColor="EFF6FF")
+    head_fill = PatternFill("solid", fgColor="3B4C66")
+    zebra_fill = PatternFill("solid", fgColor="F4F7FA")
+    white_fill = PatternFill("solid", fgColor="FFFFFF")
+    total_fill = PatternFill("solid", fgColor="E2E8F0")
+    green_fill = PatternFill("solid", fgColor="DCFCE7")
+    amber_fill = PatternFill("solid", fgColor="FEF3C7")
+    blue_fill = PatternFill("solid", fgColor="DBEAFE")
+
+    thin_side = Side(style="thin", color="CBD5E1")
+    border = Border(left=thin_side, right=thin_side, top=thin_side, bottom=thin_side)
+
+    # Row 1: Title banner
+    ws.merge_cells(f"A1:{last_col}1")
+    c1 = ws["A1"]
+    c1.value = title_text
+    c1.font = Font(name="Calibri", size=13, bold=True, color="FFFFFF")
+    c1.fill = navy_fill
+    c1.alignment = Alignment(horizontal="center", vertical="center")
+    ws.row_dimensions[1].height = 30
+
+    # Row 2: Subtitle summary
+    ws.merge_cells(f"A2:{last_col}2")
+    c2 = ws["A2"]
+    c2.value = subtitle_text
+    c2.font = Font(name="Calibri", size=10, italic=True, color="1E3A5F")
+    c2.fill = sub_fill
+    c2.alignment = Alignment(horizontal="center", vertical="center")
+    ws.row_dimensions[2].height = 22
+
+    # Row 3: Column headers
+    ws.row_dimensions[3].height = 26
+    for idx, h in enumerate(headers, 1):
+        cell = ws.cell(row=3, column=idx, value=h)
+        cell.font = Font(name="Calibri", size=10, bold=True, color="FFFFFF")
+        cell.fill = head_fill
+        cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+        cell.border = border
+
+    # Data rows starting at row 4
+    for r_offset, row_vals in enumerate(rows):
+        excel_row = 4 + r_offset
+        row_fill = zebra_fill if r_offset % 2 == 1 else white_fill
+        ws.row_dimensions[excel_row].height = 24
+        for c_idx, val in enumerate(row_vals, 1):
+            cell = ws.cell(row=excel_row, column=c_idx, value=val)
+            cell.font = Font(name="Calibri", size=10, color="1E293B")
+            cell.fill = row_fill
+            cell.border = border
+            cell.alignment = Alignment(
+                horizontal="center" if c_idx in center_cols else "left",
+                vertical="center",
+                wrap_text=True,
+            )
+            # Subtle semantic highlights
+            if val == "Licence 3":
+                cell.fill = blue_fill
+                cell.font = Font(name="Calibri", size=10, bold=True, color="1D4ED8")
+            elif val == "Master 2":
+                cell.fill = PatternFill("solid", fgColor="EDE9FE")
+                cell.font = Font(name="Calibri", size=10, bold=True, color="5B21B6")
+            elif val == "Oui":
+                cell.fill = green_fill
+                cell.font = Font(name="Calibri", size=10, bold=True, color="166534")
+            elif val == "En attente":
+                cell.fill = amber_fill
+                cell.font = Font(name="Calibri", size=10, color="92400E")
+
+    if totals_row:
+        tot_r = 4 + len(rows)
+        ws.row_dimensions[tot_r].height = 25
+        for c_idx, val in enumerate(totals_row, 1):
+            cell = ws.cell(row=tot_r, column=c_idx, value=val)
+            cell.font = Font(name="Calibri", size=10, bold=True, color="0F172A")
+            cell.fill = total_fill
+            cell.border = border
+            cell.alignment = Alignment(
+                horizontal="center" if c_idx in center_cols else "left",
+                vertical="center",
+            )
+
+    # Set column widths, freeze header, add AutoFilter
+    for idx, w in enumerate(col_widths, 1):
+        ws.column_dimensions[get_column_letter(idx)].width = w
+    ws.freeze_panes = "A4"
+    last_data_row = max(3, 3 + len(rows))
+    ws.auto_filter.ref = f"A3:{last_col}{last_data_row}"
+    ws.views.sheetView[0].showGridLines = True
+
+
+@router.get("/all-projects-complete.xlsx")
+def export_all_projects_complete_xlsx(
+    level: str = Query(default="ALL", pattern="^(ALL|L3|M2)$"),
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_roles(UserRole.ADMIN)),
+) -> StreamingResponse:
+    """Native multi-sheet styled Excel (.xlsx) workbook with:
+    - Sheet 1: Complete list of Licence 3 & Master 2 PFE projects (code, level, specialization, students, supervisor, progress, status)
+    - Sheet 2: Complete per-professor project count breakdown (L3, M2, Total / Max Capacity, Codes) with live Excel SUM formulas.
+    """
+    from openpyxl import Workbook
+
+    projects = (
+        db.query(Project)
+        .options(
+            joinedload(Project.student).joinedload(Student.user),
+            joinedload(Project.supervisor).joinedload(Professor.user),
+            joinedload(Project.milestones),
+        )
+        .order_by(Project.id)
+        .all()
+    )
+    professors = (
+        db.query(Professor)
+        .options(joinedload(Professor.user))
+        .order_by(Professor.id)
+        .all()
+    )
+    team_members_by_team: dict[int, list[TeamMember]] = {}
+    for tm in (
+        db.query(TeamMember)
+        .options(joinedload(TeamMember.student).joinedload(Student.user))
+        .order_by(TeamMember.joined_at)
+        .all()
+    ):
+        team_members_by_team.setdefault(tm.team_id, []).append(tm)
+
+    status_fr = {
+        "DRAFT": "Brouillon",
+        "SUBMITTED": "Soumis",
+        "SUPERVISED": "Encadré",
+        "IN_PROGRESS": "En cours",
+        "READY_FOR_DEFENSE": "Prêt soutenance",
+        "SCHEDULED": "Soutenance planifiée",
+        "DEFENDED": "Soutenu",
+        "ARCHIVED": "Archivé",
+    }
+
+    prof_l3_counts: dict[int, int] = {pr.id: 0 for pr in professors}
+    prof_m2_counts: dict[int, int] = {pr.id: 0 for pr in professors}
+    prof_codes: dict[int, list[str]] = {pr.id: [] for pr in professors}
+
+    enriched_rows = []
+    l3_total = 0
+    m2_total = 0
+    for p in projects:
+        lvl = _detect_level(p.student)
+        lvl_tag = "L3" if lvl == "Licence 3" else "M2"
+        code = f"PFE-{lvl_tag}-{p.id:03d}"
+
+        if p.supervisor_id is not None:
+            if lvl_tag == "L3":
+                prof_l3_counts[p.supervisor_id] = prof_l3_counts.get(p.supervisor_id, 0) + 1
+            else:
+                prof_m2_counts[p.supervisor_id] = prof_m2_counts.get(p.supervisor_id, 0) + 1
+            prof_codes.setdefault(p.supervisor_id, []).append(code)
+
+        if level == "L3" and lvl_tag != "L3":
+            continue
+        if level == "M2" and lvl_tag != "M2":
+            continue
+
+        if lvl_tag == "L3":
+            l3_total += 1
+        else:
+            m2_total += 1
+
+        if p.team_id and p.team_id in team_members_by_team:
+            members = team_members_by_team[p.team_id]
+            student_names = " / ".join(_clean_name(m.student.user.full_name) for m in members)
+            matricules = " / ".join(m.student.student_number for m in members)
+            proj_type_label = f"Groupe ({len(members)})"
+        else:
+            student_names = _clean_name(p.student.user.full_name) if p.student else ""
+            matricules = p.student.student_number if p.student else ""
+            proj_type_label = "Individuel"
+
+        avg_pct = (
+            round(sum((m.progress_pct or 0) for m in p.milestones) / len(p.milestones))
+            if p.milestones
+            else 0
+        )
+        sup_name = _clean_name(p.supervisor.user.full_name) if p.supervisor else "En attente"
+        sup_load = (
+            f"{p.supervisor.current_supervision_count} / {p.supervisor.maximum_supervision_capacity}"
+            if p.supervisor
+            else "—"
+        )
+        enriched_rows.append(
+            (
+                (0 if lvl_tag == "L3" else 1, (p.student.specialization if p.student else ""), p.id),
+                [
+                    code,
+                    lvl,
+                    p.student.specialization if p.student else "",
+                    p.title,
+                    p.domain,
+                    student_names,
+                    matricules,
+                    proj_type_label,
+                    sup_name,
+                    sup_load,
+                    f"{avg_pct}%",
+                    status_fr.get(p.status, p.status),
+                    "Oui" if p.defense_eligible else "Non",
+                ],
+            )
+        )
+
+    enriched_rows.sort(key=lambda x: x[0])
+    proj_table_rows = [r[1] for r in enriched_rows]
+
+    wb = Workbook()
+    ws1 = wb.active
+    ws1.title = "Projets PFE (L3 & M2)"
+    lvl_title = (
+        "LICENCE 3 UNIQUEMENT"
+        if level == "L3"
+        else "MASTER 2 UNIQUEMENT"
+        if level == "M2"
+        else "LICENCE 3 & MASTER 2"
+    )
+    _style_xlsx_sheet(
+        ws1,
+        title_text=f"PFE CONNECT — ÉTAT COMPLET DES PROJETS PFE ({lvl_title})",
+        subtitle_text=f"Total affiché : {len(proj_table_rows)} projet(s)  |  Licence 3 : {l3_total}  |  Master 2 : {m2_total}  |  Enseignants du département : {len(professors)}",
+        headers=[
+            "Code Projet",
+            "Niveau",
+            "Spécialité",
+            "Titre du Projet",
+            "Domaine",
+            "Étudiant(s) / Groupe",
+            "Matricule(s)",
+            "Type",
+            "Encadrant",
+            "Charge Encadrant",
+            "Avancement",
+            "Statut",
+            "Éligible Soutenance",
+        ],
+        rows=proj_table_rows,
+        col_widths=[15, 13, 32, 46, 26, 28, 18, 14, 24, 17, 13, 20, 17],
+        center_cols={1, 2, 7, 8, 10, 11, 12, 13},
+    )
+
+    # Sheet 2: Complete Per-Professor Workload Breakdown
+    ws2 = wb.create_sheet(title="Charge Enseignants")
+    sorted_profs = sorted(
+        professors,
+        key=lambda pr: (-(prof_l3_counts.get(pr.id, 0) + prof_m2_counts.get(pr.id, 0)), _clean_name(pr.user.full_name)),
+    )
+    prof_rows = []
+    for pr in sorted_profs:
+        c_l3 = prof_l3_counts.get(pr.id, 0)
+        c_m2 = prof_m2_counts.get(pr.id, 0)
+        tot = c_l3 + c_m2
+        rem = max(0, pr.maximum_supervision_capacity - tot)
+        codes_str = ", ".join(prof_codes.get(pr.id, [])) or "Aucun"
+        prof_rows.append(
+            [
+                _clean_name(pr.user.full_name),
+                pr.academic_grade,
+                pr.academic_specialization,
+                c_l3,
+                c_m2,
+                tot,
+                pr.maximum_supervision_capacity,
+                rem,
+                codes_str,
+                "Oui" if pr.availability else "Non",
+            ]
+        )
+
+    last_prof_row = 3 + len(prof_rows)
+    totals = [
+        "TOTAL DÉPARTEMENT",
+        f"{len(prof_rows)} enseignants",
+        "",
+        f"=SUM(D4:D{last_prof_row})",
+        f"=SUM(E4:E{last_prof_row})",
+        f"=SUM(F4:F{last_prof_row})",
+        f"=SUM(G4:G{last_prof_row})",
+        f"=SUM(H4:H{last_prof_row})",
+        "",
+        "",
+    ]
+    _style_xlsx_sheet(
+        ws2,
+        title_text="PFE CONNECT — RÉCAPITULATIF DES PROJETS PAR ENSEIGNANT",
+        subtitle_text="Nombre exact de projets encadrés en Licence 3, Master 2, total, capacité maximale et codes projets attribués",
+        headers=[
+            "Enseignant",
+            "Grade",
+            "Spécialisation",
+            "Projets L3",
+            "Projets M2",
+            "Total Projets",
+            "Capacité Max",
+            "Places Libres",
+            "Codes Projets Encadrés",
+            "Disponible",
+        ],
+        rows=prof_rows,
+        col_widths=[26, 25, 42, 13, 13, 14, 14, 14, 34, 13],
+        center_cols={4, 5, 6, 7, 8, 10},
+        totals_row=totals,
+    )
+
+    db.add(
+        AuditLog(
+            user_id=admin.id,
+            action="COMPLETE_PROJECTS_XLSX_EXPORTED",
+            entity_type="Report",
+            entity_id=None,
+            details={"level": level, "projects_count": len(proj_table_rows), "professors_count": len(prof_rows)},
+        )
+    )
+    db.commit()
+
+    buf = io.BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    fname_suffix = "_L3" if level == "L3" else "_M2" if level == "M2" else "_complet_L3_M2"
+    filename = f"etat_projets_pfe{fname_suffix}.xlsx"
+    return StreamingResponse(
+        buf,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.get("/schedule.xlsx")
+def export_defense_schedule_xlsx(
+    db: Session = Depends(get_db),
+    _admin: User = Depends(require_roles(UserRole.ADMIN)),
+) -> StreamingResponse:
+    """Styled native Excel (.xlsx) export of the defense schedule."""
+    from openpyxl import Workbook
+
+    schedule_data = get_persisted_schedule(db)
+    rows = []
+    for item in schedule_data["scheduled_defenses"]:
+        jury_str = " | ".join(
+            f"{m['role']}: {_clean_name(m['professor_name'])} ({m['compatibility_score']}%)"
+            for m in item["jury_members"]
+        )
+        rows.append(
+            [
+                item["date"],
+                f"{item['start_time']} - {item['end_time']}",
+                item["room_name"],
+                f"PFE-{item['project_id']:03d}",
+                item["project_title"],
+                _clean_name(item["student_name"]),
+                item["domain"],
+                _clean_name(item["supervisor_name"]) or "Non assigné",
+                jury_str,
+            ]
+        )
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Planning Soutenances"
+    _style_xlsx_sheet(
+        ws,
+        title_text="PFE CONNECT — PLANNING OFFICIEL DES SOUTENANCES & JURYS",
+        subtitle_text=f"Total soutenances planifiées : {len(rows)}",
+        headers=[
+            "Date",
+            "Créneau",
+            "Salle",
+            "Code Projet",
+            "Titre du Projet",
+            "Étudiant",
+            "Domaine",
+            "Encadrant",
+            "Commission du Jury",
+        ],
+        rows=rows,
+        col_widths=[14, 16, 18, 14, 42, 24, 24, 24, 46],
+        center_cols={1, 2, 3, 4},
+    )
+    buf = io.BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    return StreamingResponse(
+        buf,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": 'attachment; filename="planning_soutenances_pfe.xlsx"'},
+    )
+
+
+@router.get("/grades.xlsx")
+def export_official_grades_pv_xlsx(
+    db: Session = Depends(get_db),
+    _admin: User = Depends(require_roles(UserRole.ADMIN)),
+) -> StreamingResponse:
+    """Styled native Excel (.xlsx) Procès-Verbal of defense grades and mentions."""
+    from openpyxl import Workbook
+
+    results = (
+        db.query(DefenseResult)
+        .options(
+            joinedload(DefenseResult.project).joinedload(Project.student).joinedload(Student.user),
+            joinedload(DefenseResult.project).joinedload(Project.supervisor).joinedload(Professor.user),
+        )
+        .order_by(DefenseResult.project_id)
+        .all()
+    )
+    rows = []
+    for r in results:
+        p = r.project
+        rows.append(
+            [
+                f"PFE-{p.id:03d}",
+                p.title,
+                _clean_name(p.student.user.full_name) if p.student else "",
+                p.student.student_number if p.student else "",
+                p.student.specialization if p.student else "",
+                _clean_name(p.supervisor.user.full_name) if p.supervisor else "—",
+                round(r.final_score, 2),
+                r.mention,
+                "Validé & Publié" if r.status == "APPROVED" else "Provisoire",
+            ]
+        )
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "PV Notes Soutenances"
+    _style_xlsx_sheet(
+        ws,
+        title_text="PFE CONNECT — PROCÈS-VERBAL DES NOTES DE SOUTENANCES",
+        subtitle_text=f"Total dossiers évalués : {len(rows)}",
+        headers=[
+            "Code Projet",
+            "Titre du Projet",
+            "Étudiant",
+            "Matricule",
+            "Spécialité",
+            "Encadrant",
+            "Note Finale (/20)",
+            "Mention",
+            "Statut",
+        ],
+        rows=rows,
+        col_widths=[14, 42, 24, 16, 30, 24, 16, 18, 18],
+        center_cols={1, 4, 7, 8, 9},
+    )
+    buf = io.BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    return StreamingResponse(
+        buf,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": 'attachment; filename="pv_notes_soutenances_pfe.xlsx"'},
+    )
+
+
+@router.get("/grades.csv")
+def export_official_grades_pv_csv(
+    db: Session = Depends(get_db),
+    _admin: User = Depends(require_roles(UserRole.ADMIN)),
+) -> StreamingResponse:
+    """Export official Procès-Verbal (PV) of defense grades and mentions for Excel/department archive."""
+    results = (
+        db.query(DefenseResult)
+        .options(
+            joinedload(DefenseResult.project).joinedload(Project.student).joinedload(Student.user),
+            joinedload(DefenseResult.project).joinedload(Project.supervisor).joinedload(Professor.user),
+        )
+        .order_by(DefenseResult.project_id)
+        .all()
+    )
+    assignments = (
+        db.query(JuryAssignment)
+        .options(joinedload(JuryAssignment.room), joinedload(JuryAssignment.defense_slot))
+        .all()
+    )
+    slot_by_proj = {a.project_id: a for a in assignments}
+
+    output = io.StringIO()
+    output.write("\ufeff")
+    writer = csv.writer(output, delimiter=";")
+    writer.writerow(
+        [
+            "ID Projet",
+            "Titre du Projet",
+            "Étudiant(s)",
+            "Encadrant",
+            "Date Soutenance",
+            "Salle",
+            "Note Finale (/20)",
+            "Mention",
+            "Statut Validation",
+        ]
+    )
+    for res in results:
+        p = res.project
+        assign = slot_by_proj.get(p.id)
+        students_str = ", ".join(p.team_member_names) if p.team_member_names else p.student.user.full_name
+        writer.writerow(
+            [
+                p.id,
+                p.title,
+                students_str,
+                p.supervisor.user.full_name if p.supervisor else "—",
+                assign.defense_slot.date.isoformat() if assign else "—",
+                assign.room.name if assign else "—",
+                f"{res.final_score:.2f}",
+                res.mention,
+                res.status,
+            ]
+        )
+    output.seek(0)
+    return StreamingResponse(
+        iter([output.getvalue()]),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="pv_notes_soutenances_pfe.csv"'},
+    )
+
+
+@router.get("/templates/{kind}.csv")
+def download_import_template_csv(
+    kind: str,
+    _admin: User = Depends(require_roles(UserRole.ADMIN)),
+) -> StreamingResponse:
+    output = io.StringIO()
+    output.write("\ufeff")
+    writer = csv.writer(output, delimiter=";")
+    if kind == "topics":
+        writer.writerow(
+            [
+                "title",
+                "description",
+                "domain",
+                "professor_email",
+                "required_skills",
+                "required_technologies",
+                "preferred_student_profile",
+                "available_capacity",
+            ]
+        )
+        writer.writerow(
+            [
+                "[projet-csv-1] Système léger d'analyse de documents académiques",
+                "Pipeline hors-ligne d'extraction de mots-clés et de classification thématique sans GPU.",
+                "Intelligence Artificielle",
+                "amina.mansouri@univ-pfe.dz",
+                "NLP, Machine Learning, Python",
+                "Python, Scikit-learn, FastAPI",
+                "Destiné à : master2_ia",
+                "1",
+            ]
+        )
+        fname = "modele_import_sujets_pfe.csv"
+    elif kind == "students":
+        writer.writerow(
+            [
+                "full_name",
+                "email",
+                "student_number",
+                "academic_year",
+                "specialization",
+                "technical_skills",
+            ]
+        )
+        writer.writerow(
+            [
+                "Sami Benali [Fictif]",
+                "sami.benali@univ-pfe.dz",
+                "2026INFO901",
+                "Master 2 - 2026/2027",
+                "Master 2 — Intelligence Artificielle (IA)",
+                "Python, PyTorch, Machine Learning",
+            ]
+        )
+        fname = "modele_import_etudiants_pfe.csv"
+    elif kind == "professors":
+        writer.writerow(
+            [
+                "full_name",
+                "email",
+                "academic_grade",
+                "academic_specialization",
+                "domains",
+                "technical_skills",
+                "maximum_supervision_capacity",
+                "maximum_jury_capacity",
+            ]
+        )
+        writer.writerow(
+            [
+                "Dr. Riadh Mansour [Fictif]",
+                "riadh.mansour@univ-pfe.dz",
+                "Maître de Conférences A",
+                "Systèmes Distribués & Cloud Native",
+                "Systèmes Distribués, Cloud Computing",
+                "Kubernetes, Docker, Go, Microservices",
+                "4",
+                "5",
+            ]
+        )
+        fname = "modele_import_enseignants_pfe.csv"
+    elif kind == "rooms":
+        writer.writerow(["name", "capacity", "location"])
+        writer.writerow(["Salle C5", "35", "Bloc Informatique"])
+        fname = "modele_import_salles_pfe.csv"
+    else:
+        raise HTTPException(
+            status_code=404,
+            detail="Modèle introuvable (utilisez 'topics', 'students', 'professors' ou 'rooms').",
+        )
+    output.seek(0)
+    return StreamingResponse(
+        iter([output.getvalue()]),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{fname}"'},
+    )
+
+
+@router.get("/templates/{kind}.xlsx")
+def download_import_template_xlsx(
+    kind: str,
+    _admin: User = Depends(require_roles(UserRole.ADMIN)),
+) -> StreamingResponse:
+    """Download a clean styled Excel (.xlsx) import template for students, professors, topics, or rooms."""
+    from openpyxl import Workbook
+    from openpyxl.styles import Alignment, Font, PatternFill
+    from openpyxl.utils import get_column_letter
+
+    specs = {
+        "students": (
+            "modele_import_etudiants.xlsx",
+            ["full_name", "email", "student_number", "academic_year", "specialization", "technical_skills"],
+            [
+                [
+                    "Amine Bouzidi",
+                    "amine.bouzidi.new@univ-pfe.dz",
+                    "2026INFO901",
+                    "Master 2 - 2026/2027",
+                    "Master 2 — Intelligence Artificielle (IA)",
+                    "Python, PyTorch, SQL",
+                ],
+                [
+                    "Ines Benali",
+                    "ines.benali.new@univ-pfe.dz",
+                    "2026INFO902",
+                    "Licence 3 - 2026/2027",
+                    "Licence 3 — ISIL (Ingénierie des SI et du Logiciel)",
+                    "React, FastAPI, PostgreSQL",
+                ],
+            ],
+            [24, 30, 16, 22, 42, 30],
+        ),
+        "professors": (
+            "modele_import_enseignants.xlsx",
+            [
+                "full_name",
+                "email",
+                "academic_grade",
+                "academic_specialization",
+                "domains",
+                "technical_skills",
+                "maximum_supervision_capacity",
+                "maximum_jury_capacity",
+            ],
+            [
+                [
+                    "Dr. Riadh Mansour",
+                    "riadh.mansour@univ-pfe.dz",
+                    "Maître de Conférences A",
+                    "Systèmes Distribués & Cloud",
+                    "Systèmes Distribués, Cloud Computing",
+                    "Docker, Kubernetes, Go",
+                    4,
+                    5,
+                ]
+            ],
+            [24, 28, 24, 32, 30, 28, 16, 16],
+        ),
+        "topics": (
+            "modele_import_sujets.xlsx",
+            [
+                "title",
+                "description",
+                "domain",
+                "professor_email",
+                "required_skills",
+                "required_technologies",
+                "preferred_student_profile",
+                "available_capacity",
+            ],
+            [
+                [
+                    "Plateforme d'analyse de documents académiques",
+                    "Extraction de mots-clés et recherche sémantique hors-ligne pour les mémoires universitaires.",
+                    "Intelligence Artificielle",
+                    "amina.mansouri@univ-pfe.dz",
+                    "NLP, Machine Learning",
+                    "Python, FastAPI, React",
+                    "Destiné à : master2_ia",
+                    1,
+                ]
+            ],
+            [36, 48, 24, 28, 26, 26, 24, 14],
+        ),
+        "rooms": (
+            "modele_import_salles.xlsx",
+            ["name", "capacity", "location"],
+            [
+                ["Salle C5", 35, "Bloc Informatique"],
+                ["Salle de Conférences B2", 60, "Bloc Pédagogique"],
+            ],
+            [26, 14, 28],
+        ),
+    }
+    if kind not in specs:
+        raise HTTPException(
+            status_code=404,
+            detail="Modèle introuvable (utilisez 'students', 'professors', 'topics' ou 'rooms').",
+        )
+
+    fname, headers, sample_rows, widths = specs[kind]
+    wb = Workbook()
+    ws = wb.active
+    ws.title = kind.capitalize()
+    head_fill = PatternFill("solid", fgColor="374A67")
+    for idx, h in enumerate(headers, 1):
+        cell = ws.cell(row=1, column=idx, value=h)
+        cell.font = Font(name="Calibri", size=10, bold=True, color="FFFFFF")
+        cell.fill = head_fill
+        cell.alignment = Alignment(horizontal="center", vertical="center")
+        ws.column_dimensions[get_column_letter(idx)].width = widths[idx - 1]
+    ws.row_dimensions[1].height = 24
+    for r_idx, row_vals in enumerate(sample_rows, 2):
+        for c_idx, v in enumerate(row_vals, 1):
+            ws.cell(row=r_idx, column=c_idx, value=v)
+
+    buf = io.BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    return StreamingResponse(
+        iter([buf.getvalue()]),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{fname}"'},
+    )
+
+
+def _normalize_header(h: object) -> str:
+    s = str(h or "").strip().lower()
+    for a, b in [("é", "e"), ("è", "e"), ("ê", "e"), ("à", "a"), ("ô", "o"), ("î", "i"), ("ù", "u")]:
+        s = s.replace(a, b)
+    return s.replace("-", "_").replace(" ", "_")
+
+
+def _parse_uploaded_tabular_file(filename: str, content: bytes) -> List[dict]:
+    ext = (filename or "").lower().rsplit(".", 1)[-1] if "." in (filename or "") else ""
+    if ext in ("xlsx", "xlsm"):
+        from openpyxl import load_workbook
+
+        wb = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
+        ws = wb.active
+        all_rows = list(ws.iter_rows(values_only=True))
+        if len(all_rows) < 2:
+            return []
+        headers = [_normalize_header(c) for c in all_rows[0]]
+        parsed: List[dict] = []
+        for raw in all_rows[1:]:
+            row_dict = {}
+            for i, val in enumerate(raw):
+                if i < len(headers) and headers[i]:
+                    row_dict[headers[i]] = "" if val is None else str(val).strip()
+            if any(row_dict.values()):
+                parsed.append(row_dict)
+        return parsed
+    if ext in ("csv", "txt"):
+        try:
+            text = content.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            text = content.decode("latin-1", errors="ignore")
+        raw_rows = _parse_csv_rows(text)
+        return [{_normalize_header(k): v for k, v in r.items()} for r in raw_rows]
+    raise HTTPException(
+        status_code=400,
+        detail="Format non supporté. Veuillez importer un fichier Excel (.xlsx) ou CSV (.csv).",
+    )
+
+
+def _pick(row: dict, *keys: str) -> str:
+    for k in keys:
+        val = row.get(k)
+        if val is not None and str(val).strip():
+            return str(val).strip()
+    return ""
+
+
+class ConfirmImportPayload(BaseModel):
+    filename: str = Field(default="import.xlsx", max_length=200)
+    rows: List[dict] = Field(default_factory=list)
+
+
+@router.post("/import/{kind}/preview")
+async def preview_tabular_import(
+    kind: str,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    _admin: User = Depends(require_roles(UserRole.ADMIN)),
+) -> dict:
+    """Parse an uploaded .xlsx or .csv file and preview VALID, DUPLICATE, and ERROR rows before import."""
+    if kind not in ("students", "professors", "topics", "rooms"):
+        raise HTTPException(status_code=400, detail="Type d'import invalide.")
+
+    raw_bytes = await file.read()
+    if not raw_bytes:
+        raise HTTPException(status_code=400, detail="Le fichier téléversé est vide.")
+
+    rows = _parse_uploaded_tabular_file(file.filename or "import.xlsx", raw_bytes)
+    if not rows:
+        raise HTTPException(status_code=400, detail="Aucune ligne de données détectée dans le fichier.")
+
+    preview_rows: List[dict] = []
+    valid_count = 0
+    dup_count = 0
+    err_count = 0
+
+    if kind == "students":
+        existing_emails = {e[0].lower() for e in db.query(User.email).all()}
+        existing_nums = {s[0].lower() for s in db.query(Student.student_number).all()}
+        seen_emails: set[str] = set()
+        seen_nums: set[str] = set()
+
+        for idx, r in enumerate(rows, start=2):
+            full_name = _pick(r, "full_name", "nom", "nom_complet", "etudiant", "name")
+            email = _pick(r, "email", "e_mail", "mail").lower()
+            student_number = _pick(r, "student_number", "matricule", "student_id", "id")
+            academic_year = _pick(r, "academic_year", "niveau", "annee") or "Master 2 - 2026/2027"
+            specialization = _pick(r, "specialization", "specialite", "speciality", "parcours") or "Master 2 — Intelligence Artificielle (IA)"
+            skills = _split_list(_pick(r, "technical_skills", "competences", "skills"))
+            norm = {
+                "full_name": full_name[:120],
+                "email": email[:160],
+                "student_number": student_number[:40],
+                "academic_year": academic_year[:40],
+                "specialization": specialization[:120],
+                "technical_skills": skills,
+            }
+            if not full_name or "@" not in email or not student_number:
+                status, msg = "ERROR", "Nom, e-mail valide et matricule requis"
+                err_count += 1
+            elif email in existing_emails or student_number.lower() in existing_nums:
+                status, msg = "DUPLICATE", "Déjà existant dans la base"
+                dup_count += 1
+            elif email in seen_emails or student_number.lower() in seen_nums:
+                status, msg = "DUPLICATE", "Doublon dans le fichier"
+                dup_count += 1
+            else:
+                status, msg = "VALID", "Prêt à importer"
+                seen_emails.add(email)
+                seen_nums.add(student_number.lower())
+                valid_count += 1
+            preview_rows.append({"row_number": idx, "status": status, "message": msg, "normalized": norm})
+
+    elif kind == "professors":
+        existing_emails = {e[0].lower() for e in db.query(User.email).all()}
+        seen_emails = set()
+
+        for idx, r in enumerate(rows, start=2):
+            full_name = _pick(r, "full_name", "nom", "nom_complet", "enseignant", "name")
+            email = _pick(r, "email", "e_mail", "mail").lower()
+            grade = _pick(r, "academic_grade", "grade") or "Maître de Conférences B"
+            spec = _pick(r, "academic_specialization", "specialization", "specialite") or "Informatique"
+            domains = _split_list(_pick(r, "domains", "domaines", "department", "departement")) or ["Informatique"]
+            skills = _split_list(_pick(r, "technical_skills", "competences", "skills"))
+            try:
+                max_sup = max(1, min(12, int(_pick(r, "maximum_supervision_capacity", "capacite") or "4")))
+            except ValueError:
+                max_sup = 4
+            try:
+                max_jury = max(1, min(15, int(_pick(r, "maximum_jury_capacity", "capacite_jury") or "5")))
+            except ValueError:
+                max_jury = 5
+            norm = {
+                "full_name": full_name[:120],
+                "email": email[:160],
+                "academic_grade": grade[:80],
+                "academic_specialization": spec[:180],
+                "domains": domains,
+                "technical_skills": skills,
+                "maximum_supervision_capacity": max_sup,
+                "maximum_jury_capacity": max_jury,
+            }
+            if not full_name or "@" not in email:
+                status, msg = "ERROR", "Nom et e-mail valide requis"
+                err_count += 1
+            elif email in existing_emails:
+                status, msg = "DUPLICATE", "E-mail déjà existant dans la base"
+                dup_count += 1
+            elif email in seen_emails:
+                status, msg = "DUPLICATE", "Doublon dans le fichier"
+                dup_count += 1
+            else:
+                status, msg = "VALID", "Prêt à importer"
+                seen_emails.add(email)
+                valid_count += 1
+            preview_rows.append({"row_number": idx, "status": status, "message": msg, "normalized": norm})
+
+    elif kind == "topics":
+        existing_titles = {t[0].strip().lower() for t in db.query(ProjectTopic.title).all()}
+        seen_titles: set[str] = set()
+
+        for idx, r in enumerate(rows, start=2):
+            title = _pick(r, "title", "titre", "sujet")
+            desc = _pick(r, "description", "resume", "details")
+            domain = _pick(r, "domain", "domaine") or "Informatique"
+            prof_email = _pick(r, "professor_email", "email_encadrant", "email").lower()
+            skills = _split_list(_pick(r, "required_skills", "competences"))
+            tech = _split_list(_pick(r, "required_technologies", "technologies"))
+            profile = _pick(r, "preferred_student_profile", "niveau") or "Destiné à : master2_ia"
+            try:
+                cap = max(1, min(10, int(_pick(r, "available_capacity", "capacite") or "1")))
+            except ValueError:
+                cap = 1
+            norm = {
+                "title": title[:220],
+                "description": desc,
+                "domain": domain[:120],
+                "professor_email": prof_email,
+                "required_skills": skills,
+                "required_technologies": tech,
+                "preferred_student_profile": profile[:200],
+                "available_capacity": cap,
+            }
+            if len(title) < 5 or len(desc) < 10:
+                status, msg = "ERROR", "Titre (>= 5 car.) et description (>= 10 car.) requis"
+                err_count += 1
+            elif title.lower() in existing_titles:
+                status, msg = "DUPLICATE", "Sujet déjà existant dans le catalogue"
+                dup_count += 1
+            elif title.lower() in seen_titles:
+                status, msg = "DUPLICATE", "Doublon dans le fichier"
+                dup_count += 1
+            else:
+                status, msg = "VALID", "Prêt à importer"
+                seen_titles.add(title.lower())
+                valid_count += 1
+            preview_rows.append({"row_number": idx, "status": status, "message": msg, "normalized": norm})
+
+    elif kind == "rooms":
+        existing_rooms = {rm[0].strip().lower() for rm in db.query(Room.name).all()}
+        seen_rooms: set[str] = set()
+
+        for idx, r in enumerate(rows, start=2):
+            name = _pick(r, "name", "nom", "salle", "room")
+            location = _pick(r, "location", "batiment", "bloc", "localisation") or "Bloc Informatique"
+            raw_cap = _pick(r, "capacity", "capacite") or "30"
+            try:
+                cap = int(raw_cap)
+            except ValueError:
+                cap = -1
+            norm = {"name": name[:100], "capacity": cap, "location": location[:160]}
+            if len(name) < 2 or cap < 5 or cap > 500:
+                status, msg = "ERROR", "Nom de salle valide et capacité (5–500) requis"
+                err_count += 1
+            elif name.lower() in existing_rooms:
+                status, msg = "DUPLICATE", "Salle déjà existante"
+                dup_count += 1
+            elif name.lower() in seen_rooms:
+                status, msg = "DUPLICATE", "Doublon dans le fichier"
+                dup_count += 1
+            else:
+                status, msg = "VALID", "Prêt à importer"
+                seen_rooms.add(name.lower())
+                valid_count += 1
+            preview_rows.append({"row_number": idx, "status": status, "message": msg, "normalized": norm})
+
+    return {
+        "kind": kind,
+        "filename": file.filename or "import.xlsx",
+        "total_rows": len(preview_rows),
+        "valid_count": valid_count,
+        "duplicate_count": dup_count,
+        "error_count": err_count,
+        "rows": preview_rows,
+    }
+
+
+@router.post("/import/{kind}/confirm")
+def confirm_tabular_import(
+    kind: str,
+    payload: ConfirmImportPayload,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_roles(UserRole.ADMIN)),
+) -> dict:
+    """Confirm and persist validated rows from the Excel/CSV preview step."""
+    if kind not in ("students", "professors", "topics", "rooms"):
+        raise HTTPException(status_code=400, detail="Type d'import invalide.")
+    if not payload.rows:
+        raise HTTPException(status_code=400, detail="Aucune ligne valide à importer.")
+
+    dept = db.query(Department).first()
+    imported = 0
+    skipped = 0
+
+    if kind == "students":
+        if not dept:
+            raise HTTPException(status_code=400, detail="Département introuvable.")
+        pw_hash = hash_password("Student123!")
+        for r in payload.rows:
+            email = (r.get("email") or "").strip().lower()
+            snum = (r.get("student_number") or "").strip()
+            fname = (r.get("full_name") or "").strip()
+            if not fname or "@" not in email or not snum:
+                skipped += 1
+                continue
+            if (
+                db.query(User).filter(User.email == email).first()
+                or db.query(Student).filter(Student.student_number == snum).first()
+            ):
+                skipped += 1
+                continue
+            u = User(full_name=fname[:120], email=email[:160], password_hash=pw_hash, role=UserRole.STUDENT.value)
+            db.add(u)
+            db.flush()
+            db.add(
+                Student(
+                    user_id=u.id,
+                    student_number=snum[:40],
+                    department_id=dept.id,
+                    academic_year=(r.get("academic_year") or "Master 2 - 2026/2027")[:40],
+                    specialization=(r.get("specialization") or "Master 2 — Intelligence Artificielle (IA)")[:120],
+                    technical_skills=r.get("technical_skills") or [],
+                    research_interests=[],
+                    profile_visibility=ProjectVisibility.PUBLIC.value,
+                )
+            )
+            imported += 1
+
+    elif kind == "professors":
+        if not dept:
+            raise HTTPException(status_code=400, detail="Département introuvable.")
+        pw_hash = hash_password("Prof123!")
+        for r in payload.rows:
+            email = (r.get("email") or "").strip().lower()
+            fname = (r.get("full_name") or "").strip()
+            if not fname or "@" not in email or db.query(User).filter(User.email == email).first():
+                skipped += 1
+                continue
+            u = User(full_name=fname[:120], email=email[:160], password_hash=pw_hash, role=UserRole.PROFESSOR.value)
+            db.add(u)
+            db.flush()
+            db.add(
+                Professor(
+                    user_id=u.id,
+                    department_id=dept.id,
+                    academic_grade=(r.get("academic_grade") or "Maître de Conférences B")[:80],
+                    academic_specialization=(r.get("academic_specialization") or "Informatique")[:180],
+                    domains=r.get("domains") or ["Informatique"],
+                    technical_skills=r.get("technical_skills") or [],
+                    programming_languages=[],
+                    frameworks=[],
+                    research_interests=[],
+                    previous_experience="",
+                    supervision_history=[],
+                    maximum_supervision_capacity=max(1, min(12, int(r.get("maximum_supervision_capacity") or 4))),
+                    maximum_jury_capacity=max(1, min(15, int(r.get("maximum_jury_capacity") or 5))),
+                    current_supervision_count=0,
+                    availability=True,
+                    is_jury_eligible=True,
+                )
+            )
+            imported += 1
+
+    elif kind == "topics":
+        profs_by_email = {
+            p.user.email.lower(): p
+            for p in db.query(Professor).options(joinedload(Professor.user)).all()
+        }
+        fallback_prof = next(iter(profs_by_email.values()), None)
+        if not fallback_prof:
+            raise HTTPException(status_code=400, detail="Aucun enseignant enregistré dans la base.")
+        for r in payload.rows:
+            title = (r.get("title") or "").strip()
+            desc = (r.get("description") or "").strip()
+            if len(title) < 5 or len(desc) < 10:
+                skipped += 1
+                continue
+            if db.query(ProjectTopic).filter(ProjectTopic.title == title).first():
+                skipped += 1
+                continue
+            prof = profs_by_email.get((r.get("professor_email") or "").lower(), fallback_prof)
+            db.add(
+                ProjectTopic(
+                    professor_id=prof.id,
+                    title=title[:220],
+                    description=desc,
+                    domain=(r.get("domain") or "Informatique")[:120],
+                    required_skills=r.get("required_skills") or [],
+                    required_technologies=r.get("required_technologies") or [],
+                    preferred_student_profile=(r.get("preferred_student_profile") or "Destiné à : master2_ia")[:200],
+                    available_capacity=max(1, min(10, int(r.get("available_capacity") or 1))),
+                    status=TopicStatus.OPEN.value,
+                )
+            )
+            imported += 1
+
+    elif kind == "rooms":
+        for r in payload.rows:
+            name = (r.get("name") or "").strip()
+            cap = int(r.get("capacity") or 30)
+            if len(name) < 2 or cap < 5 or cap > 500:
+                skipped += 1
+                continue
+            if db.query(Room).filter(Room.name == name).first():
+                skipped += 1
+                continue
+            db.add(
+                Room(
+                    name=name[:100],
+                    capacity=cap,
+                    location=(r.get("location") or "Bloc Informatique")[:160],
+                    is_active=True,
+                )
+            )
+            imported += 1
+
+    db.add(
+        AuditLog(
+            user_id=admin.id,
+            action=f"{kind.upper()}_DATA_IMPORTED",
+            entity_type=kind,
+            details={"filename": payload.filename, "imported": imported, "skipped": skipped},
+        )
+    )
+    db.commit()
+    return {"kind": kind, "filename": payload.filename, "imported_count": imported, "skipped_count": skipped}
+
+
+@router.post("/import/topics-csv")
+def import_topics_from_csv(
+    payload: CsvImportPayload,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_roles(UserRole.ADMIN)),
+) -> dict:
+    """Zero-redesign integration: bulk-import existing department PFE topics from Excel/CSV."""
+    rows = _parse_csv_rows(payload.csv_content)
+    if not rows:
+        raise HTTPException(status_code=400, detail="Le fichier CSV est vide ou mal formaté.")
+
+    profs_by_email = {
+        p.user.email.lower(): p
+        for p in db.query(Professor).options(joinedload(Professor.user)).all()
+    }
+    fallback_prof = next(iter(profs_by_email.values()), None)
+    if not fallback_prof:
+        raise HTTPException(status_code=400, detail="Aucun enseignant enregistré dans la base.")
+
+    imported = 0
+    skipped = 0
+    errors: List[str] = []
+
+    for idx, row in enumerate(rows, start=2):
+        title = row.get("title") or row.get("titre") or ""
+        desc = row.get("description") or ""
+        if len(title) < 5 or len(desc) < 10:
+            skipped += 1
+            errors.append(f"Ligne {idx} ignorée : titre ou description trop court.")
+            continue
+
+        dup = db.query(ProjectTopic).filter(ProjectTopic.title == title).first()
+        if dup:
+            skipped += 1
+            continue
+
+        prof_email = (row.get("professor_email") or row.get("email_encadrant") or "").lower()
+        prof = profs_by_email.get(prof_email, fallback_prof)
+        try:
+            cap = max(1, min(10, int(row.get("available_capacity") or "1")))
+        except ValueError:
+            cap = 1
+
+        db.add(
+            ProjectTopic(
+                professor_id=prof.id,
+                title=title[:220],
+                description=desc,
+                domain=(row.get("domain") or row.get("domaine") or "Informatique")[:120],
+                required_skills=_split_list(row.get("required_skills") or row.get("competences") or ""),
+                required_technologies=_split_list(
+                    row.get("required_technologies") or row.get("technologies") or ""
+                ),
+                preferred_student_profile=(
+                    row.get("preferred_student_profile") or row.get("niveau") or "Destiné à : master2_ia"
+                )[:200],
+                available_capacity=cap,
+                status=TopicStatus.OPEN.value,
+            )
+        )
+        imported += 1
+
+    db.add(
+        AuditLog(
+            user_id=admin.id,
+            action="TOPICS_CSV_IMPORTED",
+            entity_type="ProjectTopic",
+            details={"filename": payload.filename, "imported": imported, "skipped": skipped},
+        )
+    )
+    db.commit()
+    return {
+        "filename": payload.filename,
+        "imported_count": imported,
+        "skipped_count": skipped,
+        "errors": errors[:10],
+    }
+
+
+@router.post("/import/students-csv")
+def import_students_from_csv(
+    payload: CsvImportPayload,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_roles(UserRole.ADMIN)),
+) -> dict:
+    """Zero-redesign integration: bulk-import a student cohort from existing Excel/CSV department roster."""
+    rows = _parse_csv_rows(payload.csv_content)
+    if not rows:
+        raise HTTPException(status_code=400, detail="Le fichier CSV est vide ou mal formaté.")
+
+    dept = db.query(Department).first()
+    if not dept:
+        raise HTTPException(status_code=400, detail="Département introuvable.")
+
+    default_pw_hash = hash_password("Student123!")
+    imported = 0
+    skipped = 0
+    errors: List[str] = []
+
+    for idx, row in enumerate(rows, start=2):
+        full_name = row.get("full_name") or row.get("nom") or ""
+        email = (row.get("email") or "").lower()
+        student_number = row.get("student_number") or row.get("matricule") or ""
+        if not full_name or "@" not in email or not student_number:
+            skipped += 1
+            errors.append(f"Ligne {idx} ignorée : nom, email ou matricule manquant.")
+            continue
+
+        if (
+            db.query(User).filter(User.email == email).first()
+            or db.query(Student).filter(Student.student_number == student_number).first()
+        ):
+            skipped += 1
+            continue
+
+        u = User(
+            full_name=full_name[:120],
+            email=email[:160],
+            password_hash=default_pw_hash,
+            role=UserRole.STUDENT.value,
+        )
+        db.add(u)
+        db.flush()
+        db.add(
+            Student(
+                user_id=u.id,
+                student_number=student_number[:40],
+                department_id=dept.id,
+                academic_year=(row.get("academic_year") or "Master 2 - 2026/2027")[:40],
+                specialization=(row.get("specialization") or "Master 2 — Intelligence Artificielle (IA)")[:120],
+                technical_skills=_split_list(row.get("technical_skills") or ""),
+                research_interests=[],
+                profile_visibility=ProjectVisibility.PUBLIC.value,
+            )
+        )
+        imported += 1
+
+    db.add(
+        AuditLog(
+            user_id=admin.id,
+            action="STUDENTS_CSV_IMPORTED",
+            entity_type="Student",
+            details={"filename": payload.filename, "imported": imported, "skipped": skipped},
+        )
+    )
+    db.commit()
+    return {
+        "filename": payload.filename,
+        "imported_count": imported,
+        "skipped_count": skipped,
+        "errors": errors[:10],
+    }
+
+
+@router.post("/import/professors-csv")
+def import_professors_from_csv(
+    payload: CsvImportPayload,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_roles(UserRole.ADMIN)),
+) -> dict:
+    """Zero-redesign integration: bulk-import professors from existing department Excel/CSV roster."""
+    rows = _parse_csv_rows(payload.csv_content)
+    if not rows:
+        raise HTTPException(status_code=400, detail="Le fichier CSV est vide ou mal formaté.")
+
+    dept = db.query(Department).first()
+    if not dept:
+        raise HTTPException(status_code=400, detail="Département introuvable.")
+
+    default_pw_hash = hash_password("Prof123!")
+    imported = 0
+    skipped = 0
+    errors: List[str] = []
+
+    for idx, row in enumerate(rows, start=2):
+        full_name = row.get("full_name") or row.get("nom") or ""
+        email = (row.get("email") or "").lower()
+        if not full_name or "@" not in email:
+            skipped += 1
+            errors.append(f"Ligne {idx} ignorée : nom ou email invalide.")
+            continue
+
+        if db.query(User).filter(User.email == email).first():
+            skipped += 1
+            continue
+
+        try:
+            max_sup = max(1, min(12, int(row.get("maximum_supervision_capacity") or "3")))
+        except ValueError:
+            max_sup = 3
+        try:
+            max_jury = max(1, min(15, int(row.get("maximum_jury_capacity") or "5")))
+        except ValueError:
+            max_jury = 5
+
+        u = User(
+            full_name=full_name[:120],
+            email=email[:160],
+            password_hash=default_pw_hash,
+            role=UserRole.PROFESSOR.value,
+        )
+        db.add(u)
+        db.flush()
+        db.add(
+            Professor(
+                user_id=u.id,
+                department_id=dept.id,
+                academic_grade=(row.get("academic_grade") or row.get("grade") or "Maître de Conférences B")[:80],
+                academic_specialization=(
+                    row.get("academic_specialization") or row.get("specialite") or "Informatique"
+                )[:180],
+                domains=_split_list(row.get("domains") or row.get("domaines") or "Informatique"),
+                technical_skills=_split_list(row.get("technical_skills") or row.get("competences") or ""),
+                programming_languages=_split_list(row.get("programming_languages") or ""),
+                frameworks=_split_list(row.get("frameworks") or ""),
+                research_interests=_split_list(row.get("research_interests") or ""),
+                previous_experience=row.get("previous_experience") or "",
+                supervision_history=[],
+                maximum_supervision_capacity=max_sup,
+                maximum_jury_capacity=max_jury,
+                current_supervision_count=0,
+                availability=True,
+                is_jury_eligible=True,
+            )
+        )
+        imported += 1
+
+    db.add(
+        AuditLog(
+            user_id=admin.id,
+            action="PROFESSORS_CSV_IMPORTED",
+            entity_type="Professor",
+            details={"filename": payload.filename, "imported": imported, "skipped": skipped},
+        )
+    )
+    db.commit()
+    return {
+        "filename": payload.filename,
+        "imported_count": imported,
+        "skipped_count": skipped,
+        "errors": errors[:10],
+    }

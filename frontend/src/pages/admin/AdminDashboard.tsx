@@ -23,8 +23,6 @@ import {
   ExternalLink,
   FileSpreadsheet,
   FolderKanban,
-  History,
-  Lock,
   Play,
   Plus,
   Settings,
@@ -47,6 +45,12 @@ import {
   ToastNotification,
   statusBadgeVariant,
 } from '../../components/ui';
+import { PfeCalendarPhase } from '../../components/CampaignCalendarCard';
+import {
+  DepartmentDocItem,
+  downloadDepartmentDoc,
+  formatBytes,
+} from '../../components/DepartmentDocumentsCard';
 import { t } from '../../i18n/fr';
 import { cleanDisplayName } from '../../utils/format';
 import { AdminAnalytics, ProjectItem, ScheduleResponse } from '../../types';
@@ -99,6 +103,8 @@ export const AdminDashboard: React.FC = () => {
   const [solving, setSolving] = useState(false);
   const [lastSolveResult, setLastSolveResult] = useState<any | null>(null);
   const [rolesInput, setRolesInput] = useState('PRESIDENT, EXAMINER');
+  const [licenceEvalCount, setLicenceEvalCount] = useState<number>(1);
+  const [masterEvalCount, setMasterEvalCount] = useState<number>(2);
   const [excludeSup, setExcludeSup] = useState(true);
   const [timeLimitSec, setTimeLimitSec] = useState(15);
 
@@ -108,17 +114,27 @@ export const AdminDashboard: React.FC = () => {
   const [confirmingAlloc, setConfirmingAlloc] = useState(false);
   const [evalReport, setEvalReport] = useState<any | null>(null);
   const [evalLoading, setEvalLoading] = useState(false);
+  const [rubricLevel, setRubricLevel] = useState<'M2' | 'L3'>('M2');
   const [rubricCriteria, setRubricCriteria] = useState<{ key: string; label: string; weight: number }[]>([]);
   const [allEvaluations, setAllEvaluations] = useState<any[]>([]);
+  const [adminTeams, setAdminTeams] = useState<any[]>([]);
+  const [teamAddStudentByTeam, setTeamAddStudentByTeam] = useState<Record<number, number>>({});
   const [auditLogs, setAuditLogs] = useState<any[]>([]);
   const [gradeAuditLogs, setGradeAuditLogs] = useState<any[]>([]);
+  const [auditIntegrity, setAuditIntegrity] = useState<{
+    is_valid: boolean;
+    total_entries: number;
+    verified_entries: number;
+    message: string;
+  } | null>(null);
+  const [verifyingAudit, setVerifyingAudit] = useState(false);
 
   // Academic Settings (Paramètres Académiques — persisted in DB)
   const [acadYear, setAcadYear] = useState('2026/2027');
   const [deptName, setDeptName] = useState("Département d'Informatique");
   const [specsText, setSpecsText] = useState('');
   const [minGroupSize, setMinGroupSize] = useState(1);
-  const [maxGroupSize, setMaxGroupSize] = useState(3);
+  const [maxGroupSize, setMaxGroupSize] = useState(4);
   const [maxProjPerSup, setMaxProjPerSup] = useState(4);
   const [juryCompText, setJuryCompText] = useState('PRESIDENT, EXAMINER');
   const [defenseDuration, setDefenseDuration] = useState(45);
@@ -127,6 +143,37 @@ export const AdminDashboard: React.FC = () => {
   const [adminReadonlyPed, setAdminReadonlyPed] = useState(true);
   const [auditGrades, setAuditGrades] = useState(true);
   const [savingSettings, setSavingSettings] = useState(false);
+
+  // Official PFE Campaign Calendar (Phases & Date Windows per Level)
+  const [calendarLevel, setCalendarLevel] = useState<'M2' | 'L3'>('M2');
+  const [calendarPhases, setCalendarPhases] = useState<PfeCalendarPhase[]>([]);
+  const [enforceDeadlines, setEnforceDeadlines] = useState(false);
+  const [savingCalendar, setSavingCalendar] = useState(false);
+
+  // Documents & Data Hub sub-tab, Excel/CSV Import Preview, and Institutional Library
+  const [reportsSubTab, setReportsSubTab] = useState<'exports' | 'import' | 'documents'>('exports');
+  const [importKind, setImportKind] = useState<'students' | 'professors' | 'topics' | 'rooms'>('students');
+  const [importPreview, setImportPreview] = useState<{
+    kind: string;
+    filename: string;
+    total_rows: number;
+    valid_count: number;
+    duplicate_count: number;
+    error_count: number;
+    rows: { row_number: number; status: 'VALID' | 'DUPLICATE' | 'ERROR'; message: string; normalized: Record<string, any> }[];
+  } | null>(null);
+  const [previewingImport, setPreviewingImport] = useState(false);
+  const [confirmingImport, setConfirmingImport] = useState(false);
+
+  const [deptDocs, setDeptDocs] = useState<DepartmentDocItem[]>([]);
+  const [docFilterCat, setDocFilterCat] = useState('ALL');
+  const [newDocTitle, setNewDocTitle] = useState('');
+  const [newDocCat, setNewDocCat] = useState('ACADEMIC_GUIDE');
+  const [newDocYear, setNewDocYear] = useState('2026/2027');
+  const [newDocVis, setNewDocVis] = useState<'ALL_USERS' | 'PROFESSORS_ONLY' | 'ADMIN_ONLY'>('ALL_USERS');
+  const [newDocFile, setNewDocFile] = useState<File | null>(null);
+  const [docInputKey, setDocInputKey] = useState(0);
+  const [uploadingDeptDoc, setUploadingDeptDoc] = useState(false);
 
   const loadAll = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -149,6 +196,9 @@ export const AdminDashboard: React.FC = () => {
         acadRes,
         auditRes,
         gradeAuditRes,
+        teamsRes,
+        calRes,
+        docsRes,
       ] = await Promise.all([
         api.get<AdminAnalytics>('/analytics/admin-dashboard'),
         api.get('/users/students'),
@@ -167,9 +217,16 @@ export const AdminDashboard: React.FC = () => {
         api.get('/analytics/academic-settings'),
         api.get('/analytics/audit-logs?limit=60'),
         api.get('/analytics/audit-logs?limit=40&category=grades'),
+        api.get('/teams/admin/all'),
+        api.get('/analytics/calendar'),
+        api.get<DepartmentDocItem[]>('/documents'),
       ]);
       setRubricCriteria(rubRes.data?.criteria || []);
       setAllEvaluations(evAllRes.data || []);
+      setAdminTeams(teamsRes.data || []);
+      setCalendarPhases(calRes.data?.phases || []);
+      setEnforceDeadlines(Boolean(calRes.data?.enforce_deadlines));
+      setDeptDocs(docsRes.data || []);
       setAuditLogs(auditRes.data || []);
       setGradeAuditLogs(gradeAuditRes.data || []);
       const ac = acadRes.data || {};
@@ -196,6 +253,8 @@ export const AdminDashboard: React.FC = () => {
       setSchedule(scRes.data);
       setJuryConfig(jcRes.data);
       setRolesInput((jcRes.data.required_roles || ['PRESIDENT', 'EXAMINER']).join(', '));
+      setLicenceEvalCount(Number(jcRes.data.licence_evaluators_count ?? 1));
+      setMasterEvalCount(Number(jcRes.data.master_evaluators_count ?? 2));
       setExcludeSup(Boolean(jcRes.data.exclude_supervisor));
       setTimeLimitSec(Number(jcRes.data.default_time_limit_seconds || 15));
       setJobs(jbRes.data);
@@ -218,13 +277,11 @@ export const AdminDashboard: React.FC = () => {
       .split(',')
       .map((r) => r.trim().toUpperCase())
       .filter(Boolean);
-    if (roles.length === 0) {
-      setBanner({ type: 'error', message: 'Indiquez au moins un rôle de jury (ex. PRESIDENT, EXAMINER).' });
-      return;
-    }
     try {
       await api.put('/jury/config', {
-        required_roles: roles,
+        required_roles: roles.length > 0 ? roles : ['PRESIDENT', 'EXAMINER'],
+        licence_evaluators_count: Math.max(1, Math.min(4, Number(licenceEvalCount) || 1)),
+        master_evaluators_count: Math.max(1, Math.min(4, Number(masterEvalCount) || 2)),
         exclude_supervisor: excludeSup,
         check_supervisor_slot_conflict: true,
         enforce_department_match: false,
@@ -233,7 +290,10 @@ export const AdminDashboard: React.FC = () => {
         weight_workload_balance: juryConfig?.weight_workload_balance ?? 40,
         weight_slot_compactness: juryConfig?.weight_slot_compactness ?? 5,
       });
-      setBanner({ type: 'success', message: 'Configuration du jury enregistrée.' });
+      setBanner({
+        type: 'success',
+        message: `Configuration enregistrée : Licence 3 = ${licenceEvalCount} évaluateur(s), Master 2 = ${masterEvalCount} évaluateur(s).`,
+      });
       await loadAll(true);
     } catch (err) {
       setBanner({ type: 'error', message: extractErrorMessage(err) });
@@ -245,15 +305,15 @@ export const AdminDashboard: React.FC = () => {
       .split(',')
       .map((r) => r.trim().toUpperCase())
       .filter(Boolean);
-    if (roles.length === 0) {
-      setBanner({ type: 'error', message: 'Indiquez au moins un rôle de jury (ex. PRESIDENT, EXAMINER).' });
-      return;
-    }
+    const l3Count = Math.max(1, Math.min(4, Number(licenceEvalCount) || 1));
+    const m2Count = Math.max(1, Math.min(4, Number(masterEvalCount) || 2));
     setSolving(true);
     setBanner(null);
     try {
       await api.put('/jury/config', {
-        required_roles: roles,
+        required_roles: roles.length > 0 ? roles : ['PRESIDENT', 'EXAMINER'],
+        licence_evaluators_count: l3Count,
+        master_evaluators_count: m2Count,
         exclude_supervisor: excludeSup,
         check_supervisor_slot_conflict: true,
         enforce_department_match: false,
@@ -263,7 +323,9 @@ export const AdminDashboard: React.FC = () => {
         weight_slot_compactness: juryConfig?.weight_slot_compactness ?? 5,
       });
       const res = await api.post('/jury/optimize', {
-        required_roles: roles,
+        required_roles: roles.length > 0 ? roles : ['PRESIDENT', 'EXAMINER'],
+        licence_evaluators_count: l3Count,
+        master_evaluators_count: m2Count,
         exclude_supervisor: excludeSup,
         time_limit_seconds: timeLimitSec,
         persist: true,
@@ -363,6 +425,51 @@ export const AdminDashboard: React.FC = () => {
     }
   };
 
+  const handleArchiveProject = async (p: ProjectItem) => {
+    try {
+      await api.post(`/projects/${p.id}/archive`);
+      setBanner({
+        type: 'success',
+        message: `Projet « ${p.title} » archivé officiellement dans les archives du département.`,
+      });
+      await loadAll(true);
+    } catch (err) {
+      setBanner({ type: 'error', message: extractErrorMessage(err) });
+    }
+  };
+
+  const handleAdminRemoveMember = async (teamId: number, studentId: number) => {
+    try {
+      await api.delete(`/teams/admin/${teamId}/members/${studentId}`);
+      setBanner({
+        type: 'info',
+        message: 'Membre retiré du groupe (action validée et journalisée dans l’Audit Log).',
+      });
+      await loadAll(true);
+    } catch (err) {
+      setBanner({ type: 'error', message: extractErrorMessage(err) });
+    }
+  };
+
+  const handleAdminAddMember = async (teamId: number) => {
+    const sid = teamAddStudentByTeam[teamId];
+    if (!sid) return;
+    try {
+      await api.post(`/teams/admin/${teamId}/members`, {
+        student_id: sid,
+        reason: 'Affectation validée par le responsable du département',
+      });
+      setTeamAddStudentByTeam((prev) => ({ ...prev, [teamId]: 0 }));
+      setBanner({
+        type: 'success',
+        message: 'Étudiant ajouté au groupe et notifié (journalisé dans l’Audit Log).',
+      });
+      await loadAll(true);
+    } catch (err) {
+      setBanner({ type: 'error', message: extractErrorMessage(err) });
+    }
+  };
+
   const handleDownloadCsv = async (path: string, filename: string) => {
     try {
       const res = await api.get(path, { responseType: 'blob' });
@@ -436,6 +543,16 @@ export const AdminDashboard: React.FC = () => {
     }
   };
 
+  const handleSwitchRubricLevel = async (lvl: 'M2' | 'L3') => {
+    setRubricLevel(lvl);
+    try {
+      const res = await api.get(`/evaluations/rubric?level=${lvl}`);
+      setRubricCriteria(res.data?.criteria || []);
+    } catch (err) {
+      setBanner({ type: 'error', message: extractErrorMessage(err) });
+    }
+  };
+
   const handleSaveRubric = async (e: React.FormEvent) => {
     e.preventDefault();
     const totalWeight = rubricCriteria.reduce((acc, c) => acc + Number(c.weight || 0), 0);
@@ -447,43 +564,136 @@ export const AdminDashboard: React.FC = () => {
       return;
     }
     try {
-      const res = await api.put('/evaluations/rubric', { criteria: rubricCriteria });
+      const res = await api.put('/evaluations/rubric', {
+        level: rubricLevel,
+        criteria: rubricCriteria,
+      });
       setRubricCriteria(res.data.criteria);
-      setBanner({ type: 'success', message: "Grille officielle d'évaluation (100%) mise à jour." });
+      setBanner({
+        type: 'success',
+        message: `Grille d'évaluation ${rubricLevel === 'L3' ? 'Licence 3' : 'Master 2'} (100%) mise à jour.`,
+      });
     } catch (err) {
       setBanner({ type: 'error', message: extractErrorMessage(err) });
     }
   };
 
-  const [importingCsv, setImportingCsv] = useState(false);
+  const handleVerifyAuditIntegrity = async () => {
+    setVerifyingAudit(true);
+    try {
+      const res = await api.get('/analytics/audit-logs/verify');
+      setAuditIntegrity(res.data);
+      setBanner({
+        type: res.data.is_valid ? 'success' : 'error',
+        message: res.data.message,
+      });
+    } catch (err) {
+      setBanner({ type: 'error', message: extractErrorMessage(err) });
+    } finally {
+      setVerifyingAudit(false);
+    }
+  };
 
-  const handleImportCsvFile = async (
-    kind: 'topics' | 'students' | 'professors',
-    e: React.ChangeEvent<HTMLInputElement>
-  ) => {
+  const handlePreviewImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    setImportingCsv(true);
+    setPreviewingImport(true);
+    setBanner(null);
+    setImportPreview(null);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await api.post(`/reporting/import/${importKind}/preview`, fd, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      setImportPreview(res.data);
+    } catch (err) {
+      setBanner({ type: 'error', message: extractErrorMessage(err) });
+    } finally {
+      setPreviewingImport(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleConfirmImport = async () => {
+    if (!importPreview) return;
+    const validRows = importPreview.rows
+      .filter((r) => r.status === 'VALID')
+      .map((r) => r.normalized);
+    if (validRows.length === 0) {
+      setBanner({ type: 'warning', message: 'Aucune ligne valide à importer.' });
+      return;
+    }
+    setConfirmingImport(true);
     setBanner(null);
     try {
-      const csv_content = await file.text();
-      const endpoint =
-        kind === 'topics'
-          ? '/reporting/import/topics-csv'
-          : kind === 'professors'
-          ? '/reporting/import/professors-csv'
-          : '/reporting/import/students-csv';
-      const res = await api.post(endpoint, { filename: file.name, csv_content });
+      const res = await api.post(`/reporting/import/${importPreview.kind}/confirm`, {
+        filename: importPreview.filename,
+        rows: validRows,
+      });
       setBanner({
         type: 'success',
-        message: `Import CSV « ${res.data.filename} » terminé : ${res.data.imported_count} importé(s), ${res.data.skipped_count} ignoré(s).`,
+        message: `Import « ${res.data.filename} » confirmé : ${res.data.imported_count} importé(s), ${res.data.skipped_count} ignoré(s).`,
+      });
+      setImportPreview(null);
+      await loadAll(true);
+    } catch (err) {
+      setBanner({ type: 'error', message: extractErrorMessage(err) });
+    } finally {
+      setConfirmingImport(false);
+    }
+  };
+
+  const handleUploadDeptDoc = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newDocFile || newDocTitle.trim().length < 3) return;
+    setUploadingDeptDoc(true);
+    setBanner(null);
+    try {
+      const fd = new FormData();
+      fd.append('title', newDocTitle.trim());
+      fd.append('category', newDocCat);
+      fd.append('academic_year', newDocYear.trim() || acadYear);
+      fd.append('visibility', newDocVis);
+      fd.append('file', newDocFile);
+      const res = await api.post('/documents/upload', fd, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      setNewDocTitle('');
+      setNewDocFile(null);
+      setDocInputKey((k) => k + 1);
+      setBanner({
+        type: 'success',
+        message: `Document « ${res.data.title} » (v${res.data.version_number}) publié.`,
       });
       await loadAll(true);
     } catch (err) {
       setBanner({ type: 'error', message: extractErrorMessage(err) });
     } finally {
-      setImportingCsv(false);
-      e.target.value = '';
+      setUploadingDeptDoc(false);
+    }
+  };
+
+  const handleChangeDeptDocVis = async (
+    docId: number,
+    visibility: 'ALL_USERS' | 'PROFESSORS_ONLY' | 'ADMIN_ONLY'
+  ) => {
+    try {
+      await api.patch(`/documents/${docId}/visibility`, { visibility });
+      setBanner({ type: 'success', message: 'Visibilité du document mise à jour.' });
+      await loadAll(true);
+    } catch (err) {
+      setBanner({ type: 'error', message: extractErrorMessage(err) });
+    }
+  };
+
+  const handleDeleteDeptDoc = async (docId: number) => {
+    try {
+      await api.delete(`/documents/${docId}`);
+      setBanner({ type: 'info', message: 'Document supprimé.' });
+      await loadAll(true);
+    } catch (err) {
+      setBanner({ type: 'error', message: extractErrorMessage(err) });
     }
   };
 
@@ -546,12 +756,60 @@ export const AdminDashboard: React.FC = () => {
     }
   };
 
+  const handleSwitchCalendarLevel = async (lvl: 'M2' | 'L3') => {
+    setCalendarLevel(lvl);
+    try {
+      const res = await api.get(`/analytics/calendar?level=${lvl}`);
+      setCalendarPhases(res.data?.phases || []);
+      setEnforceDeadlines(Boolean(res.data?.enforce_deadlines));
+    } catch (err) {
+      setBanner({ type: 'error', message: extractErrorMessage(err) });
+    }
+  };
+
+  const handleSaveCalendar = async (e: React.FormEvent) => {
+    e.preventDefault();
+    for (const ph of calendarPhases) {
+      if (ph.end_date < ph.start_date) {
+        setBanner({
+          type: 'error',
+          message: `La date de fin ne peut pas précéder la date de début pour « ${ph.label} ».`,
+        });
+        return;
+      }
+    }
+    setSavingCalendar(true);
+    try {
+      const res = await api.put('/analytics/calendar', {
+        level: calendarLevel,
+        enforce_deadlines: enforceDeadlines,
+        phases: calendarPhases.map((p) => ({
+          key: p.key,
+          label: p.label,
+          start_date: p.start_date,
+          end_date: p.end_date,
+          description: p.description || '',
+        })),
+      });
+      setCalendarPhases(res.data?.phases || []);
+      setEnforceDeadlines(Boolean(res.data?.enforce_deadlines));
+      setBanner({
+        type: 'success',
+        message: `Calendrier ${calendarLevel === 'L3' ? 'Licence 3' : 'Master 2'} enregistré.`,
+      });
+    } catch (err) {
+      setBanner({ type: 'error', message: extractErrorMessage(err) });
+    } finally {
+      setSavingCalendar(false);
+    }
+  };
+
   const navGroups: NavGroup[] = [
     {
       section: 'PILOTAGE',
       items: [
         { id: 'analytics', label: 'Analytiques', icon: <BarChart3 className="h-4 w-4" /> },
-        { id: 'reports', label: 'Rapports', icon: <FileSpreadsheet className="h-4 w-4" /> },
+        { id: 'reports', label: 'Documents & Données', icon: <FileSpreadsheet className="h-4 w-4" /> },
       ],
     },
     {
@@ -605,42 +863,35 @@ export const AdminDashboard: React.FC = () => {
 
   const navItems: NavItem[] = navGroups.flatMap((g) => g.items);
 
-  const sectionHeaders: Record<string, { title: string; subtitle: string }> = {
+  const sectionHeaders: Record<string, { title: string; subtitle?: string }> = {
     analytics: {
-      title: 'Analytiques & Indicateurs du Département',
-      subtitle: `${deptName} · Année universitaire ${acadYear}`,
+      title: 'Analytiques du Département',
+      subtitle: `${deptName} · ${acadYear}`,
     },
     reports: {
-      title: 'Rapports, Exports Officiels & Intégration CSV',
-      subtitle: 'Exports PV/Planning/Synthèses et import direct des fichiers Excel du département',
+      title: 'Documents & Données',
     },
     people: {
-      title: 'Gestion des Étudiants & Enseignants',
-      subtitle: `${professors.length} enseignants · ${students.length} étudiants inscrits`,
+      title: 'Étudiants & Enseignants',
+      subtitle: `${professors.length} enseignants · ${students.length} étudiants`,
     },
     projects: {
-      title: 'Projets PFE & Groupes d’Étudiants',
-      subtitle: 'Supervision globale des projets, éligibilité soutenance et demandes d’encadrement',
+      title: 'Projets & Groupes PFE',
     },
     allocation: {
-      title: 'Affectation Intelligente (Matching & Allocation)',
-      subtitle: 'Analyse des compétences, matching étudiant–encadrant et répartition équilibrée de la charge',
+      title: 'Affectation Intelligente',
     },
     jury: {
-      title: 'Jurys & Planification des Soutenances',
-      subtitle: 'Affectation automatique des jurys, salles, créneaux, conflits et validation du planning',
+      title: 'Jurys & Planification',
     },
     evaluations: {
-      title: 'Notes, Grilles d’Évaluation & Résultats',
-      subtitle: 'Configuration des critères, suivi des saisies jury, publication officielle et historique d’audit',
+      title: 'Notes & Résultats',
     },
     settings: {
-      title: 'Paramètres Académiques du Département',
-      subtitle: 'Règles configurables de la campagne PFE (année, spécialités, groupes, jurys, durées)',
+      title: 'Paramètres Académiques',
     },
     permissions: {
-      title: 'Règles de Gouvernance, Permissions (RBAC) & Audit',
-      subtitle: 'Séparation stricte des responsabilités et traçabilité complète de chaque action sensible',
+      title: 'Règles & Permissions',
     },
   };
 
@@ -724,7 +975,7 @@ export const AdminDashboard: React.FC = () => {
               </div>
 
               <div className="grid gap-5 lg:grid-cols-2">
-                <Card title="Projets par domaine technique" subtitle="Agrégation directe depuis la base de données">
+                <Card title="Projets par domaine">
                   <div className="h-64">
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart data={analytics.charts.projects_by_domain} layout="vertical" margin={{ left: 20 }}>
@@ -738,7 +989,7 @@ export const AdminDashboard: React.FC = () => {
                   </div>
                 </Card>
 
-                <Card title="Répartition des statuts de projets">
+                <Card title="Statuts des projets">
                   <div className="h-64">
                     <ResponsiveContainer width="100%" height="100%">
                       <PieChart>
@@ -762,10 +1013,7 @@ export const AdminDashboard: React.FC = () => {
                   </div>
                 </Card>
 
-                <Card
-                  title="Charge d'encadrement — Top 15 enseignants les plus sollicités"
-                  subtitle={`Affichage des 15 enseignants ayant la plus forte charge sur ${professors.length} enseignants inscrits`}
-                >
+                <Card title="Charge d'encadrement (Top 15)">
                   <div className="h-72">
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart
@@ -785,7 +1033,7 @@ export const AdminDashboard: React.FC = () => {
                   </div>
                 </Card>
 
-                <Card title="Demande en compétences techniques (Top 12)">
+                <Card title="Compétences demandées (Top 12)">
                   <div className="h-72">
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart data={analytics.charts.skill_demand}>
@@ -815,9 +1063,14 @@ export const AdminDashboard: React.FC = () => {
                 <Button
                   size="sm"
                   variant="secondary"
-                  onClick={() => handleDownloadCsv('/reporting/supervision-summary.csv', 'synthese_encadrements_pfe.csv')}
+                  onClick={() =>
+                    handleDownloadCsv(
+                      '/reporting/all-projects-complete.xlsx?level=ALL',
+                      'etat_projets_pfe_complet_L3_M2.xlsx'
+                    )
+                  }
                 >
-                  <Download className="h-3.5 w-3.5" /> Exporter synthèse encadrements (CSV)
+                  <Download className="h-3.5 w-3.5" /> Exporter synthèse encadrements (Excel)
                 </Button>
               </div>
 
@@ -906,116 +1159,22 @@ export const AdminDashboard: React.FC = () => {
           {/* TAB 3: PROJECTS & REQUESTS */}
           {activeTab === 'projects' && (
             <div className="space-y-5">
-              {/* Zero-Redesign CSV / Excel Integration Card */}
               <Card
-                title="Intégration sans refonte — Import / Export CSV (Excel du département)"
-                subtitle="Branchez directement vos fichiers CSV/Excel existants (sujets, étudiants ou enseignants) sans modifier les systèmes universitaires en place."
-              >
-                <div className="grid gap-4 md:grid-cols-3">
-                  <div className="rounded-[4px] border border-[#D8DEE6] bg-[#F8FAFC] p-4 text-xs space-y-2.5">
-                    <div className="font-bold text-[#2C4B7C]">
-                      1. Sujets PFE (CSV / Excel)
-                    </div>
-                    <p className="text-slate-600">
-                      Importez les sujets proposés par les enseignants (séparateur <code>;</code> ou <code>,</code>). Doublons ignorés.
-                    </p>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] bg-[#0D6EFD] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#0B5ED7]">
-                        <Upload className="h-3.5 w-3.5" />
-                        {importingCsv ? 'Import...' : 'Importer Sujets (.csv)'}
-                        <input
-                          type="file"
-                          accept=".csv,text/csv"
-                          disabled={importingCsv}
-                          onChange={(e) => handleImportCsvFile('topics', e)}
-                          className="hidden"
-                        />
-                      </label>
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() =>
-                          handleDownloadCsv('/reporting/templates/topics.csv', 'modele_import_sujets_pfe.csv')
-                        }
-                      >
-                        <Download className="h-3.5 w-3.5" /> Modèle
-                      </Button>
-                    </div>
-                  </div>
-
-                  <div className="rounded-[4px] border border-[#D8DEE6] bg-[#F8FAFC] p-4 text-xs space-y-2.5">
-                    <div className="font-bold text-[#2C4B7C]">
-                      2. Promotion Étudiants (CSV)
-                    </div>
-                    <p className="text-slate-600">
-                      Intégrez une liste L3 / M2 depuis Excel sans ressaisie manuelle (compatible UTF-8).
-                    </p>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] bg-[#374A67] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#2C3E57]">
-                        <Upload className="h-3.5 w-3.5" />
-                        {importingCsv ? 'Import...' : 'Importer Étudiants (.csv)'}
-                        <input
-                          type="file"
-                          accept=".csv,text/csv"
-                          disabled={importingCsv}
-                          onChange={(e) => handleImportCsvFile('students', e)}
-                          className="hidden"
-                        />
-                      </label>
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() =>
-                          handleDownloadCsv(
-                            '/reporting/templates/students.csv',
-                            'modele_import_etudiants_pfe.csv'
-                          )
-                        }
-                      >
-                        <Download className="h-3.5 w-3.5" /> Modèle
-                      </Button>
-                    </div>
-                  </div>
-
-                  <div className="rounded-[4px] border border-[#D8DEE6] bg-[#F8FAFC] p-4 text-xs space-y-2.5">
-                    <div className="font-bold text-[#2C4B7C]">
-                      3. Enseignants du Département (CSV)
-                    </div>
-                    <p className="text-slate-600">
-                      Importez grades, spécialités, compétences et capacités d&apos;encadrement / jury depuis Excel.
-                    </p>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] bg-[#1E6E43] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#165534]">
-                        <Upload className="h-3.5 w-3.5" />
-                        {importingCsv ? 'Import...' : 'Importer Enseignants (.csv)'}
-                        <input
-                          type="file"
-                          accept=".csv,text/csv"
-                          disabled={importingCsv}
-                          onChange={(e) => handleImportCsvFile('professors', e)}
-                          className="hidden"
-                        />
-                      </label>
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() =>
-                          handleDownloadCsv(
-                            '/reporting/templates/professors.csv',
-                            'modele_import_enseignants_pfe.csv'
-                          )
-                        }
-                      >
-                        <Download className="h-3.5 w-3.5" /> Modèle
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              </Card>
-
-              <Card
-                title={`Projets PFE enregistrés (${projects.length})`}
-                subtitle="Activez l'éligibilité soutenance pour inclure un projet encadré dans le solveur OR-Tools."
+                title={`Projets PFE (${projects.length})`}
+                actions={
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() =>
+                      handleDownloadCsv(
+                        '/reporting/all-projects-complete.xlsx?level=ALL',
+                        'etat_projets_pfe_complet_L3_M2.xlsx'
+                      )
+                    }
+                  >
+                    <Download className="h-3.5 w-3.5" /> Exporter Excel
+                  </Button>
+                }
               >
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
@@ -1052,7 +1211,7 @@ export const AdminDashboard: React.FC = () => {
                               >
                                 <ExternalLink className="h-3 w-3" /> Workspace
                               </Button>
-                              {p.supervisor_id ? (
+                              {p.supervisor_id && p.status !== 'ARCHIVED' ? (
                                 <Button
                                   size="sm"
                                   variant={p.defense_eligible ? 'secondary' : 'ghost'}
@@ -1060,8 +1219,19 @@ export const AdminDashboard: React.FC = () => {
                                 >
                                   {p.defense_eligible ? 'Éligible ✓' : 'Rendre éligible'}
                                 </Button>
+                              ) : p.status === 'ARCHIVED' ? (
+                                <Badge variant="navy">Archivé</Badge>
                               ) : (
                                 <span className="text-slate-400">Encadrant requis</span>
+                              )}
+                              {p.status === 'DEFENDED' && (
+                                <Button
+                                  size="sm"
+                                  variant="secondary"
+                                  onClick={() => handleArchiveProject(p)}
+                                >
+                                  Archiver
+                                </Button>
                               )}
                             </div>
                           </td>
@@ -1070,6 +1240,105 @@ export const AdminDashboard: React.FC = () => {
                     </tbody>
                   </table>
                 </div>
+              </Card>
+
+              {/* Official Team / Group Management by Department Head */}
+              <Card title={`Groupes PFE (${adminTeams.length})`}>
+                {adminTeams.length === 0 ? (
+                  <EmptyState
+                    title="Aucun groupe formel créé pour le moment"
+                    description="Les binômes et trinômes créés par les étudiants apparaîtront ici pour suivi et validation."
+                  />
+                ) : (
+                  <div className="space-y-3">
+                    {adminTeams.map((tm) => {
+                      const busyIds = new Set(
+                        adminTeams.flatMap((x) => (x.members || []).map((m: any) => m.student_id))
+                      );
+                      const freeStudents = students.filter(
+                        (s) => !busyIds.has(s.id) && (s.projects_count || 0) === 0
+                      );
+                      return (
+                        <div
+                          key={tm.id}
+                          className="rounded-[5px] border border-[#D8DEE6] bg-[#F8FAFC] p-4 text-xs space-y-2.5"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                              <span className="font-bold text-sm text-[#2C4B7C]">{tm.name}</span>
+                              <span className="ml-2 text-slate-500">
+                                ({tm.current_size}/{tm.max_size} membres)
+                              </span>
+                              {tm.shared_project_title && (
+                                <div className="text-[11px] text-slate-600 mt-0.5">
+                                  Projet partagé : <strong>{tm.shared_project_title}</strong>
+                                </div>
+                              )}
+                            </div>
+                            <Badge variant={tm.is_full ? 'green' : 'teal'}>
+                              {tm.is_full ? 'Complet' : 'Place disponible'}
+                            </Badge>
+                          </div>
+
+                          <div className="flex flex-wrap gap-2">
+                            {(tm.members || []).map((m: any) => (
+                              <div
+                                key={m.student_id}
+                                className="inline-flex items-center gap-2 rounded border border-[#D8DEE6] bg-white px-2.5 py-1.5"
+                              >
+                                <Badge variant={m.role === 'LEADER' ? 'navy' : 'neutral'}>
+                                  {m.role === 'LEADER' ? 'Chef' : 'Membre'}
+                                </Badge>
+                                <span className="font-semibold text-[#223247]">
+                                  {cleanDisplayName(m.full_name)}
+                                </span>
+                                {tm.members.length > 1 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleAdminRemoveMember(tm.id, m.student_id)}
+                                    className="text-[11px] font-semibold text-red-600 hover:underline ml-1"
+                                  >
+                                    Retirer
+                                  </button>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+
+                          {!tm.is_full && freeStudents.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-2 border-t border-slate-200 pt-2.5">
+                              <select
+                                value={teamAddStudentByTeam[tm.id] || ''}
+                                onChange={(e) =>
+                                  setTeamAddStudentByTeam((prev) => ({
+                                    ...prev,
+                                    [tm.id]: Number(e.target.value),
+                                  }))
+                                }
+                                className="input-field w-auto text-xs max-w-xs"
+                              >
+                                <option value="">Ajouter un étudiant disponible...</option>
+                                {freeStudents.map((fs) => (
+                                  <option key={fs.id} value={fs.id}>
+                                    {cleanDisplayName(fs.full_name)} ({fs.student_number} · {fs.specialization})
+                                  </option>
+                                ))}
+                              </select>
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                disabled={!teamAddStudentByTeam[tm.id]}
+                                onClick={() => handleAdminAddMember(tm.id)}
+                              >
+                                <Plus className="h-3.5 w-3.5" /> Ajouter au groupe
+                              </Button>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </Card>
 
               <Card title={`Historique des demandes d'encadrement (${requests.length})`}>
@@ -1112,38 +1381,53 @@ export const AdminDashboard: React.FC = () => {
             <div className="space-y-5">
               {/* Control Bar + Config */}
               <Card
-                title="Affectation Automatique des Jurys & Planification des Soutenances"
-                subtitle="Affectation intelligente des commissions de jury, salles et créneaux sans conflit, suivie d'une validation indépendante."
+                title="Planification des soutenances"
                 actions={
                   <div className="flex flex-wrap gap-2">
+                    <Button variant="secondary" size="sm" onClick={handleSaveJuryConfig}>
+                      Enregistrer
+                    </Button>
                     <Button
                       variant="secondary"
                       size="sm"
                       onClick={() =>
-                        handleDownloadCsv('/reporting/schedule.csv', 'planning_soutenances_pfe.csv')
+                        handleDownloadCsv('/reporting/schedule.xlsx', 'planning_soutenances_pfe.xlsx')
                       }
                     >
-                      <Download className="h-3.5 w-3.5" /> Exporter planning CSV
+                      <Download className="h-3.5 w-3.5" /> Exporter planning
                     </Button>
                     <Button disabled={solving} onClick={handleRunSolver}>
                       <Play className="h-4 w-4" />
-                      {solving ? 'Planification en cours...' : 'Lancer la planification automatique'}
+                      {solving ? 'Planification...' : 'Lancer la planification'}
                     </Button>
                   </div>
                 }
               >
-                <div className="grid gap-4 md:grid-cols-4">
-                  <div className="md:col-span-2">
-                    <label className="label-field">Rôles obligatoires du jury (virgules)</label>
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                  <div>
+                    <label className="label-field">Évaluateurs Licence 3</label>
                     <input
-                      value={rolesInput}
-                      onChange={(e) => setRolesInput(e.target.value)}
-                      placeholder="PRESIDENT, EXAMINER"
+                      type="number"
+                      min={1}
+                      max={4}
+                      value={licenceEvalCount}
+                      onChange={(e) => setLicenceEvalCount(Number(e.target.value))}
                       className="input-field"
                     />
                   </div>
                   <div>
-                    <label className="label-field">Temps limite solveur (s)</label>
+                    <label className="label-field">Évaluateurs Master 2</label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={4}
+                      value={masterEvalCount}
+                      onChange={(e) => setMasterEvalCount(Number(e.target.value))}
+                      className="input-field"
+                    />
+                  </div>
+                  <div>
+                    <label className="label-field">Temps limite (s)</label>
                     <input
                       type="number"
                       min={1}
@@ -1219,13 +1503,10 @@ export const AdminDashboard: React.FC = () => {
               {/* Independent Hard-Constraint Validation Report */}
               {schedule && schedule.scheduled_count > 0 && (
                 <Card
-                  title="Rapport de Validation Indépendante des Contraintes Dures"
-                  subtitle="Vérification effectuée hors du solveur CP-SAT sur le planning persisté en base."
+                  title="Validation des contraintes"
                   actions={
                     <Badge variant={schedule.validation_report.is_valid ? 'green' : 'red'}>
-                      {schedule.validation_report.is_valid
-                        ? 'TOUTES LES CONTRAINTES RESPECTÉES'
-                        : 'VIOLATIONS DÉTECTÉES'}
+                      {schedule.validation_report.is_valid ? 'Conforme' : 'Conflits détectés'}
                     </Badge>
                   }
                 >
@@ -1255,10 +1536,7 @@ export const AdminDashboard: React.FC = () => {
               )}
 
               {/* Generated Defense Schedule with Grounded Explanations */}
-              <Card
-                title={`Planning des Soutenances & Jurys Expliqués (${schedule?.scheduled_count || 0})`}
-                subtitle="Chaque affectation présente ses justifications mathématiques issues des données réelles."
-              >
+              <Card title={`Planning des soutenances (${schedule?.scheduled_count || 0})`}>
                 {!schedule || schedule.scheduled_defenses.length === 0 ? (
                   <EmptyState
                     title="Aucun planning généré pour le moment"
@@ -1274,6 +1552,10 @@ export const AdminDashboard: React.FC = () => {
                             <div className="flex flex-wrap items-center gap-2">
                               <Badge variant="navy">
                                 {d.date} · {d.start_time}–{d.end_time}
+                              </Badge>
+                              <Badge variant={(d as any).academic_level === 'L3' ? 'amber' : 'teal'}>
+                                {(d as any).academic_level === 'L3' ? 'Licence 3' : 'Master 2'} ·{' '}
+                                {d.jury_members.length} évaluateur(s)
                               </Badge>
                               <Badge variant="teal">{d.room_name}</Badge>
                               <Badge variant="neutral">{d.domain}</Badge>
@@ -1319,10 +1601,7 @@ export const AdminDashboard: React.FC = () => {
 
               {/* Jury Workload Distribution Chart */}
               {schedule && schedule.workload_distribution.length > 0 && (
-                <Card
-                  title="Distribution de la charge de jurys — Top 15 enseignants"
-                  subtitle={`Affichage des 15 enseignants les plus mobilisés sur ${schedule.workload_distribution.length} membres éligibles`}
-                >
+                <Card title="Charge de jurys (Top 15)">
                   <div className="h-64">
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart
@@ -1511,7 +1790,7 @@ export const AdminDashboard: React.FC = () => {
 
               {/* Recent Optimization Jobs */}
               {jobs.length > 0 && (
-                <Card title="Historique des tâches d'optimisation (OptimizationJobs)">
+                <Card title="Historique des planifications">
                   <div className="overflow-x-auto">
                     <table className="w-full text-left text-xs">
                       <thead>
@@ -1549,10 +1828,7 @@ export const AdminDashboard: React.FC = () => {
           {activeTab === 'allocation' && (
             <div className="space-y-5">
               <div className="grid gap-5 lg:grid-cols-2">
-                <Card
-                  title="Configuration des pondérations du Matching IA"
-                  subtitle="Les poids sont normalisés automatiquement afin de totaliser 100%."
-                >
+                <Card title="Pondérations du Matching IA">
                   <form onSubmit={handleSaveWeights} className="space-y-3">
                     <div className="grid grid-cols-2 gap-3">
                       <div>
@@ -1613,17 +1889,16 @@ export const AdminDashboard: React.FC = () => {
                       </div>
                     </div>
                     <Button type="submit" size="sm">
-                      Enregistrer les pondérations
+                      Enregistrer
                     </Button>
                   </form>
                 </Card>
 
                 <Card
-                  title="Évaluation objective du moteur de recommandation"
-                  subtitle="Comparaison mesurée sur 8 cas de référence (Precision@3, Recall@3, HitRate@3, NDCG@3)."
+                  title="Évaluation du moteur IA"
                   actions={
                     <Button size="sm" variant="secondary" disabled={evalLoading} onClick={handleRunEval}>
-                      {evalLoading ? 'Calcul...' : "Lancer l'évaluation"}
+                      {evalLoading ? 'Calcul...' : 'Évaluer'}
                     </Button>
                   }
                 >
@@ -1654,19 +1929,18 @@ export const AdminDashboard: React.FC = () => {
                     </div>
                   ) : (
                     <p className="text-xs text-slate-500">
-                      Cliquez sur « Lancer l&apos;évaluation » pour mesurer les métriques en temps réel sur les profils enseignants actuels.
+                      Cliquez sur « Évaluer » pour mesurer Precision@3, Recall@3 et NDCG@3.
                     </p>
                   )}
                 </Card>
               </div>
 
               <Card
-                title="Allocation Intelligente Étudiants–Encadrants"
-                subtitle="Prévisualise une répartition optimale des projets sans encadrant selon l'analyse des compétences et la charge d'encadrement, sans jamais écraser les accords déjà confirmés."
+                title="Allocation Étudiants–Encadrants"
                 actions={
                   <Button disabled={allocLoading} onClick={handlePreviewGlobalAllocation}>
                     <Sparkles className="h-4 w-4" />
-                    {allocLoading ? 'Analyse en cours...' : 'Simuler une allocation intelligente'}
+                    {allocLoading ? 'Analyse...' : 'Simuler l’allocation'}
                   </Button>
                 }
               >
@@ -1734,12 +2008,29 @@ export const AdminDashboard: React.FC = () => {
             </div>
           )}
 
-          {/* TAB 6: EVALUATION RUBRIC & FINAL GRADE APPROVAL (HEAD OF DEPARTMENT / ADMIN) */}
+          {/* TAB 6: EVALUATION RUBRIC & FINAL GRADE APPROVAL */}
           {activeTab === 'evaluations' && (
             <div className="space-y-5">
               <Card
-                title="Grille officielle d'évaluation des soutenances (Configurable — Total 100%)"
-                subtitle="L'IA ne décide jamais de la note : les membres du jury saisissent les critères et le système calcule le score pondéré officiel."
+                title={`Grille d'évaluation ${rubricLevel === 'L3' ? 'Licence 3' : 'Master 2'} (100%)`}
+                actions={
+                  <div className="inline-flex rounded-[5px] border border-[#D8DEE6] bg-[#F1F5F9] p-0.5 text-xs">
+                    {(['L3', 'M2'] as const).map((lvl) => (
+                      <button
+                        key={lvl}
+                        type="button"
+                        onClick={() => handleSwitchRubricLevel(lvl)}
+                        className={`rounded px-2.5 py-1 font-semibold transition-colors ${
+                          rubricLevel === lvl
+                            ? 'bg-[#374A67] text-white'
+                            : 'text-[#374A67] hover:bg-white'
+                        }`}
+                      >
+                        {lvl === 'L3' ? 'Licence 3' : 'Master 2'}
+                      </button>
+                    ))}
+                  </div>
+                }
               >
                 <form onSubmit={handleSaveRubric} className="space-y-3">
                   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -1781,17 +2072,16 @@ export const AdminDashboard: React.FC = () => {
               </Card>
 
               <Card
-                title={`Suivi des évaluations & Approbation des résultats (${allEvaluations.length})`}
-                subtitle="Validation finale par l'administration / Chef de département avant publication aux étudiants."
+                title={`Évaluations & Validation (${allEvaluations.length})`}
                 actions={
                   <Button
                     size="sm"
                     variant="secondary"
                     onClick={() =>
-                      handleDownloadCsv('/reporting/grades.csv', 'pv_notes_soutenances_pfe.csv')
+                      handleDownloadCsv('/reporting/grades.xlsx', 'pv_notes_soutenances_pfe.xlsx')
                     }
                   >
-                    <Download className="h-3.5 w-3.5" /> Exporter PV Notes (CSV)
+                    <Download className="h-3.5 w-3.5" /> Exporter PV Notes
                   </Button>
                 }
               >
@@ -1817,7 +2107,14 @@ export const AdminDashboard: React.FC = () => {
                         {allEvaluations.map((ev, idx) => (
                           <tr key={ev.project_id} className={idx % 2 === 0 ? 'bg-[#EFEFEF]' : 'bg-white'}>
                             <td className="p-3">
-                              <div className="font-semibold text-[#2C4B7C]">{ev.project_title}</div>
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="font-semibold text-[#2C4B7C]">{ev.project_title}</span>
+                                {ev.academic_level && (
+                                  <Badge variant={ev.academic_level === 'L3' ? 'amber' : 'navy'}>
+                                    {ev.academic_level}
+                                  </Badge>
+                                )}
+                              </div>
                               <div className="text-[11px] text-slate-600">{ev.student_name}</div>
                             </td>
                             <td className="p-3 whitespace-nowrap">
@@ -1849,11 +2146,23 @@ export const AdminDashboard: React.FC = () => {
                               )}
                             </td>
                             <td className="p-3">
-                              <Badge variant={statusBadgeVariant(ev.result_status)}>
+                              <Badge
+                                variant={
+                                  ev.result_status === 'APPROVED'
+                                    ? 'green'
+                                    : ev.result_status === 'PRESIDENT_VERIFIED'
+                                    ? 'teal'
+                                    : statusBadgeVariant(ev.result_status)
+                                }
+                              >
                                 {ev.result_status === 'APPROVED'
                                   ? 'Publié & Validé'
+                                  : ev.result_status === 'PRESIDENT_VERIFIED'
+                                  ? 'Vérifié Président ✓'
                                   : ev.result_status === 'DRAFT'
-                                  ? 'Prêt pour validation'
+                                  ? ev.has_president
+                                    ? 'Attente Président'
+                                    : 'Prêt validation'
                                   : 'En attente'}
                               </Badge>
                             </td>
@@ -1877,15 +2186,7 @@ export const AdminDashboard: React.FC = () => {
               </Card>
 
               {/* Evaluation & Grade Audit History */}
-              <Card
-                title={`Historique des modifications — Notes & Grille (${gradeAuditLogs.length})`}
-                subtitle="Traçabilité complète (Audit Log) : le responsable du département ne peut jamais modifier silencieusement la note d'un enseignant."
-                actions={
-                  <Badge variant="navy">
-                    <History className="mr-1 h-3 w-3" /> Audit immuable actif
-                  </Badge>
-                }
-              >
+              <Card title={`Historique des notes (${gradeAuditLogs.length})`}>
                 {gradeAuditLogs.length === 0 ? (
                   <EmptyState
                     title="Aucune modification enregistrée sur les évaluations"
@@ -1940,171 +2241,461 @@ export const AdminDashboard: React.FC = () => {
             </div>
           )}
 
-          {/* TAB: RAPPORTS (PILOTAGE -> OFFICIAL EXPORTS & CSV INTEGRATION) */}
+          {/* TAB: DOCUMENTS & DONNÉES (EXPORTS + IMPORT PREVIEW + LIBRARY/ARCHIVE) */}
           {activeTab === 'reports' && (
             <div className="space-y-5">
-              <Card
-                title="Exports officiels du département (Format CSV / Excel)"
-                subtitle="Téléchargez instantanément les documents prêts pour l'affichage départemental et les procès-verbaux."
-              >
-                <div className="grid gap-4 md:grid-cols-3">
-                  <div className="rounded-[6px] border border-[#D8DEE6] bg-[#F8FAFC] p-4 flex flex-col justify-between gap-3">
-                    <div>
-                      <div className="text-sm font-bold text-[#2C4B7C]">Planning des Soutenances</div>
-                      <p className="mt-1 text-xs text-slate-600">
-                        Dates, créneaux horaires, salles, projets, étudiants, encadrants et commissions de jury.
-                      </p>
-                    </div>
-                    <Button
-                      size="sm"
-                      onClick={() =>
-                        handleDownloadCsv('/reporting/schedule.csv', 'planning_soutenances_pfe.csv')
-                      }
-                    >
-                      <Download className="h-3.5 w-3.5" /> Télécharger le planning (CSV)
-                    </Button>
-                  </div>
+              <div className="flex flex-wrap gap-2 border-b border-[#D8DEE6] pb-3">
+                {[
+                  { id: 'exports', label: 'Exports' },
+                  { id: 'import', label: 'Import Excel / CSV' },
+                  { id: 'documents', label: `Documents & Archives (${deptDocs.length})` },
+                ].map((st) => (
+                  <button
+                    key={st.id}
+                    type="button"
+                    onClick={() => setReportsSubTab(st.id as 'exports' | 'import' | 'documents')}
+                    className={`rounded-[5px] px-3.5 py-2 text-xs font-semibold transition-colors ${
+                      reportsSubTab === st.id
+                        ? 'bg-[#374A67] text-white shadow-sm'
+                        : 'border border-[#D8DEE6] bg-white text-[#374A67] hover:bg-slate-50'
+                    }`}
+                  >
+                    {st.label}
+                  </button>
+                ))}
+              </div>
 
-                  <div className="rounded-[6px] border border-[#D8DEE6] bg-[#F8FAFC] p-4 flex flex-col justify-between gap-3">
-                    <div>
-                      <div className="text-sm font-bold text-[#2C4B7C]">Synthèse des Encadrements</div>
-                      <p className="mt-1 text-xs text-slate-600">
-                        Répartition des charges d&apos;encadrement et de jurys par enseignant, spécialités et disponibilités.
-                      </p>
+              {reportsSubTab === 'exports' && (
+                <Card title="Exports du département">
+                  <div className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-4 rounded-[6px] border border-[#B6D4FE] bg-[#EFF6FF]/60 p-4">
+                      <div>
+                        <div className="font-bold text-sm text-[#2C4B7C]">
+                          Projets PFE (L3 &amp; M2) + Charge enseignants
+                        </div>
+                        <div className="mt-0.5 text-xs text-slate-600">
+                          {projects.length} projets · {professors.length} enseignants
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          onClick={() =>
+                            handleDownloadCsv(
+                              '/reporting/all-projects-complete.xlsx?level=ALL',
+                              'etat_projets_pfe_complet_L3_M2.xlsx'
+                            )
+                          }
+                        >
+                          <Download className="h-4 w-4" /> Tout exporter (L3 + M2)
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() =>
+                            handleDownloadCsv(
+                              '/reporting/all-projects-complete.xlsx?level=L3',
+                              'etat_projets_pfe_L3.xlsx'
+                            )
+                          }
+                        >
+                          <Download className="h-3.5 w-3.5" /> Licence 3
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() =>
+                            handleDownloadCsv(
+                              '/reporting/all-projects-complete.xlsx?level=M2',
+                              'etat_projets_pfe_M2.xlsx'
+                            )
+                          }
+                        >
+                          <Download className="h-3.5 w-3.5" /> Master 2
+                        </Button>
+                      </div>
                     </div>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={() =>
-                        handleDownloadCsv(
-                          '/reporting/supervision-summary.csv',
-                          'synthese_encadrements_pfe.csv'
-                        )
-                      }
-                    >
-                      <Download className="h-3.5 w-3.5" /> Exporter la synthèse (CSV)
-                    </Button>
-                  </div>
 
-                  <div className="rounded-[6px] border border-[#D8DEE6] bg-[#F8FAFC] p-4 flex flex-col justify-between gap-3">
-                    <div>
-                      <div className="text-sm font-bold text-[#2C4B7C]">Procès-Verbal des Notes</div>
-                      <p className="mt-1 text-xs text-slate-600">
-                        Notes moyennes pondérées, mentions officielles et statut de validation départementale.
-                      </p>
+                    <div className="grid gap-4 md:grid-cols-2">
+                      <div className="rounded-[6px] border border-[#D8DEE6] bg-[#F8FAFC] p-4 flex items-center justify-between gap-3">
+                        <div>
+                          <div className="text-sm font-bold text-[#2C4B7C]">Planning des soutenances</div>
+                          <div className="mt-0.5 text-xs text-slate-600">
+                            Dates, salles, projets et jurys
+                          </div>
+                        </div>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() =>
+                            handleDownloadCsv('/reporting/schedule.xlsx', 'planning_soutenances_pfe.xlsx')
+                          }
+                        >
+                          <Download className="h-3.5 w-3.5" /> Télécharger
+                        </Button>
+                      </div>
+
+                      <div className="rounded-[6px] border border-[#D8DEE6] bg-[#F8FAFC] p-4 flex items-center justify-between gap-3">
+                        <div>
+                          <div className="text-sm font-bold text-[#2C4B7C]">Procès-verbal des notes</div>
+                          <div className="mt-0.5 text-xs text-slate-600">
+                            Notes finales, mentions et validation
+                          </div>
+                        </div>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() =>
+                            handleDownloadCsv('/reporting/grades.xlsx', 'pv_notes_soutenances_pfe.xlsx')
+                          }
+                        >
+                          <Download className="h-3.5 w-3.5" /> Télécharger
+                        </Button>
+                      </div>
                     </div>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={() =>
-                        handleDownloadCsv('/reporting/grades.csv', 'pv_notes_soutenances_pfe.csv')
-                      }
-                    >
-                      <Download className="h-3.5 w-3.5" /> Exporter le PV Notes (CSV)
-                    </Button>
                   </div>
-                </div>
-              </Card>
+                </Card>
+              )}
 
-              <Card
-                title="Importation directe depuis Excel / CSV (Sans refonte)"
-                subtitle="Importez en un clic les listes officielles du département (sujets, promotions étudiantes ou enseignants)."
-              >
-                <div className="grid gap-4 md:grid-cols-3">
-                  <div className="rounded-[6px] border border-[#D8DEE6] bg-[#F8FAFC] p-4 text-xs space-y-2.5">
-                    <div className="font-bold text-[#2C4B7C]">1. Sujets PFE (.csv)</div>
-                    <p className="text-slate-600">
-                      Séparateur <code>;</code> ou <code>,</code>, UTF-8, doublons ignorés automatiquement.
-                    </p>
-                    <div className="flex flex-wrap gap-2">
-                      <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-[5px] bg-[#0D6EFD] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#0B5ED7]">
+              {reportsSubTab === 'import' && (
+                <div className="space-y-5">
+                  <Card title="Importer un fichier Excel ou CSV">
+                    <div className="flex flex-wrap items-end gap-3">
+                      <div className="min-w-[200px]">
+                        <label className="label-field">Type de données</label>
+                        <select
+                          value={importKind}
+                          onChange={(e) => {
+                            setImportKind(e.target.value as 'students' | 'professors' | 'topics' | 'rooms');
+                            setImportPreview(null);
+                          }}
+                          className="input-field"
+                        >
+                          <option value="students">Étudiants (L3 / M2)</option>
+                          <option value="professors">Enseignants</option>
+                          <option value="topics">Sujets PFE</option>
+                          <option value="rooms">Salles de soutenance</option>
+                        </select>
+                      </div>
+
+                      <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-[5px] bg-[#0D6EFD] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0B5ED7]">
                         <Upload className="h-3.5 w-3.5" />
-                        {importingCsv ? 'Import...' : 'Importer Sujets'}
+                        {previewingImport ? 'Analyse...' : 'Choisir un fichier (.xlsx / .csv)'}
                         <input
                           type="file"
-                          accept=".csv,text/csv"
-                          disabled={importingCsv}
-                          onChange={(e) => handleImportCsvFile('topics', e)}
+                          accept=".xlsx,.xlsm,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                          disabled={previewingImport}
+                          onChange={handlePreviewImportFile}
                           className="hidden"
                         />
                       </label>
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() =>
-                          handleDownloadCsv('/reporting/templates/topics.csv', 'modele_import_sujets_pfe.csv')
-                        }
-                      >
-                        <Download className="h-3.5 w-3.5" /> Modèle
-                      </Button>
-                    </div>
-                  </div>
 
-                  <div className="rounded-[6px] border border-[#D8DEE6] bg-[#F8FAFC] p-4 text-xs space-y-2.5">
-                    <div className="font-bold text-[#2C4B7C]">2. Étudiants (.csv)</div>
-                    <p className="text-slate-600">
-                      Importez une promotion L3 / M2 complète avec spécialités et compétences.
-                    </p>
-                    <div className="flex flex-wrap gap-2">
-                      <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-[5px] bg-[#374A67] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#2C3E57]">
-                        <Upload className="h-3.5 w-3.5" />
-                        {importingCsv ? 'Import...' : 'Importer Étudiants'}
-                        <input
-                          type="file"
-                          accept=".csv,text/csv"
-                          disabled={importingCsv}
-                          onChange={(e) => handleImportCsvFile('students', e)}
-                          className="hidden"
-                        />
-                      </label>
                       <Button
                         size="sm"
                         variant="secondary"
                         onClick={() =>
                           handleDownloadCsv(
-                            '/reporting/templates/students.csv',
-                            'modele_import_etudiants_pfe.csv'
+                            `/reporting/templates/${importKind}.xlsx`,
+                            `modele_import_${importKind}.xlsx`
                           )
                         }
                       >
-                        <Download className="h-3.5 w-3.5" /> Modèle
+                        <Download className="h-3.5 w-3.5" /> Télécharger le modèle
                       </Button>
                     </div>
-                  </div>
+                  </Card>
 
-                  <div className="rounded-[6px] border border-[#D8DEE6] bg-[#F8FAFC] p-4 text-xs space-y-2.5">
-                    <div className="font-bold text-[#2C4B7C]">3. Enseignants (.csv)</div>
-                    <p className="text-slate-600">
-                      Grades, spécialisations, domaines d&apos;expertise et capacités d&apos;encadrement / jury.
-                    </p>
-                    <div className="flex flex-wrap gap-2">
-                      <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-[5px] bg-[#1E6E43] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#165534]">
-                        <Upload className="h-3.5 w-3.5" />
-                        {importingCsv ? 'Import...' : 'Importer Enseignants'}
-                        <input
-                          type="file"
-                          accept=".csv,text/csv"
-                          disabled={importingCsv}
-                          onChange={(e) => handleImportCsvFile('professors', e)}
-                          className="hidden"
-                        />
-                      </label>
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() =>
-                          handleDownloadCsv(
-                            '/reporting/templates/professors.csv',
-                            'modele_import_enseignants_pfe.csv'
-                          )
-                        }
-                      >
-                        <Download className="h-3.5 w-3.5" /> Modèle
-                      </Button>
-                    </div>
-                  </div>
+                  {importPreview && (
+                    <Card
+                      title={`Aperçu avant import — ${importPreview.filename}`}
+                      actions={
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge variant="green">Valides : {importPreview.valid_count}</Badge>
+                          <Badge variant="amber">Doublons : {importPreview.duplicate_count}</Badge>
+                          {importPreview.error_count > 0 && (
+                            <Badge variant="red">Erreurs : {importPreview.error_count}</Badge>
+                          )}
+                        </div>
+                      }
+                    >
+                      <div className="space-y-4">
+                        <div className="overflow-x-auto rounded-[4px] border border-[#D8DEE6]">
+                          <table className="w-full border-collapse text-left text-xs">
+                            <thead>
+                              <tr className="univ-table-head text-white">
+                                <th className="p-2.5 w-16">Ligne</th>
+                                <th className="p-2.5 w-28">État</th>
+                                <th className="p-2.5">Données détectées</th>
+                                <th className="p-2.5">Diagnostic</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-[#D8DEE6]">
+                              {importPreview.rows.slice(0, 60).map((row) => (
+                                <tr
+                                  key={row.row_number}
+                                  className={
+                                    row.status === 'ERROR'
+                                      ? 'bg-red-50/50'
+                                      : row.status === 'DUPLICATE'
+                                      ? 'bg-amber-50/50'
+                                      : 'bg-white'
+                                  }
+                                >
+                                  <td className="p-2.5 font-mono text-slate-500">#{row.row_number}</td>
+                                  <td className="p-2.5">
+                                    <Badge
+                                      variant={
+                                        row.status === 'VALID'
+                                          ? 'green'
+                                          : row.status === 'DUPLICATE'
+                                          ? 'amber'
+                                          : 'red'
+                                      }
+                                    >
+                                      {row.status === 'VALID'
+                                        ? 'Valide'
+                                        : row.status === 'DUPLICATE'
+                                        ? 'Doublon'
+                                        : 'Erreur'}
+                                    </Badge>
+                                  </td>
+                                  <td className="p-2.5 text-[#223247]">
+                                    {importPreview.kind === 'students' && (
+                                      <span>
+                                        <strong>{row.normalized.full_name || '—'}</strong> ·{' '}
+                                        {row.normalized.student_number || '—'} ·{' '}
+                                        {row.normalized.email || '—'} · {row.normalized.specialization}
+                                      </span>
+                                    )}
+                                    {importPreview.kind === 'professors' && (
+                                      <span>
+                                        <strong>{row.normalized.full_name || '—'}</strong> ·{' '}
+                                        {row.normalized.email || '—'} ·{' '}
+                                        {row.normalized.academic_specialization}
+                                      </span>
+                                    )}
+                                    {importPreview.kind === 'topics' && (
+                                      <span>
+                                        <strong>{row.normalized.title || '—'}</strong> ·{' '}
+                                        {row.normalized.domain}
+                                      </span>
+                                    )}
+                                    {importPreview.kind === 'rooms' && (
+                                      <span>
+                                        <strong>{row.normalized.name || '—'}</strong> · Capacité{' '}
+                                        {row.normalized.capacity} · {row.normalized.location}
+                                      </span>
+                                    )}
+                                  </td>
+                                  <td className="p-2.5 text-slate-600">{row.message}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-end gap-2">
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            disabled={confirmingImport}
+                            onClick={() => setImportPreview(null)}
+                          >
+                            Annuler
+                          </Button>
+                          <Button
+                            disabled={confirmingImport || importPreview.valid_count === 0}
+                            onClick={handleConfirmImport}
+                          >
+                            {confirmingImport
+                              ? 'Importation...'
+                              : `Confirmer l'import (${importPreview.valid_count})`}
+                          </Button>
+                        </div>
+                      </div>
+                    </Card>
+                  )}
                 </div>
-              </Card>
+              )}
+
+              {reportsSubTab === 'documents' && (
+                <div className="space-y-5">
+                  <Card title="Publier un document ou une archive">
+                    <form onSubmit={handleUploadDeptDoc} className="grid gap-3 sm:grid-cols-12 items-end">
+                      <div className="sm:col-span-4">
+                        <label className="label-field">Titre *</label>
+                        <input
+                          required
+                          minLength={3}
+                          value={newDocTitle}
+                          onChange={(e) => setNewDocTitle(e.target.value)}
+                          placeholder="Ex. Guide PFE 2026/2027"
+                          className="input-field"
+                        />
+                      </div>
+                      <div className="sm:col-span-3">
+                        <label className="label-field">Catégorie</label>
+                        <select
+                          value={newDocCat}
+                          onChange={(e) => setNewDocCat(e.target.value)}
+                          className="input-field"
+                        >
+                          <option value="ACADEMIC_GUIDE">Guide PFE</option>
+                          <option value="REGULATION">Règlement</option>
+                          <option value="TEMPLATE">Modèle officiel</option>
+                          <option value="DEFENSE_DOC">Soutenance</option>
+                          <option value="EVALUATION_FORM">Grille / PV</option>
+                          <option value="ARCHIVE">Archive académique</option>
+                        </select>
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label className="label-field">Année</label>
+                        <input
+                          value={newDocYear}
+                          onChange={(e) => setNewDocYear(e.target.value)}
+                          placeholder="2026/2027"
+                          className="input-field"
+                        />
+                      </div>
+                      <div className="sm:col-span-3">
+                        <label className="label-field">Accès</label>
+                        <select
+                          value={newDocVis}
+                          onChange={(e) =>
+                            setNewDocVis(
+                              e.target.value as 'ALL_USERS' | 'PROFESSORS_ONLY' | 'ADMIN_ONLY'
+                            )
+                          }
+                          className="input-field"
+                        >
+                          <option value="ALL_USERS">Étudiants &amp; Enseignants</option>
+                          <option value="PROFESSORS_ONLY">Enseignants &amp; Admin</option>
+                          <option value="ADMIN_ONLY">Administration uniquement</option>
+                        </select>
+                      </div>
+                      <div className="sm:col-span-9">
+                        <label className="label-field">Fichier (PDF, DOCX, XLSX, CSV) *</label>
+                        <input
+                          key={docInputKey}
+                          type="file"
+                          required
+                          accept=".pdf,.docx,.doc,.xlsx,.xls,.csv,.pptx,.txt"
+                          onChange={(e) => setNewDocFile(e.target.files?.[0] || null)}
+                          className="input-field py-1.5 text-xs file:mr-2 file:rounded file:border-0 file:bg-[#EFF6FF] file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-[#0D6EFD]"
+                        />
+                      </div>
+                      <div className="sm:col-span-3">
+                        <Button type="submit" disabled={uploadingDeptDoc} className="w-full">
+                          <Upload className="h-3.5 w-3.5" />
+                          {uploadingDeptDoc ? 'Envoi...' : 'Publier'}
+                        </Button>
+                      </div>
+                    </form>
+                  </Card>
+
+                  <Card
+                    title={`Bibliothèque & Archives (${deptDocs.filter((d) => docFilterCat === 'ALL' || d.category === docFilterCat).length})`}
+                    actions={
+                      <select
+                        aria-label="Filtrer par catégorie"
+                        value={docFilterCat}
+                        onChange={(e) => setDocFilterCat(e.target.value)}
+                        className="input-field w-auto text-xs py-1.5"
+                      >
+                        <option value="ALL">Toutes les catégories</option>
+                        <option value="ACADEMIC_GUIDE">Guide PFE</option>
+                        <option value="REGULATION">Règlement</option>
+                        <option value="TEMPLATE">Modèle officiel</option>
+                        <option value="DEFENSE_DOC">Soutenance</option>
+                        <option value="EVALUATION_FORM">Grille / PV</option>
+                        <option value="ARCHIVE">Archive académique</option>
+                      </select>
+                    }
+                  >
+                    {deptDocs.filter((d) => docFilterCat === 'ALL' || d.category === docFilterCat).length === 0 ? (
+                      <EmptyState
+                        title="Aucun document dans cette catégorie"
+                        description="Publiez un guide, modèle ou document d'archive ci-dessus."
+                      />
+                    ) : (
+                      <div className="overflow-x-auto rounded-[4px] border border-[#D8DEE6]">
+                        <table className="w-full border-collapse text-left text-xs">
+                          <thead>
+                            <tr className="univ-table-head text-white">
+                              <th className="p-2.5">Document</th>
+                              <th className="p-2.5">Catégorie &amp; Année</th>
+                              <th className="p-2.5">Accès</th>
+                              <th className="p-2.5">Publié par</th>
+                              <th className="p-2.5 text-right">Actions</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-[#D8DEE6]">
+                            {deptDocs
+                              .filter((d) => docFilterCat === 'ALL' || d.category === docFilterCat)
+                              .map((doc, idx) => (
+                                <tr key={doc.id} className={idx % 2 === 0 ? 'bg-[#EFEFEF]/50' : 'bg-white'}>
+                                  <td className="p-2.5">
+                                    <div className="flex items-center gap-1.5">
+                                      <span className="font-semibold text-[#2C4B7C]">{doc.title}</span>
+                                      <Badge variant="navy">v{doc.version_number}</Badge>
+                                    </div>
+                                    <div className="text-[11px] text-slate-500">
+                                      {doc.file_name} · {formatBytes(doc.file_size_bytes)}
+                                    </div>
+                                  </td>
+                                  <td className="p-2.5 whitespace-nowrap">
+                                    <Badge variant="teal">{doc.category_label}</Badge>
+                                    <div className="mt-1 text-[11px] text-slate-500">{doc.academic_year}</div>
+                                  </td>
+                                  <td className="p-2.5">
+                                    <select
+                                      aria-label={`Visibilité de ${doc.title}`}
+                                      value={doc.visibility}
+                                      onChange={(e) =>
+                                        handleChangeDeptDocVis(
+                                          doc.id,
+                                          e.target.value as 'ALL_USERS' | 'PROFESSORS_ONLY' | 'ADMIN_ONLY'
+                                        )
+                                      }
+                                      className="input-field py-1 text-[11px] max-w-[180px]"
+                                    >
+                                      <option value="ALL_USERS">Étudiants &amp; Enseignants</option>
+                                      <option value="PROFESSORS_ONLY">Enseignants &amp; Admin</option>
+                                      <option value="ADMIN_ONLY">Admin uniquement</option>
+                                    </select>
+                                  </td>
+                                  <td className="p-2.5 text-slate-600 whitespace-nowrap">
+                                    <div>{doc.uploaded_by_name}</div>
+                                    <div className="text-[11px] text-slate-400">
+                                      {new Date(doc.created_at).toLocaleDateString('fr-FR')}
+                                    </div>
+                                  </td>
+                                  <td className="p-2.5 text-right whitespace-nowrap">
+                                    <div className="inline-flex items-center gap-1.5">
+                                      <Button
+                                        size="sm"
+                                        variant="secondary"
+                                        onClick={() => downloadDepartmentDoc(doc)}
+                                      >
+                                        <Download className="h-3.5 w-3.5" />
+                                      </Button>
+                                      <Button
+                                        size="sm"
+                                        variant="ghost"
+                                        onClick={() => handleDeleteDeptDoc(doc.id)}
+                                      >
+                                        <Trash2 className="h-3.5 w-3.5 text-red-600" />
+                                      </Button>
+                                    </div>
+                                  </td>
+                                </tr>
+                              ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </Card>
+                </div>
+              )}
             </div>
           )}
 
@@ -2112,10 +2703,7 @@ export const AdminDashboard: React.FC = () => {
           {activeTab === 'settings' && (
             <div className="grid gap-5 lg:grid-cols-12">
               <div className="lg:col-span-8">
-                <Card
-                  title="Paramètres Académiques Configurables"
-                  subtitle="Définissez librement les règles propres à votre département et à la campagne PFE en cours. Toute modification est journalisée."
-                >
+                <Card title="Paramètres académiques">
                   <form onSubmit={handleSaveAcademicSettings} className="space-y-4">
                     <div className="grid gap-4 sm:grid-cols-2">
                       <div>
@@ -2315,31 +2903,125 @@ export const AdminDashboard: React.FC = () => {
                   </dl>
                 </Card>
               </div>
+
+              {/* Official PFE Campaign Calendar Editor (Start & End Dates per Phase & Level) */}
+              <div className="lg:col-span-12">
+                <Card
+                  title={`Calendrier PFE — ${calendarLevel === 'L3' ? 'Licence 3' : 'Master 2'}`}
+                  actions={
+                    <div className="flex flex-wrap items-center gap-2">
+                      {enforceDeadlines && <Badge variant="amber">Mode strict</Badge>}
+                      <div className="inline-flex rounded-[5px] border border-[#D8DEE6] bg-[#F1F5F9] p-0.5 text-xs">
+                        {(['L3', 'M2'] as const).map((lvl) => (
+                          <button
+                            key={lvl}
+                            type="button"
+                            onClick={() => handleSwitchCalendarLevel(lvl)}
+                            className={`rounded px-2.5 py-1 font-semibold transition-colors ${
+                              calendarLevel === lvl
+                                ? 'bg-[#374A67] text-white'
+                                : 'text-[#374A67] hover:bg-white'
+                            }`}
+                          >
+                            {lvl === 'L3' ? 'Licence 3' : 'Master 2'}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  }
+                >
+                  <form onSubmit={handleSaveCalendar} className="space-y-4">
+                    <div className="overflow-x-auto rounded-[5px] border border-[#D8DEE6]">
+                      <table className="w-full border-collapse text-left text-xs">
+                        <thead>
+                          <tr className="univ-table-head text-white">
+                            <th className="p-3">Phase</th>
+                            <th className="p-3 w-44">Début</th>
+                            <th className="p-3 w-44">Fin</th>
+                            <th className="p-3 w-36 text-center">État</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#D8DEE6]">
+                          {calendarPhases.map((ph, idx) => (
+                            <tr key={ph.key} className={idx % 2 === 0 ? 'bg-[#EFEFEF]/50' : 'bg-white'}>
+                              <td className="p-3 font-semibold text-[#2C4B7C]">
+                                {idx + 1}. {ph.label}
+                              </td>
+                              <td className="p-3">
+                                <input
+                                  type="date"
+                                  required
+                                  value={ph.start_date}
+                                  onChange={(e) => {
+                                    const next = [...calendarPhases];
+                                    next[idx] = { ...next[idx], start_date: e.target.value };
+                                    setCalendarPhases(next);
+                                  }}
+                                  className="input-field text-xs"
+                                />
+                              </td>
+                              <td className="p-3">
+                                <input
+                                  type="date"
+                                  required
+                                  value={ph.end_date}
+                                  onChange={(e) => {
+                                    const next = [...calendarPhases];
+                                    next[idx] = { ...next[idx], end_date: e.target.value };
+                                    setCalendarPhases(next);
+                                  }}
+                                  className="input-field text-xs"
+                                />
+                              </td>
+                              <td className="p-3 text-center">
+                                <Badge
+                                  variant={
+                                    ph.status === 'OPEN'
+                                      ? 'green'
+                                      : ph.status === 'CLOSED'
+                                      ? 'red'
+                                      : 'teal'
+                                  }
+                                >
+                                  {ph.status === 'OPEN'
+                                    ? `Ouverte (J-${ph.days_remaining})`
+                                    : ph.status === 'CLOSED'
+                                    ? 'Clôturée'
+                                    : `Dans ${ph.days_until_start} j`}
+                                </Badge>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-[5px] border border-[#D8DEE6] bg-[#F8FAFC] p-3.5">
+                      <label className="flex items-center gap-2.5 text-xs font-medium text-[#223247] cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={enforceDeadlines}
+                          onChange={(e) => setEnforceDeadlines(e.target.checked)}
+                          className="h-4 w-4 accent-[#0D6EFD]"
+                        />
+                        <span>
+                          <strong>Mode strict :</strong> bloquer les actions hors période
+                        </span>
+                      </label>
+                      <Button type="submit" disabled={savingCalendar}>
+                        {savingCalendar ? 'Enregistrement...' : 'Enregistrer le calendrier'}
+                      </Button>
+                    </div>
+                  </form>
+                </Card>
+              </div>
             </div>
           )}
 
-          {/* TAB: RÈGLES & PERMISSIONS (RBAC MATRIX + GLOBAL AUDIT LOG) */}
+          {/* TAB: RÈGLES & PERMISSIONS */}
           {activeTab === 'permissions' && (
             <div className="space-y-5">
-              <div className="flex items-start gap-3 rounded-[6px] border border-[#B6D4FE] border-l-4 border-l-[#0D6EFD] bg-[#EFF6FF] p-4 text-xs text-[#1E3A5F]">
-                <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[#0D6EFD]" />
-                <div>
-                  <div className="font-bold text-[#2C4B7C]">
-                    Principe d&apos;intégrité académique &amp; traçabilité stricte
-                  </div>
-                  <p className="mt-1 leading-relaxed">
-                    Le responsable du département supervise et valide le cycle PFE sans jamais pouvoir
-                    modifier silencieusement la note saisie par un enseignant du jury ni interférer dans
-                    les tâches pédagogiques quotidiennes. Toute action sensible (validation de résultat,
-                    changement de paramètres ou de grille) est horodatée dans le journal d&apos;audit.
-                  </p>
-                </div>
-              </div>
-
-              <Card
-                title="Matrice officielle des responsabilités et permissions (RBAC)"
-                subtitle="Séparation stricte entre Étudiant, Enseignant et Responsable du département."
-              >
+              <Card title="Matrice des permissions">
                 <div className="overflow-x-auto rounded-[4px] border border-[#D8DEE6]">
                   <table className="w-full border-collapse text-left text-xs">
                     <thead>
@@ -2373,8 +3055,27 @@ export const AdminDashboard: React.FC = () => {
               </Card>
 
               <Card
-                title={`Journal d'Audit Global du Département (${auditLogs.length} dernières actions)`}
-                subtitle="Historique vérifiable des décisions, validations, affectations et changements de configuration."
+                title={`Journal d'audit — Append-Only (${auditLogs.length})`}
+                actions={
+                  <div className="flex flex-wrap items-center gap-2">
+                    {auditIntegrity && (
+                      <Badge variant={auditIntegrity.is_valid ? 'green' : 'red'}>
+                        {auditIntegrity.is_valid
+                          ? `Intègre (${auditIntegrity.verified_entries}/${auditIntegrity.total_entries})`
+                          : 'Anomalie détectée'}
+                      </Badge>
+                    )}
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={verifyingAudit}
+                      onClick={handleVerifyAuditIntegrity}
+                    >
+                      <ShieldCheck className="h-3.5 w-3.5" />
+                      {verifyingAudit ? 'Vérification...' : "Vérifier l'intégrité (SHA-256)"}
+                    </Button>
+                  </div>
+                }
               >
                 {auditLogs.length === 0 ? (
                   <EmptyState
@@ -2390,6 +3091,7 @@ export const AdminDashboard: React.FC = () => {
                           <th className="p-2.5">Utilisateur</th>
                           <th className="p-2.5">Action</th>
                           <th className="p-2.5">Entité</th>
+                          <th className="p-2.5">SHA-256</th>
                           <th className="p-2.5">Détails</th>
                         </tr>
                       </thead>
@@ -2408,6 +3110,9 @@ export const AdminDashboard: React.FC = () => {
                             <td className="p-2.5 text-slate-600">
                               {log.entity_type}
                               {log.entity_id ? ` #${log.entity_id}` : ''}
+                            </td>
+                            <td className="p-2.5 font-mono text-[10px] text-emerald-700 whitespace-nowrap">
+                              {log.entry_hash || '—'}
                             </td>
                             <td className="p-2.5 font-mono text-[11px] text-slate-500 max-w-md truncate">
                               {log.details ? JSON.stringify(log.details) : '—'}

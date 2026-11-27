@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { ArrowRight, GraduationCap, Shield, Users } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, GraduationCap, Shield, Users } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { extractErrorMessage } from '../api/client';
 import { t } from '../i18n/fr';
@@ -21,6 +21,7 @@ export const LoginPage: React.FC = () => {
   const { login, demoLogin, demoMode, demoAccounts } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   const {
     register,
@@ -87,20 +88,14 @@ export const LoginPage: React.FC = () => {
       <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-6 py-8">
         <div className="mb-8 text-center">
           <h1 className="text-2xl font-bold uppercase tracking-wide text-[#374A67]">
-            PORTAIL PFE — CONNEXION
+            CONNEXION — PFE CONNECT
           </h1>
-          <p className="mt-1 text-xs text-slate-500">
-            Gestion des Projets de Fin d&apos;Études · Matching IA &amp; Planification des Jurys
-          </p>
           <div className="mx-auto mt-2.5 h-[2.5px] w-12 rounded-full bg-[#2BA6E0]" />
         </div>
         <div className="grid w-full gap-8 lg:grid-cols-12 items-start">
           {/* Left Login Form + Institutional Pillars */}
           <div className="space-y-5 lg:col-span-5">
-            <Card
-              title="Connexion au compte universitaire"
-              subtitle="Identifiez-vous pour accéder à votre espace étudiant, enseignant ou administration."
-            >
+            <Card title="Connexion">
               {error && (
                 <div className="mb-4">
                   <AlertBanner type="error" message={error} onDismiss={() => setError(null)} />
@@ -128,13 +123,24 @@ export const LoginPage: React.FC = () => {
                   <label className="label-field" htmlFor="password">
                     Mot de passe
                   </label>
-                  <input
-                    id="password"
-                    type="password"
-                    placeholder="••••••••"
-                    className="input-field"
-                    {...register('password')}
-                  />
+                  <div className="relative">
+                    <input
+                      id="password"
+                      type={showPassword ? 'text' : 'password'}
+                      placeholder="••••••••"
+                      className="input-field pr-10"
+                      {...register('password')}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
+                      title={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
+                      className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 transition-colors hover:text-[#374A67]"
+                    >
+                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
                   {errors.password && (
                     <p className="mt-1 text-xs text-red-700">{errors.password.message}</p>
                   )}
@@ -158,17 +164,17 @@ export const LoginPage: React.FC = () => {
               <div className="rounded-[4px] border border-[#D8DEE6] border-t-2 border-t-[#2BA6E0] bg-white p-3 shadow-[0_2px_6px_rgba(34,50,71,0.05)]">
                 <GraduationCap className="mx-auto h-5 w-5 text-[#374A67]" />
                 <div className="mt-1.5 text-xs font-bold text-[#2C4B7C]">Étudiants</div>
-                <div className="text-[11px] text-slate-500">Analyse IA &amp; Matching</div>
+                <div className="text-[11px] text-slate-500">Projets &amp; Suivi</div>
               </div>
               <div className="rounded-[4px] border border-[#D8DEE6] border-t-2 border-t-[#2BA6E0] bg-white p-3 shadow-[0_2px_6px_rgba(34,50,71,0.05)]">
                 <Users className="mx-auto h-5 w-5 text-[#374A67]" />
                 <div className="mt-1.5 text-xs font-bold text-[#2C4B7C]">Enseignants</div>
-                <div className="text-[11px] text-slate-500">Demandes &amp; Capacités</div>
+                <div className="text-[11px] text-slate-500">Encadrement &amp; Jury</div>
               </div>
               <div className="rounded-[4px] border border-[#D8DEE6] border-t-2 border-t-[#2BA6E0] bg-white p-3 shadow-[0_2px_6px_rgba(34,50,71,0.05)]">
                 <Shield className="mx-auto h-5 w-5 text-[#374A67]" />
-                <div className="mt-1.5 text-xs font-bold text-[#2C4B7C]">Administration</div>
-                <div className="text-[11px] text-slate-500">Jurys CP-SAT &amp; Stats</div>
+                <div className="mt-1.5 text-xs font-bold text-[#2C4B7C]">Département</div>
+                <div className="text-[11px] text-slate-500">Jurys &amp; Rapports</div>
               </div>
             </div>
           </div>
@@ -176,15 +182,7 @@ export const LoginPage: React.FC = () => {
           {/* Right Demo Quick Access Panel — Official University Portal Table Style */}
           <div className="lg:col-span-7">
             {demoMode && demoAccounts.length > 0 ? (
-              <Card
-                title="Accès rapide — Comptes de démonstration (Données Fictives)"
-                subtitle="Disponible uniquement en DEMO_MODE. Tous les profils et projets ci-dessous sont fictifs."
-                actions={
-                  <span className="rounded-full bg-[#F5C518] px-2.5 py-0.5 text-[11px] font-bold text-[#223247]">
-                    DEMO_MODE ACTIF
-                  </span>
-                }
-              >
+              <Card title="Accès rapide — Comptes de démonstration">
                 <div className="overflow-hidden rounded-[4px] border border-[#D8DEE6]">
                   <table className="w-full border-collapse text-left">
                     <thead>

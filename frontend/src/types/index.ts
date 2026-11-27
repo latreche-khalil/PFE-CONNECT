@@ -66,6 +66,9 @@ export interface ProjectItem {
   supervisor_specialization: string | null;
   defense_eligible: boolean;
   overall_progress_pct?: number;
+  expected_progress_pct?: number;
+  progress_delta_pct?: number;
+  schedule_pace?: 'AHEAD' | 'ON_SCHEDULE' | 'BEHIND';
   delayed_milestones_count?: number;
   health_status?: 'ON_TRACK' | 'AT_RISK' | 'DELAYED';
   milestones: Milestone[];
@@ -92,6 +95,8 @@ export interface ProjectTopicItem {
   created_at: string;
   match_score?: number;
   matched_skills?: string[];
+  missing_skills?: string[];
+  skill_coverage_pct?: number;
 }
 
 export interface SupervisorRecommendation {
@@ -159,7 +164,7 @@ export interface SupervisionRequestItem {
   professor_specialization: string;
   professor_current_count: number;
   professor_max_capacity: number;
-  status: 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'CANCELLED';
+  status: 'PENDING' | 'REVISION_REQUESTED' | 'ACCEPTED' | 'REJECTED' | 'CANCELLED';
   message: string;
   professor_response_note: string | null;
   compatibility_score: number | null;

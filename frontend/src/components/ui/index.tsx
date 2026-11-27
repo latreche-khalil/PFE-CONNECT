@@ -285,11 +285,14 @@ export function statusBadgeVariant(status: string): BadgeVariant {
   switch (status) {
     case 'ACCEPTED':
     case 'APPROVED':
+    case 'FINAL_APPROVED':
     case 'SCHEDULED':
     case 'DEFENDED':
     case 'OPTIMAL':
     case 'COMPLETED':
       return 'green';
+    case 'ARCHIVED':
+      return 'navy';
     case 'PENDING':
     case 'IN_PROGRESS':
     case 'SUBMITTED':
