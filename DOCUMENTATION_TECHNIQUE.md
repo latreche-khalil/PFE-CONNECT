@@ -113,3 +113,52 @@ flowchart LR
   - **Mathématiques × Informatique** : conception d'algorithmes de chiffrement robustes.
   - **Biologie × IA** : détection précoce de maladies rares cellulaires.
   - **Langues × IA** : plateforme intelligente d'apprentissage adaptatif des langues.
+
+---
+
+## 7. Installation Complète depuis Git & Lancement Manuel
+
+En cas de clonage sur un poste vierge (Windows / Linux / macOS) :
+
+**1. Backend (Python 3.11+)**
+```bash
+cd backend
+python -m venv .venv
+# Windows : .venv\Scripts\activate   |   Linux/macOS : source .venv/bin/activate
+pip install -r requirements.txt
+
+# Initialisation de la base de démonstration (données 100 % synthétiques)
+python -m scripts.seed --reset
+python -m scripts.import_catalog_pseudonyms
+python -m scripts.populate_50_professors_120_topics
+python -m scripts.expand_rich_dataset
+python -m scripts.expand_wave2_dataset
+python -m scripts.expand_licence_and_teams
+python -m scripts.seed_department_docs
+
+# Démarrage de l'API (port 8001)
+uvicorn app.main:app --host 127.0.0.1 --port 8001
+```
+
+**2. Frontend (Node.js 18+)**
+```bash
+cd frontend
+npm install
+npm run dev
+```
+Accédez ensuite à **`http://localhost:5174`** (Présentation Jury : **`http://localhost:5174/presentation`**).
+
+**3. Vérification & Benchmarks Reproductibles**
+```bash
+# Tests Backend (15/15) & Benchmark IA (14 requêtes × 70 enseignants)
+cd backend
+pytest -q
+python -m scripts.benchmark_matching
+python -m scripts.benchmark_scale
+
+# Tests Frontend (2/2) & Build Production
+cd frontend
+npm test -- --run
+npx tsc --noEmit
+npm run build
+```

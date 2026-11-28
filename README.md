@@ -41,6 +41,7 @@ Toutes les mesures ont été réalisées hors-ligne sur un PC portable standard 
 .\start.ps1
 ```
 * **Interface web :** `http://localhost:5174` · **Présentation Jury intégrée :** `http://localhost:5174/presentation` · **PowerPoint :** [PFE_CONNECT_Presentation_Jury_Final.pptx](PFE_CONNECT_Presentation_Jury_Final.pptx)
+* **Vidéos (Démo & Présentation) :** [Démo fonctionnelle en direct (`.mp4`)](video_2026-11-28_22-43-39.mp4) · *(Vidéo de présentation du projet 2 min à ajouter)*
 * **Tests automatisés vérifiés :** Backend `cd backend && pytest -q` (**15/15 validés**) · Frontend `cd frontend && npm test -- --run` (**2/2 validés**).
 
 | Rôle de test | E-mail de démonstration | Mot de passe | Annuaire complet |

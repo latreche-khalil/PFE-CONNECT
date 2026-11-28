@@ -9,8 +9,14 @@ venv/
 
 # Databases & local uploads
 *.db
+*.db-wal
+*.db-shm
 *.sqlite3
 backend/uploads/
+
+# Office lock files & temp Vite build files
+~$*
+*.timestamp-*.mjs
 
 # Environment
 .env

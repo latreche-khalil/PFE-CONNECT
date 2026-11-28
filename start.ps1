@@ -14,12 +14,15 @@ if (-not (Test-Path $VenvPython)) {
 
 $DbFile = Join-Path $BackendDir "pfe_connect.db"
 if (-not (Test-Path $DbFile)) {
-    Write-Host "Initialisation de la base de donnees (50 enseignants fictifs, 120 sujets PFE)..." -ForegroundColor Yellow
+    Write-Host "Initialisation de la base de donnees (donnees 100% fictives)..." -ForegroundColor Yellow
     Push-Location $BackendDir
     & $VenvPython -m scripts.seed --reset
     & $VenvPython -m scripts.import_catalog_pseudonyms
     & $VenvPython -m scripts.populate_50_professors_120_topics
     & $VenvPython -m scripts.expand_rich_dataset
+    & $VenvPython -m scripts.expand_wave2_dataset
+    & $VenvPython -m scripts.expand_licence_and_teams
+    & $VenvPython -m scripts.seed_department_docs
     Pop-Location
 }
 
