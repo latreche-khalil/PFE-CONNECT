@@ -69,9 +69,9 @@ const SLIDES: SlideMeta[] = [
   {
     id: 5,
     shortTitle: 'IA Légère',
-    tag: '04 • Intelligence Artificielle',
+    tag: '04 • INTELLIGENCE ARTIFICIELLE',
     notesAr:
-      'اشرح المحرك الهجين (45% مهارات نادرة IDF، 25% تشابه نصي FR/EN، 20% تخصص، 10% بحث). وإذا سألوك لماذا لم نُفعّل MiniLM؟ قل: اخترنا مبدأ الذكاء الاصطناعي الخفيف (Frugal AI): حققنا NDCG@3 = 0.906 في بضعة ميلي-ثوانٍ على CPU عادي دون 2 GB من PyTorch، والمعمارية جاهزة لتفعيل MiniLM بمتغير بيئة واحد مستقبلاً.',
+      'اشرح المحرك من 3 زوايا:\n1) طريقة الحساب: 4 معايير (45% مهارات IDF، 25% نص TF-IDF، 20% تخصص، 10% بحث) + فلترة الطاقة.\n2) التفسيرية: مثال د. أمينة منصوري بدرجة 90.9%.\n3) الذكاء الخفيف (Frugal AI): مقاس فعلياً على Intel Core i5-1145G7 بزمن ~193 ms على CPU عادي، وذاكرة ~176 MB، وبدون GPU (No GPU required) ولا API خارجية.',
   },
   {
     id: 6,
@@ -698,108 +698,171 @@ export const PresentationPage: React.FC = () => {
 
             {/* ==================== SLIDE 5: LIGHTWEIGHT AI ==================== */}
             {current === 4 && (
-              <div className="flex flex-1 flex-col justify-between gap-6">
-                <Header tag={meta.tag} title="Moteur d'IA Légère : Hybride, Local & Explicable" />
+              <div className="flex flex-1 flex-col justify-between gap-4">
+                <Header
+                  tag="04 • INTELLIGENCE ARTIFICIELLE"
+                  title="Un moteur de matching hybride, léger et explicable."
+                />
 
-                <div className="grid gap-6 lg:grid-cols-12 items-center">
-                  {/* Left: 4 Big Visual Weight Bars */}
-                  <div className="lg:col-span-7 space-y-4">
-                    <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-6 space-y-4">
-                      <div className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
-                        Score pondéré sur 4 critères
-                      </div>
+                <div className="grid flex-1 gap-4 lg:grid-cols-3">
+                  {/* ZONE 1: COMMENT LE MATCHING FONCTIONNE */}
+                  <div className="flex flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                    <div className="flex items-center gap-2 border-b border-slate-100 pb-2.5">
+                      <Cpu className="h-5 w-5 text-blue-600" />
+                      <h3 className="text-xs font-black tracking-wide text-slate-900 uppercase">
+                        1. Comment le matching fonctionne
+                      </h3>
+                    </div>
+
+                    <div className="mt-2.5 text-xs font-semibold text-slate-500">
+                      Score de compatibilité basé sur 4 critères :
+                    </div>
+
+                    <div className="mt-2.5 flex-1 space-y-2.5">
                       {[
-                        { label: 'Compétences structurées (IDF)', pct: 45, bar: 'bg-blue-600', txt: 'text-blue-700' },
-                        { label: 'Similarité textuelle FR/EN (TF-IDF)', pct: 25, bar: 'bg-sky-500', txt: 'text-sky-700' },
-                        { label: 'Domaine & sous-spécialité', pct: 20, bar: 'bg-emerald-500', txt: 'text-emerald-700' },
-                        { label: 'Axes de recherche & historique', pct: 10, bar: 'bg-violet-600', txt: 'text-violet-700' },
-                      ].map((c) => (
-                        <div key={c.label}>
-                          <div className="flex items-center justify-between text-sm font-extrabold">
-                            <span className="text-slate-800">{c.label}</span>
-                            <span className={c.txt}>{c.pct}%</span>
+                        { label: 'Compétences structurées (IDF)', pct: 45, col: 'bg-blue-600', txt: 'text-blue-700' },
+                        { label: 'Similarité textuelle FR/EN (TF-IDF)', pct: 25, col: 'bg-sky-500', txt: 'text-sky-700' },
+                        { label: 'Domaine & sous-spécialité', pct: 20, col: 'bg-emerald-500', txt: 'text-emerald-700' },
+                        { label: 'Axes de recherche & historique', pct: 10, col: 'bg-violet-600', txt: 'text-violet-700' },
+                      ].map((item) => (
+                        <div key={item.label} className="rounded-xl border border-slate-100 bg-slate-50/70 p-2.5">
+                          <div className="flex items-center justify-between text-xs font-bold text-slate-800">
+                            <span>{item.label}</span>
+                            <span className={`font-black ${item.txt}`}>{item.pct}%</span>
                           </div>
-                          <div className="mt-1.5 h-3 w-full overflow-hidden rounded-full bg-slate-200">
+                          <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-200">
                             <div
-                              className={`h-full rounded-full ${c.bar}`}
-                              style={{ width: `${Math.min(100, c.pct * 1.9)}%` }}
+                              className={`h-full rounded-full ${item.col}`}
+                              style={{ width: `${Math.min(100, item.pct * 2)}%` }}
                             />
                           </div>
                         </div>
                       ))}
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                      {[
-                        { t: '100% Offline', c: 'text-emerald-700 bg-emerald-50 border-emerald-200' },
-                        { t: 'CPU Standard', c: 'text-blue-700 bg-blue-50 border-blue-200' },
-                        { t: 'Filtre Capacité', c: 'text-sky-700 bg-sky-50 border-sky-200' },
-                        { t: 'MiniLM Optionnel', c: 'text-violet-700 bg-violet-50 border-violet-200' },
-                      ].map((b) => (
-                        <div
-                          key={b.t}
-                          className={`rounded-xl border py-2.5 px-2 text-center text-xs font-extrabold ${b.c}`}
-                        >
-                          {b.t}
-                        </div>
-                      ))}
+                    <div className="mt-3 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800">
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                      <span>Filtre indépendant : capacité d&apos;encadrement disponible.</span>
                     </div>
                   </div>
 
-                  {/* Right: Clean Example Card */}
-                  <div className="lg:col-span-5 overflow-hidden rounded-2xl border-2 border-blue-200 bg-white shadow-md">
-                    <div className="bg-blue-600 px-5 py-3 text-xs font-extrabold uppercase tracking-wider text-white">
-                      Sortie Explicable • Exemple Live
+                  {/* ZONE 2: UNE RECOMMANDATION EXPLICABLE */}
+                  <div className="flex flex-col rounded-2xl border-2 border-blue-200 bg-white p-4 shadow-sm">
+                    <div className="flex items-center gap-2 border-b border-blue-100 pb-2.5">
+                      <Sparkles className="h-5 w-5 text-blue-600" />
+                      <h3 className="text-xs font-black tracking-wide text-blue-900 uppercase">
+                        2. Une recommandation explicable
+                      </h3>
                     </div>
-                    <div className="p-5 space-y-4">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <div className="text-lg font-black text-slate-900">Dr. Amina Mansouri</div>
-                          <div className="text-xs font-semibold text-slate-500">
-                            IA • Vision par Ordinateur
-                          </div>
-                        </div>
-                        <span className="rounded-full bg-emerald-600 px-3.5 py-1.5 text-lg font-black text-white">
-                          90.9%
-                        </span>
-                      </div>
 
-                      <div className="grid grid-cols-4 gap-2 text-center">
+                    <div className="mt-2.5 flex items-center justify-between">
+                      <div>
+                        <div className="text-sm font-black text-slate-900">Dr Amina Mansouri</div>
+                        <div className="text-xs font-semibold text-slate-500">IA • Vision par ordinateur</div>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-xl font-black text-blue-600">90,9%</div>
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                          Score de compatibilité
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="mt-2.5 overflow-hidden rounded-xl border border-slate-200 text-xs">
+                      <div className="grid grid-cols-2 bg-slate-100 px-3 py-1.5 font-bold text-slate-600">
+                        <span>Critère</span>
+                        <span className="text-right">Compatibilité</span>
+                      </div>
+                      <div className="divide-y divide-slate-100 bg-white">
                         {[
-                          ['Skills', '100%', 'text-blue-600'],
-                          ['Texte', '63.6%', 'text-sky-600'],
+                          ['Compétences', '100%', 'text-blue-600'],
+                          ['Similarité textuelle', '63,6%', 'text-sky-600'],
                           ['Domaine', '100%', 'text-emerald-600'],
-                          ['Rech.', '100%', 'text-violet-600'],
-                        ].map(([l, v, cls]) => (
-                          <div key={l} className="rounded-lg border border-slate-200 bg-slate-50 py-2">
-                            <div className="text-[10px] font-bold text-slate-400">{l}</div>
-                            <div className={`text-sm font-black ${cls}`}>{v}</div>
+                          ['Recherche', '100%', 'text-violet-600'],
+                        ].map(([crit, comp, colClass]) => (
+                          <div key={crit} className="grid grid-cols-2 px-3 py-1.5 font-semibold text-slate-700">
+                            <span>{crit}</span>
+                            <span className={`text-right font-black ${colClass}`}>{comp}</span>
                           </div>
                         ))}
                       </div>
+                    </div>
 
+                    <div className="mt-2.5">
+                      <div className="text-[11px] font-bold text-slate-500 mb-1.5">
+                        Compétences correspondantes :
+                      </div>
                       <div className="flex flex-wrap gap-1.5">
-                        {['Deep Learning', 'CNN', 'PyTorch', 'Explainable AI', 'Disponible ✓'].map((tag) => (
+                        {['Deep Learning', 'CNN', 'PyTorch', 'Explainable AI'].map((tag) => (
                           <span
                             key={tag}
-                            className="rounded-md bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700"
+                            className="rounded-md bg-blue-50 px-2 py-0.5 text-xs font-bold text-blue-700 border border-blue-200"
                           >
                             {tag}
                           </span>
                         ))}
                       </div>
                     </div>
+
+                    <div className="mt-auto pt-3">
+                      <div className="flex items-center gap-1.5 text-xs font-black text-emerald-700">
+                        <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                        <span>Capacité disponible ✓</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* ZONE 3: UNE IA FRUGALE */}
+                  <div className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                    <div>
+                      <div className="flex items-center gap-2 border-b border-slate-100 pb-2.5">
+                        <Award className="h-5 w-5 text-amber-500" />
+                        <h3 className="text-xs font-black tracking-wide text-slate-900 uppercase">
+                          3. Une IA frugale (Mesures Réelles)
+                        </h3>
+                      </div>
+
+                      <div className="mt-3 space-y-2.5 text-xs leading-relaxed text-slate-700">
+                        {[
+                          {
+                            title: 'Exécution locale sur CPU standard.',
+                            desc: '~193 ms mesurés sur Intel Core i5-1145G7 (70 profs) — No GPU required.',
+                          },
+                          {
+                            title: 'Modèle ultra-compact (137,9 Ko) & ~176 Mo RAM.',
+                            desc: 'Sans API externe ni ~2 Go de PyTorch — 100 % souverain et autonome.',
+                          },
+                          {
+                            title: 'MiniLM disponible en extension optionnelle.',
+                            desc: 'Activable via ENABLE_SENTENCE_TRANSFORMERS=true si serveur dédié.',
+                          },
+                        ].map((item) => (
+                          <div key={item.title} className="rounded-xl border border-slate-100 bg-slate-50/70 p-2.5">
+                            <div className="flex items-start gap-2 font-bold text-slate-900">
+                              <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-500" />
+                              <span>{item.title}</span>
+                            </div>
+                            <div className="mt-1 text-[11px] text-slate-500 pl-5">
+                              {item.desc}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50/80 p-2.5 text-center">
+                      <div className="text-xs font-black text-amber-900">
+                        NDCG@3 = 0.906 • 0 € API Cloud
+                      </div>
+                      <div className="text-[11px] font-medium text-amber-700 mt-0.5">
+                        Conçu pour l&apos;infrastructure universitaire locale
+                      </div>
+                    </div>
                   </div>
                 </div>
 
-                {/* Frugal AI / MiniLM engineering choice strip */}
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-violet-200 bg-violet-50/70 px-4 py-2.5 text-xs font-bold text-slate-800">
-                  <span className="text-violet-800">
-                    ⚡ Choix Frugal AI : NDCG@3 = 0.906 en quelques ms sur CPU (sans ~2 Go de PyTorch)
-                  </span>
-                  <span className="text-slate-600">
-                    MiniLM prêt en option (<code className="rounded bg-white px-1.5 py-0.5 text-violet-700">ENABLE_SENTENCE_TRANSFORMERS=true</code>)
-                  </span>
+                <div className="rounded-xl border border-blue-200 bg-blue-50 px-5 py-2.5 text-center text-xs font-black tracking-widest text-blue-900">
+                  RECOMMANDER • EXPLIQUER • FILTRER
                 </div>
               </div>
             )}
@@ -1150,20 +1213,22 @@ export const PresentationPage: React.FC = () => {
                   })}
                 </div>
 
-                {/* Quality Verification Strip */}
-                <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-emerald-900">
-                      <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                      Vérification &amp; Maturité Technique
+                {/* Hardware Benchmark & Quality Verification Strip */}
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  {[
+                    ['CPU & GPU', 'Intel Core i5-1145G7 • No GPU required'],
+                    ['RAM & Empreinte', '7.73 GB PC (Moteur : ~176 Mo)'],
+                    ['Taille Modèle IA', '137,9 Ko (TF-IDF) + 78,5 Ko (Lexique)'],
+                    ['Temps Mesurés', 'Matching ~193 ms • OR-Tools 15,59 s'],
+                  ].map(([k, v]) => (
+                    <div
+                      key={k}
+                      className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-center shadow-xs"
+                    >
+                      <div className="text-[11px] font-extrabold uppercase text-emerald-700">{k}</div>
+                      <div className="mt-1 text-xs font-black text-slate-900">{v}</div>
                     </div>
-                    <div className="flex flex-wrap gap-3 text-xs font-black text-emerald-900">
-                      <span className="rounded-lg bg-white px-3 py-1 border border-emerald-200 shadow-xs">15 / 15 Tests pytest</span>
-                      <span className="rounded-lg bg-white px-3 py-1 border border-emerald-200 shadow-xs">2 / 2 Tests Vitest + tsc</span>
-                      <span className="rounded-lg bg-white px-3 py-1 border border-emerald-200 shadow-xs">0 € Coût Cloud / API</span>
-                      <span className="rounded-lg bg-white px-3 py-1 border border-emerald-200 shadow-xs">Base Démo : 100 Étu. / 70 Profs</span>
-                    </div>
-                  </div>
+                  ))}
                 </div>
 
                 {/* Honest Limits Chips */}
