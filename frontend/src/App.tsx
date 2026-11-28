@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { LandingPage } from './pages/LandingPage';
 import { HelpFaqPage } from './pages/HelpFaqPage';
+import { PresentationPage } from './pages/PresentationPage';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { ProjectWorkspacePage } from './pages/ProjectWorkspacePage';
@@ -33,6 +34,7 @@ const AppRoutes: React.FC = () => {
   return (
     <Routes>
       <Route path="/" element={<LandingPage />} />
+      <Route path="/presentation" element={<PresentationPage />} />
       <Route path="/faq" element={<HelpFaqPage />} />
       <Route
         path="/projects/:projectId"

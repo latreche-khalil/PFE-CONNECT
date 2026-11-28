@@ -7,6 +7,7 @@ import {
   ClipboardCheck,
   Cpu,
   GraduationCap,
+  Presentation,
   Shield,
   Sparkles,
   UserPlus,
@@ -57,6 +58,10 @@ export const LandingPage: React.FC = () => {
             <a href="#cycle" className="text-slate-100 hover:text-[#F5C518]">
               Cycle de vie PFE
             </a>
+            <Link to="/presentation" className="inline-flex items-center gap-1 font-semibold text-[#F5C518] hover:underline">
+              <Presentation className="h-3.5 w-3.5" />
+              Présentation
+            </Link>
             <Link to="/faq" className="text-slate-100 hover:text-[#F5C518]">
               Aide &amp; FAQ
             </Link>
@@ -125,6 +130,13 @@ export const LandingPage: React.FC = () => {
                 Créer un compte
               </Link>
             )}
+            <Link
+              to="/presentation"
+              className="inline-flex items-center gap-2 rounded-[4px] border border-[#0D6EFD]/40 bg-[#EFF6FF] px-5 py-2.5 text-sm font-semibold text-[#0D6EFD] hover:bg-[#DBEAFE]"
+            >
+              <Presentation className="h-4 w-4" />
+              Présentation du projet
+            </Link>
           </div>
 
           {/* 4 Institutional Pillar Boxes */}
