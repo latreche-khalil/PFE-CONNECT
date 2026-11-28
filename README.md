@@ -66,7 +66,7 @@
 
 ---
 
-### 🚀 Lancement Rapide, Vidéos & Comptes de Démonstration
+### 🚀 Lancement Rapide, Vidéo & Comptes de Démonstration
 
 ```powershell
 # Lancement 1 clic (Windows hors-ligne) : Backend (:8001) + Frontend (:5174)
@@ -76,7 +76,7 @@
 | Accès & Livrables | Lien / Identifiants |
 | :--- | :--- |
 | 🌐 **Application & Slides Live** | `http://localhost:5174` · Slides Jury : `http://localhost:5174/presentation` |
-| 🎬 **Vidéos** | [Démo fonctionnelle en direct (`.mp4`)](https://github.com/latreche-khalil/PFE-CONNECT/raw/main/video_2026-11-28_22-43-39.mp4) · *(Vidéo de présentation 2 min à ajouter)* |
+| 🎬 **Vidéo de Démonstration** | [Voir / Télécharger la démo fonctionnelle (`.mp4`)](https://github.com/latreche-khalil/PFE-CONNECT/raw/main/video_2026-11-28_22-43-39.mp4) |
 | 🧪 **Tests Automatisés** | `cd backend && pytest -q` (**15/15 ✓**) · `cd frontend && npm test -- --run` (**2/2 ✓**) |
 | 🛡️ **Admin / Chef Dépt.** | `admin@univ-pfe.dz` / `Admin123!` |
 | 👨‍🏫 **Enseignant (70 profils)** | `amina.mansouri@univ-pfe.dz` / `Prof123!` *(voir [COMPTES_DEMO.md](COMPTES_DEMO.md))* |
