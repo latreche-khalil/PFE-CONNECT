@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import Dict, List, Sequence
+from typing import Dict, List, Optional, Sequence
 
 from app.ai.analyzer import ProjectAnalyzer
 from app.ai.matcher import MatchingWeights, ProfessorCandidate, ProjectMatchInput, SupervisorMatcher
@@ -120,20 +120,71 @@ DEFAULT_EVALUATION_DATASET: List[EvaluationCase] = [
             "mehdi.zerrouki@univ-pfe.dz": 2,
         },
     ),
+    EvaluationCase(
+        case_id="eval_gl_microservices",
+        title="Architecture microservices résiliente pour système d'information académique",
+        description="Conception logicielle modulaire avec Spring Boot, REST API, Docker et tests automatisés en génie logiciel.",
+        relevant_professor_emails={
+            "samira.ouali@univ-pfe.dz": 2,
+            "salima.berkani@univ-pfe.dz": 1,
+        },
+    ),
+    EvaluationCase(
+        case_id="eval_mobile_ux",
+        title="Application mobile multiplateforme pour services universitaires",
+        description="Développement mobile Flutter et Dart avec interface UI/UX accessible connectée à un backend REST.",
+        relevant_professor_emails={
+            "leila.haddad@univ-pfe.dz": 2,
+            "salima.berkani@univ-pfe.dz": 1,
+        },
+    ),
+    EvaluationCase(
+        case_id="eval_trustworthy_ai",
+        title="Audit d'équité et robustesse adversariale des modèles d'IA clinique",
+        description="Évaluation de la fiabilité, atténuation des biais algorithmiques et explicabilité SHAP pour IA de confiance en santé.",
+        relevant_professor_emails={
+            "nesrine.djebbar@univ-pfe.dz": 2,
+            "amina.mansouri@univ-pfe.dz": 1,
+        },
+    ),
+    EvaluationCase(
+        case_id="eval_pqc_iot",
+        title="Cryptographie post-quantique sur capteurs IoT basse consommation",
+        description="Implémentation légère d'algorithmes post-quantiques ML-KEM et chiffrement pour systèmes embarqués IoT.",
+        relevant_professor_emails={
+            "younes.mekki@univ-pfe.dz": 2,
+            "farid.meziane@univ-pfe.dz": 1,
+        },
+    ),
+    EvaluationCase(
+        case_id="eval_green_cloud",
+        title="Placement éco-énergétique de machines virtuelles par métaheuristiques",
+        description="Optimisation de la consommation énergétique des data centers cloud par placement de VM et respect des SLA.",
+        relevant_professor_emails={
+            "amine.bensaad@univ-pfe.dz": 2,
+            "sofia.benmoussa@univ-pfe.dz": 1,
+        },
+    ),
+    EvaluationCase(
+        case_id="eval_firewall_erp",
+        title="Sécurisation d'infrastructure réseau par pare-feu OPNsense et SIEM",
+        description="Déploiement de pare-feu OPNsense, segmentation VLAN, détection Suricata et supervision d'alertes réseau.",
+        relevant_professor_emails={
+            "hakim.benyahia@univ-pfe.dz": 2,
+            "nabil.khelifi@univ-pfe.dz": 1,
+        },
+    ),
 ]
 
 
-def evaluate_strategies(
-    candidates: List[ProfessorCandidate],
-    dataset: List[EvaluationCase] = DEFAULT_EVALUATION_DATASET,
-    k: int = 3,
-) -> Dict[str, Dict[str, float]]:
-    """Compare TF-IDF, Structured Skills, Semantic, and Combined Weighted matching."""
-    analyzer = ProjectAnalyzer()
-    matcher = SupervisorMatcher()
+GENERIC_BROAD_SKILLS = {
+    "python", "sql", "machine learning", "deep learning", "docker",
+    "c++", "react", "javascript", "java", "linux", "rest api",
+}
 
-    # For offline relevance benchmark, evaluate pure ranking ability across all professors
-    unconstrained = [
+
+def _make_unconstrained(candidates: List[ProfessorCandidate]) -> List[ProfessorCandidate]:
+    return [
         ProfessorCandidate(
             professor_id=c.professor_id,
             user_id=c.user_id,
@@ -156,6 +207,19 @@ def evaluate_strategies(
         for c in candidates
     ]
 
+
+def evaluate_strategies(
+    candidates: List[ProfessorCandidate],
+    dataset: List[EvaluationCase] = DEFAULT_EVALUATION_DATASET,
+    k: int = 3,
+    weights: Optional[MatchingWeights] = None,
+) -> Dict[str, Dict[str, float]]:
+    """Compare TF-IDF, Structured Skills, Semantic, and Combined Weighted matching."""
+    analyzer = ProjectAnalyzer()
+    matcher = SupervisorMatcher()
+    active_weights = weights or MatchingWeights()
+    unconstrained = _make_unconstrained(candidates)
+
     strategies = ["tfidf_only", "structured_skills_only", "semantic_only", "combined"]
     report: Dict[str, Dict[str, float]] = {}
 
@@ -175,7 +239,7 @@ def evaluate_strategies(
             res = matcher.match(
                 proj_input,
                 unconstrained,
-                weights=MatchingWeights(),
+                weights=active_weights,
                 mode=strat,
                 force_tfidf=(strat == "tfidf_only"),
             )
@@ -193,3 +257,81 @@ def evaluate_strategies(
             f"ndcg@{k}": round(sum(n_scores) / n_cases, 4),
         }
     return report
+
+
+def evaluate_ablation(
+    candidates: List[ProfessorCandidate],
+    dataset: List[EvaluationCase] = DEFAULT_EVALUATION_DATASET,
+    k: int = 3,
+    weights: Optional[MatchingWeights] = None,
+) -> List[Dict[str, object]]:
+    """Run a 3-scenario feature-ablation study (full structured, partial broad tags, free-text only)."""
+    analyzer = ProjectAnalyzer()
+    matcher = SupervisorMatcher()
+    active_weights = weights or MatchingWeights()
+    unconstrained = _make_unconstrained(candidates)
+
+    scenarios = [
+        ("full_structured", "1. Profil structuré complet"),
+        ("generic_partial", "2. Compétences génériques partielles"),
+        ("free_text_only", "3. Description textuelle seule (0 tag)"),
+    ]
+    out: List[Dict[str, object]] = []
+    n_cases = max(1, len(dataset))
+
+    for sc_key, sc_label in scenarios:
+        row: Dict[str, object] = {"scenario": sc_key, "label": sc_label}
+        for strat in ("structured_skills_only", "tfidf_only", "combined"):
+            h_scores, n_scores = [], []
+            for case in dataset:
+                analysis = analyzer.analyze(case.title, case.description)
+                all_sk = analysis.technical_skills + analysis.programming_languages + analysis.frameworks
+                if sc_key == "full_structured":
+                    pi = ProjectMatchInput(
+                        title=case.title,
+                        description=case.description,
+                        domain=analysis.main_domain,
+                        subdomain=analysis.subdomain,
+                        technical_skills=analysis.technical_skills,
+                        preferred_technologies=analysis.programming_languages + analysis.frameworks,
+                        research_interests=analysis.research_areas,
+                    )
+                elif sc_key == "generic_partial":
+                    broad = [s for s in all_sk if s.lower() in GENERIC_BROAD_SKILLS]
+                    if not broad and all_sk:
+                        broad = [all_sk[0]]
+                    pi = ProjectMatchInput(
+                        title=case.title,
+                        description=case.description,
+                        domain=analysis.main_domain,
+                        subdomain=None,
+                        technical_skills=broad,
+                        preferred_technologies=[],
+                        research_interests=[],
+                    )
+                else:
+                    pi = ProjectMatchInput(
+                        title=case.title,
+                        description=case.description,
+                        domain="",
+                        subdomain=None,
+                        technical_skills=[],
+                        preferred_technologies=[],
+                        research_interests=[],
+                    )
+                res = matcher.match(
+                    pi,
+                    unconstrained,
+                    weights=active_weights,
+                    mode=strat,
+                    force_tfidf=(strat == "tfidf_only"),
+                )
+                ranked_emails = [rec["email"] for rec in res["recommendations"]]
+                h_scores.append(hit_rate_at_k(ranked_emails, case.relevant_professor_emails, k))
+                n_scores.append(ndcg_at_k(ranked_emails, case.relevant_professor_emails, k))
+            row[strat] = {
+                f"hit_rate@{k}": round(sum(h_scores) / n_cases, 4),
+                f"ndcg@{k}": round(sum(n_scores) / n_cases, 4),
+            }
+        out.append(row)
+    return out

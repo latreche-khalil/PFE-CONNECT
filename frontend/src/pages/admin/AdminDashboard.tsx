@@ -84,6 +84,9 @@ export const AdminDashboard: React.FC = () => {
 
   // Search filters
   const [searchPeople, setSearchPeople] = useState('');
+  const [showAllAdminProjects, setShowAllAdminProjects] = useState(false);
+  const [showAllAdminTeams, setShowAllAdminTeams] = useState(false);
+  const [showAllAdminRequests, setShowAllAdminRequests] = useState(false);
 
   // Resource creation forms
   const [newRoomName, setNewRoomName] = useState('');
@@ -1189,7 +1192,7 @@ export const AdminDashboard: React.FC = () => {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200">
-                      {projects.map((p) => (
+                      {(showAllAdminProjects ? projects : projects.slice(0, 4)).map((p) => (
                         <tr key={p.id} className="hover:bg-[#F8FAFC]">
                           <td className="p-2.5 font-semibold text-[#2C4B7C] max-w-xs">{p.title}</td>
                           <td className="p-2.5">{p.student_name}</td>
@@ -1240,6 +1243,19 @@ export const AdminDashboard: React.FC = () => {
                     </tbody>
                   </table>
                 </div>
+                {projects.length > 4 && (
+                  <div className="mt-3 flex justify-center border-t border-slate-100 pt-3">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => setShowAllAdminProjects((v) => !v)}
+                    >
+                      {showAllAdminProjects
+                        ? 'Afficher moins (4 premiers)'
+                        : `Voir tout (${projects.length})`}
+                    </Button>
+                  </div>
+                )}
               </Card>
 
               {/* Official Team / Group Management by Department Head */}
@@ -1250,8 +1266,9 @@ export const AdminDashboard: React.FC = () => {
                     description="Les binômes et trinômes créés par les étudiants apparaîtront ici pour suivi et validation."
                   />
                 ) : (
-                  <div className="space-y-3">
-                    {adminTeams.map((tm) => {
+                  <>
+                    <div className="space-y-3">
+                      {(showAllAdminTeams ? adminTeams : adminTeams.slice(0, 4)).map((tm) => {
                       const busyIds = new Set(
                         adminTeams.flatMap((x) => (x.members || []).map((m: any) => m.student_id))
                       );
@@ -1337,7 +1354,21 @@ export const AdminDashboard: React.FC = () => {
                         </div>
                       );
                     })}
-                  </div>
+                    </div>
+                    {adminTeams.length > 4 && (
+                      <div className="mt-3 flex justify-center border-t border-slate-100 pt-3">
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => setShowAllAdminTeams((v) => !v)}
+                        >
+                          {showAllAdminTeams
+                            ? 'Afficher moins (4 premiers)'
+                            : `Voir tout (${adminTeams.length})`}
+                        </Button>
+                      </div>
+                    )}
+                  </>
                 )}
               </Card>
 
@@ -1354,7 +1385,7 @@ export const AdminDashboard: React.FC = () => {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200">
-                      {requests.map((r) => (
+                      {(showAllAdminRequests ? requests : requests.slice(0, 4)).map((r) => (
                         <tr key={r.id}>
                           <td className="p-2.5 font-medium text-[#2C4B7C]">{r.project_title}</td>
                           <td className="p-2.5">{r.student_name}</td>
@@ -1372,6 +1403,19 @@ export const AdminDashboard: React.FC = () => {
                     </tbody>
                   </table>
                 </div>
+                {requests.length > 4 && (
+                  <div className="mt-3 flex justify-center border-t border-slate-100 pt-3">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => setShowAllAdminRequests((v) => !v)}
+                    >
+                      {showAllAdminRequests
+                        ? 'Afficher moins (4 premiers)'
+                        : `Voir tout (${requests.length})`}
+                    </Button>
+                  </div>
+                )}
               </Card>
             </div>
           )}
@@ -1903,29 +1947,92 @@ export const AdminDashboard: React.FC = () => {
                   }
                 >
                   {evalReport ? (
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left text-xs">
-                        <thead>
-                          <tr className="border-b border-slate-200 bg-[#F1F5F9] text-slate-600">
-                            <th className="p-2">Stratégie</th>
-                            <th className="p-2">P@3</th>
-                            <th className="p-2">R@3</th>
-                            <th className="p-2">Hit@3</th>
-                            <th className="p-2">NDCG@3</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-200">
-                          {Object.entries(evalReport.metrics_by_strategy).map(([k, m]: [string, any]) => (
-                            <tr key={k} className={k === 'combined' ? 'bg-[#EFF6FF] font-semibold' : ''}>
-                              <td className="p-2 font-mono">{k}</td>
-                              <td className="p-2">{m['precision@3']}</td>
-                              <td className="p-2">{m['recall@3']}</td>
-                              <td className="p-2">{m['hit_rate@3']}</td>
-                              <td className="p-2">{m['ndcg@3']}</td>
+                    <div className="space-y-3">
+                      <div className="flex flex-wrap gap-1.5 text-[11px]">
+                        <Badge variant="navy">
+                          {evalReport.dataset_size} requêtes × {evalReport.professor_corpus_size || professors.length} enseignants
+                        </Badge>
+                        {evalReport.semantic_backend && (
+                          <Badge variant="teal">{evalReport.semantic_backend}</Badge>
+                        )}
+                      </div>
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left text-xs">
+                          <thead>
+                            <tr className="border-b border-slate-200 bg-[#F1F5F9] text-slate-600">
+                              <th className="p-2">Stratégie</th>
+                              <th className="p-2">P@3</th>
+                              <th className="p-2">R@3</th>
+                              <th className="p-2">Hit@3</th>
+                              <th className="p-2">NDCG@3</th>
                             </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                          </thead>
+                          <tbody className="divide-y divide-slate-200">
+                            {Object.entries(evalReport.metrics_by_strategy)
+                              .filter(([k]) => k !== 'semantic_only')
+                              .map(([k, m]: [string, any]) => (
+                                <tr key={k} className={k === 'combined' ? 'bg-[#EFF6FF] font-semibold' : ''}>
+                                  <td className="p-2 font-mono">
+                                    {k === 'combined' ? 'combined (Hybride)' : k}
+                                  </td>
+                                  <td className="p-2">{m['precision@3']}</td>
+                                  <td className="p-2">{m['recall@3']}</td>
+                                  <td className="p-2">{m['hit_rate@3']}</td>
+                                  <td className="p-2">{m['ndcg@3']}</td>
+                                </tr>
+                              ))}
+                          </tbody>
+                        </table>
+                      </div>
+
+                      {evalReport.ablation_by_scenario && (
+                        <div className="rounded border border-slate-200 bg-[#F8FAFC] p-2.5">
+                          <div className="mb-1.5 text-[11px] font-bold text-[#2C4B7C]">
+                            Étude d&apos;ablation (NDCG@3 / Hit@3 selon complétude des tags)
+                          </div>
+                          <div className="overflow-x-auto">
+                            <table className="w-full text-left text-[11px]">
+                              <thead>
+                                <tr className="border-b border-slate-200 text-slate-500">
+                                  <th className="py-1 pr-2">Scénario</th>
+                                  <th className="py-1 px-1.5">Structuré</th>
+                                  <th className="py-1 px-1.5">TF-IDF</th>
+                                  <th className="py-1 px-1.5 text-[#0D6EFD]">Hybride</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-slate-200">
+                                {evalReport.ablation_by_scenario.map((sc: any) => (
+                                  <tr key={sc.scenario}>
+                                    <td className="py-1.5 pr-2 font-medium text-slate-700">{sc.label}</td>
+                                    <td className="py-1.5 px-1.5">
+                                      {sc.structured_skills_only?.['ndcg@3']}{' '}
+                                      <span className="text-slate-400">
+                                        ({Math.round((sc.structured_skills_only?.['hit_rate@3'] || 0) * 100)}%)
+                                      </span>
+                                    </td>
+                                    <td className="py-1.5 px-1.5">
+                                      {sc.tfidf_only?.['ndcg@3']}{' '}
+                                      <span className="text-slate-400">
+                                        ({Math.round((sc.tfidf_only?.['hit_rate@3'] || 0) * 100)}%)
+                                      </span>
+                                    </td>
+                                    <td className="py-1.5 px-1.5 font-bold text-[#0D6EFD]">
+                                      {sc.combined?.['ndcg@3']}{' '}
+                                      <span className="font-normal text-slate-500">
+                                        ({Math.round((sc.combined?.['hit_rate@3'] || 0) * 100)}%)
+                                      </span>
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
+                      )}
+
+                      {evalReport.note && (
+                        <p className="text-[11px] leading-relaxed text-slate-500">{evalReport.note}</p>
+                      )}
                     </div>
                   ) : (
                     <p className="text-xs text-slate-500">

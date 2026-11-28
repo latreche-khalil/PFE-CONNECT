@@ -6,7 +6,7 @@ from typing import List, Optional
 
 from sqlalchemy.orm import Session, joinedload
 
-from app.ai.evaluator import evaluate_strategies
+from app.ai.evaluator import DEFAULT_EVALUATION_DATASET, evaluate_ablation, evaluate_strategies
 from app.ai.matcher import (
     MatchingWeights,
     ProfessorCandidate,
@@ -99,10 +99,30 @@ def recommend_for_project(
 
 def run_offline_evaluation(db: Session, k: int = 3) -> dict:
     candidates = load_professor_candidates(db)
-    metrics = evaluate_strategies(candidates, k=k)
+    weights = get_matching_weights(db)
+    metrics = evaluate_strategies(candidates, k=k, weights=weights)
+    ablation = evaluate_ablation(candidates, k=k, weights=weights)
+    backend_label = (
+        "SentenceTransformers (MiniLM)"
+        if matcher.provider.enable_st
+        else "TF-IDF bilingue + ponts conceptuels (MiniLM optionnel)"
+    )
     return {
         "k": k,
-        "dataset_size": 8,
+        "dataset_size": len(DEFAULT_EVALUATION_DATASET),
+        "professor_corpus_size": len(candidates),
+        "semantic_backend": backend_label,
+        "weights_used": {
+            "technical_skills": round(weights.technical_skills, 3),
+            "semantic_similarity": round(weights.semantic_similarity, 3),
+            "academic_domain": round(weights.academic_domain, 3),
+            "research_interests": round(weights.research_interests, 3),
+        },
         "metrics_by_strategy": metrics,
-        "note": "Résultats mesurés en temps réel sur le jeu d'évaluation du département.",
+        "ablation_by_scenario": ablation,
+        "note": (
+            f"Évaluation interne sur {len(DEFAULT_EVALUATION_DATASET)} requêtes annotées × "
+            f"{len(candidates)} profils enseignants (hors contrainte de capacité). "
+            "Hit@3 mesure la présence d'au moins 1 encadrant pertinent dans le Top 3 ; NDCG@3 mesure la qualité de l'ordre."
+        ),
     }

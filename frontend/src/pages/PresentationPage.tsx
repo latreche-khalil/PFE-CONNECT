@@ -15,6 +15,7 @@ import {
   Database,
   FileSpreadsheet,
   FolderKanban,
+  Globe,
   GraduationCap,
   Layers,
   Lock,
@@ -53,10 +54,10 @@ const SLIDES: SlideMeta[] = [
   },
   {
     id: 3,
-    shortTitle: 'Solution & Lifecycle',
-    tag: '02 • La Solution & Cycle de Vie',
+    shortTitle: 'Notre Solution',
+    tag: '02 • Notre Solution',
     notesAr:
-      'اشرح كيف توحّد المنصة دورة حياة المشروع كاملة في 7 مراحل مترابطة مع فصل تام بين L3 و M2 وبدون أي اعتماد على السحابة.',
+      'اشرح كيف توحّد المنصة دورة حياة المشروع كاملة في 7 مراحل مترابطة (من تشكيل الفريق إلى الأرشفة) على 3 ركائز: منصة موحدة، ذكاء اصطناعي خفيف + تحسين OR-Tools، وحوكمة L3/M2 مع Audit SHA-256.',
   },
   {
     id: 4,
@@ -70,21 +71,21 @@ const SLIDES: SlideMeta[] = [
     shortTitle: 'IA Légère',
     tag: '04 • Intelligence Artificielle',
     notesAr:
-      'اشرح المحرك الهجين (45% مهارات نادرة IDF، 25% تشابه نصي FR/EN، 20% تخصص، 10% بحث): محلي 100% على CPU عادي، يبرّر كل توصية، ويستبعد تلقائياً الأساتذة المشبعين. وMiniLM جاهز كخيار مستقبلي.',
+      'اشرح المحرك الهجين (45% مهارات نادرة IDF، 25% تشابه نصي FR/EN، 20% تخصص، 10% بحث). وإذا سألوك لماذا لم نُفعّل MiniLM؟ قل: اخترنا مبدأ الذكاء الاصطناعي الخفيف (Frugal AI): حققنا NDCG@3 = 0.906 في بضعة ميلي-ثوانٍ على CPU عادي دون 2 GB من PyTorch، والمعمارية جاهزة لتفعيل MiniLM بمتغير بيئة واحد مستقبلاً.',
   },
   {
     id: 6,
     shortTitle: 'Preuve IA',
     tag: '05 • Validation & Ablation',
     notesAr:
-      'نقطة القوة العلمية: عند اكتمال المهارات الأداء ممتاز للجميع، لكن بمجرد أن يكتب الطالب وصفاً نصياً فقط ينهار المطابق المهيكل إلى 0.221 بينما يحافظ المحرك الهجين على 0.904 و Hit@3=100% + التفسيرية + فلترة الطاقة الاستيعابية.',
+      'نقطة القوة العلمية على 14 استعلاماً × 70 أستاذاً: في الملف الكامل يتفوّق المحرك الهجين (0.906) على كل من المهيكل (0.892) و TF-IDF (0.867). وعند غياب الوسوم ينهار المهيكل إلى 0.156 بينما يحافظ الهجين على 0.837 و Hit@3=100% + التفسيرية وفلترة الطاقة.',
   },
   {
     id: 7,
     shortTitle: 'Jurys OR-Tools',
-    tag: '06 • Planification Jurys',
+    tag: '06 • OPTIMISATION & PLANIFICATION',
     notesAr:
-      'اشرح OR-Tools CP-SAT: نمذجة 8 قيود صارمة + مدقق مستقل بعد الحل. النتيجة: 15/15 مناقشة بصفر تعارض، وعدد مقيّمين قابل للتعديل حسب المستوى (L3=1 و M2=2).',
+      'خطاب السلايد 6:\n« La planification des soutenances est un problème de satisfaction de contraintes. Nous utilisons OR-Tools CP-SAT pour affecter les enseignants, les salles et les créneaux tout en respectant les disponibilités, la composition des jurys et les règles L3/M2. Sur notre scénario de test, les 15 soutenances ont été planifiées, sans conflit horaire ni conflit de salle. Un validateur indépendant vérifie ensuite le planning généré. »\nتوقف عند الرقم: 15/15 — 0 conflit.',
   },
   {
     id: 8,
@@ -96,23 +97,30 @@ const SLIDES: SlideMeta[] = [
   {
     id: 9,
     shortTitle: 'Architecture',
-    tag: '08 • Architecture & Extension',
+    tag: '08 • Architecture & Qualité',
     notesAr:
-      'اشرح التقنيات الخفيفة (React + FastAPI + OR-Tools + SQLite)، التوسع إلى أقسام أخرى (رياضيات، بيولوجيا، فيزياء…) عبر التهيئة، واذكر الحدود العلمية بكل شفافية.',
+      'اشرح التقنيات الخفيفة (React + FastAPI + OR-Tools + SQLite)، ونتائج الاختبارات الآلية (15/15 pytest و 2/2 vitest)، واذكر الحدود العلمية الحالية بكل شفافية تمهيداً للمفاجأة في السلايد القادم.',
   },
   {
     id: 10,
-    shortTitle: 'Conclusion',
-    tag: '09 • Démo Live',
+    shortTitle: 'Interdisciplinarité',
+    tag: '09 • Vision & Interdisciplinarité',
     notesAr:
-      'اختم بـ 3 رسائل قوية (محلي وسيادي، مثبت علمياً، جاهز للتجربة الميدانية) ثم اضغط مباشرة على Lancer la Démo Live!',
+      'هنا لحظة إبهار اللجنة! بعد إثبات جاهزية المنصة تقنياً، اكشف طموحها الحقيقي: لا تقتصر على قسم الإعلام الآلي فقط، بل تمتد لجميع الأقسام والكليات (رياضيات، بيولوجيا، لغات...) والأجمل من ذلك: جمع طلبة التخصصات المختلفة في مشاريع تخرج مشتركة (مثل: تشفير بين الرياضيات والإعلام الآلي، كشف أمراض الخلايا بين البيولوجيا والذكاء الاصطناعي، ومنصة ذكية لتعليم اللغات بين قسم اللغات والذكاء الاصطناعي).',
+  },
+  {
+    id: 11,
+    shortTitle: 'Conclusion',
+    tag: '10 • Conclusion & Démo',
+    notesAr:
+      'اختم بـ 3 رسائل قوية (محلي وسيادي، مثبت علمياً، جاهز للتجربة الميدانية والتعاون بين الكليات) ثم اضغط مباشرة على Lancer la Démo Live!',
   },
 ];
 
 const ABLATION_DATA = [
-  { label: '1. Profil complet', structured: 0.941, tfidf: 0.922, hybrid: 0.922, hitS: '100%' },
-  { label: '2. Tags partiels', structured: 0.59, tfidf: 0.904, hybrid: 0.904, hitS: '87.5%' },
-  { label: '3. Texte seul', structured: 0.221, tfidf: 0.904, hybrid: 0.904, hitS: '37.5%' },
+  { label: '1. Profil complet', structured: 0.892, tfidf: 0.867, hybrid: 0.906, hitS: '100%' },
+  { label: '2. Tags partiels', structured: 0.691, tfidf: 0.893, hybrid: 0.883, hitS: '92.9%' },
+  { label: '3. Texte seul', structured: 0.156, tfidf: 0.837, hybrid: 0.837, hitS: '35.7%' },
 ];
 
 const Header: React.FC<{ tag: string; title: string }> = ({ tag, title }) => (
@@ -273,286 +281,417 @@ export const PresentationPage: React.FC = () => {
           <div className="min-h-[540px] p-7 sm:p-11 flex flex-col justify-between">
             {/* ==================== SLIDE 1: COVER ==================== */}
             {current === 0 && (
-              <div className="grid flex-1 gap-8 lg:grid-cols-12 lg:items-center">
-                <div className="lg:col-span-8 space-y-6">
-                  <span className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50 px-4 py-1 text-xs font-extrabold uppercase tracking-wider text-blue-700">
-                    <Sparkles className="h-3.5 w-3.5" />
-                    Hackathon • IA légère pour l&apos;université algérienne
-                  </span>
+              <div className="flex flex-1 flex-col justify-between gap-6">
+                <div className="grid flex-1 gap-7 lg:grid-cols-12 lg:items-center">
+                  {/* Left / Center Hero: Big PFE CONNECT + Short Description */}
+                  <div className="lg:col-span-6 flex flex-col items-center text-center lg:items-start lg:text-left space-y-5">
+                    <span className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50 px-3.5 py-1 text-xs font-extrabold uppercase tracking-wider text-blue-700">
+                      <Sparkles className="h-3.5 w-3.5" />
+                      Hackathon IA — IA légère pour l&apos;université algérienne
+                    </span>
 
-                  <div>
-                    <h1 className="text-5xl font-black tracking-tight text-slate-900 sm:text-6xl">
-                      PFE CONNECT
-                    </h1>
-                    <div className="mt-4 h-1.5 w-28 rounded-full bg-blue-600" />
-                    <p className="mt-5 text-xl font-semibold text-slate-600 sm:text-2xl">
-                      Gestion intelligente &amp; locale des Projets de Fin d&apos;Études
-                    </p>
-                    <p className="mt-1 text-base font-bold text-blue-700">
-                      Licence 3 &amp; Master 2 • 100% Offline • Multi-Départements
-                    </p>
+                    <div className="w-full">
+                      <h1 className="text-5xl font-black tracking-tight text-slate-900 sm:text-6xl">
+                        PFE <span className="text-blue-600">CONNECT</span>
+                      </h1>
+                      <div className="mx-auto mt-3.5 h-1.5 w-28 rounded-full bg-blue-600 lg:mx-0" />
+                      <p className="mt-4 text-lg font-extrabold text-slate-800 sm:text-xl">
+                        Plateforme intelligente de gestion du cycle des Projets de Fin d&apos;Études
+                      </p>
+                      <p className="mt-2.5 text-sm leading-relaxed text-slate-600 sm:text-base">
+                        Du choix du sujet et la formation des équipes, jusqu&apos;à l&apos;encadrement,
+                        la soutenance et l&apos;archivage.{' '}
+                        <strong className="text-slate-800">
+                          Toutes les étapes du PFE, unifiées sur une seule plateforme.
+                        </strong>
+                      </p>
+                    </div>
                   </div>
 
-                  <div className="flex flex-wrap gap-2.5 pt-1">
-                    {[
-                      { label: 'IA Explicable', cls: 'border-blue-200 bg-blue-50 text-blue-700' },
-                      { label: 'Jurys OR-Tools', cls: 'border-sky-200 bg-sky-50 text-sky-700' },
-                      { label: 'Cycle L3 / M2', cls: 'border-emerald-200 bg-emerald-50 text-emerald-700' },
-                      { label: 'Audit SHA-256', cls: 'border-violet-200 bg-violet-50 text-violet-700' },
-                    ].map((b) => (
-                      <span
-                        key={b.label}
-                        className={`rounded-full border px-4 py-1.5 text-sm font-extrabold ${b.cls}`}
-                      >
-                        {b.label}
-                      </span>
-                    ))}
+                  {/* Right Side: Visual PFE Journey Illustration */}
+                  <div className="lg:col-span-6 rounded-2xl border border-blue-100 bg-blue-50/50 p-3 shadow-sm">
+                    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+                      <img
+                        src="/pfe-journey.jpg"
+                        alt="Cycle PFE CONNECT : Student -> AI Matching -> Supervision -> Jury -> Defense"
+                        className="w-full aspect-video object-contain bg-white"
+                      />
+                    </div>
                   </div>
                 </div>
 
-                {/* Big Scannable Numbers */}
-                <div className="lg:col-span-4 rounded-2xl border border-blue-100 bg-blue-50/70 p-5 space-y-3">
-                  <div className="text-xs font-extrabold uppercase tracking-wider text-blue-700">
-                    Base Live Opérationnelle
-                  </div>
-                  {[
-                    { val: '90', label: 'Étudiants', border: 'border-l-blue-600', txt: 'text-blue-600' },
-                    { val: '70', label: 'Enseignants', border: 'border-l-sky-500', txt: 'text-sky-600' },
-                    { val: '180', label: 'Sujets PFE', border: 'border-l-emerald-500', txt: 'text-emerald-600' },
-                    { val: '54', label: 'Projets • 0 Conflit', border: 'border-l-amber-500', txt: 'text-amber-600' },
-                  ].map((k) => (
-                    <div
-                      key={k.label}
-                      className={`flex items-center justify-between rounded-xl border border-slate-200 border-l-4 ${k.border} bg-white px-4 py-3 shadow-sm`}
-                    >
-                      <span className="text-sm font-bold text-slate-700">{k.label}</span>
-                      <span className={`text-3xl font-black ${k.txt}`}>{k.val}</span>
-                    </div>
-                  ))}
+                {/* Bottom Team & University Strip */}
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-5 py-3 text-xs font-bold text-slate-700">
+                  <span className="inline-flex items-center gap-1.5 text-blue-700">
+                    <Users className="h-4 w-4" />
+                    Team : OUTLIERS
+                  </span>
+                  <span className="text-slate-600">
+                    Hackathon IA — IA légère pour l&apos;université algérienne
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 text-slate-800">
+                    <GraduationCap className="h-4 w-4 text-emerald-600" />
+                    Université 20 Août 1955 – Skikda
+                  </span>
                 </div>
               </div>
             )}
 
             {/* ==================== SLIDE 2: THE PROBLEM ==================== */}
             {current === 1 && (
-              <div className="flex flex-1 flex-col justify-between gap-6">
-                <Header tag={meta.tag} title="4 problèmes réels dans nos départements" />
+              <div className="flex flex-1 flex-col justify-between gap-5">
+                <Header
+                  tag={meta.tag}
+                  title="Un même parcours PFE, trois acteurs confrontés à des défis différents."
+                />
 
-                <div className="grid gap-5 md:grid-cols-2">
+                <div className="grid flex-1 gap-4 lg:grid-cols-3">
                   {[
                     {
-                      num: '01',
-                      title: 'Affectation opaque',
-                      tags: ['Choix informels', 'Compétences invisibles', 'Quotas déséquilibrés'],
-                      accent: 'border-l-rose-500',
-                      badge: 'bg-rose-50 text-rose-700 border-rose-200',
+                      tag: '01 — CÔTÉ ÉTUDIANT 🎓',
+                      subtitle: 'Trouver le bon projet et le bon encadrement',
+                      headBg: 'bg-blue-600',
+                      accentText: 'text-blue-700',
+                      bulletColor: 'text-blue-600',
+                      points: [
+                        'Difficulté à identifier un sujet adapté à ses compétences et à ses centres d’intérêt.',
+                        'Risque d’être encadré par un enseignant dont l’expertise est éloignée du domaine du projet.',
+                        'Manque de visibilité sur l’avancement, les échéances et les retours de l’encadrant.',
+                      ],
                     },
                     {
-                      num: '02',
-                      title: 'Planification manuelle',
-                      tags: ['Tableurs Excel', 'Conflits horaires / salles', 'Charge inéquitable'],
-                      accent: 'border-l-amber-500',
-                      badge: 'bg-amber-50 text-amber-700 border-amber-200',
+                      tag: '02 — CÔTÉ ENSEIGNANT 👨‍🏫',
+                      subtitle: 'Encadrer, suivre et évaluer efficacement',
+                      headBg: 'bg-amber-500',
+                      accentText: 'text-amber-800',
+                      bulletColor: 'text-amber-600',
+                      points: [
+                        'Difficulté à recevoir des projets correspondant à ses domaines d’expertise.',
+                        'Répartition parfois déséquilibrée du nombre de projets à encadrer.',
+                        'Suivi des étudiants, des livrables et des corrections dispersé entre plusieurs outils.',
+                      ],
                     },
                     {
-                      num: '03',
-                      title: 'Suivi fragmenté',
-                      tags: ['Avancement non vérifié', 'Retards détectés tard', 'Livrables dispersés'],
-                      accent: 'border-l-blue-600',
-                      badge: 'bg-blue-50 text-blue-700 border-blue-200',
+                      tag: '03 — CÔTÉ ADMINISTRATION 🏛️',
+                      subtitle: 'Coordonner et contrôler tout le processus',
+                      headBg: 'bg-rose-600',
+                      accentText: 'text-rose-700',
+                      bulletColor: 'text-rose-600',
+                      points: [
+                        'Affectation des sujets, des encadrants et constitution des jurys difficiles à coordonner.',
+                        'Difficulté à faire correspondre les compétences des membres du jury aux domaines des projets.',
+                        'Planification manuelle des soutenances : disponibilités, salles et conflits.',
+                        'Gestion et suivi des règles, évaluations et dossiers L3 / M2.',
+                      ],
                     },
-                    {
-                      num: '04',
-                      title: 'Faible traçabilité',
-                      tags: ['Notes sans historique', 'Règles L3 / M2 mélangées', 'Aucun audit d’intégrité'],
-                      accent: 'border-l-violet-600',
-                      badge: 'bg-violet-50 text-violet-700 border-violet-200',
-                    },
-                  ].map((p) => (
+                  ].map((col) => (
                     <div
-                      key={p.num}
-                      className={`rounded-2xl border border-slate-200 border-l-4 ${p.accent} bg-slate-50/70 p-6`}
+                      key={col.tag}
+                      className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-slate-50/70 shadow-sm"
                     >
-                      <div className="flex items-center gap-3">
-                        <span className={`rounded-full border px-3 py-0.5 text-sm font-black ${p.badge}`}>
-                          {p.num}
-                        </span>
-                        <h3 className="text-xl font-extrabold text-slate-900">{p.title}</h3>
+                      <div className={`${col.headBg} px-4 py-2.5 text-xs font-black tracking-wider text-white`}>
+                        {col.tag}
                       </div>
-                      <div className="mt-4 flex flex-wrap gap-2">
-                        {p.tags.map((tg) => (
-                          <span
-                            key={tg}
-                            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700"
-                          >
-                            • {tg}
-                          </span>
-                        ))}
+                      <div className="flex flex-1 flex-col p-4">
+                        <h3 className={`text-sm font-extrabold ${col.accentText}`}>
+                          {col.subtitle}
+                        </h3>
+                        <ul className="mt-3 space-y-2.5 text-xs leading-relaxed text-slate-700">
+                          {col.points.map((pt) => (
+                            <li key={pt} className="flex items-start gap-2">
+                              <span className={`mt-0.5 text-sm font-black leading-none ${col.bulletColor}`}>
+                                •
+                              </span>
+                              <span>{pt}</span>
+                            </li>
+                          ))}
+                        </ul>
                       </div>
                     </div>
                   ))}
                 </div>
 
-                <div className="flex items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-5 py-3 text-base font-extrabold text-rose-800">
-                  <AlertTriangle className="h-5 w-5" />
-                  Résultat : Perte de temps, erreurs humaines &amp; manque de transparence
+                <div className="rounded-xl border border-rose-200 bg-rose-50 px-5 py-3 text-center">
+                  <div className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-rose-700">
+                    <AlertTriangle className="h-4 w-4" />
+                    Une conséquence commune
+                  </div>
+                  <div className="mt-1 text-sm font-extrabold text-rose-900">
+                    Perte de temps • Décisions difficiles à coordonner • Suivi fragmenté • Risque d&apos;inadéquation académique
+                  </div>
                 </div>
               </div>
             )}
 
-            {/* ==================== SLIDE 3: SOLUTION & LIFECYCLE ==================== */}
+            {/* ==================== SLIDE 3: NOTRE SOLUTION ==================== */}
             {current === 2 && (
-              <div className="flex flex-1 flex-col justify-between gap-6">
-                <Header tag={meta.tag} title="La Solution : Un cycle de vie PFE complet en 7 étapes" />
+              <div className="flex flex-1 flex-col justify-between gap-5">
+                <Header
+                  tag={meta.tag}
+                  title="Un cycle de vie PFE complet, de l'équipe à l'archivage."
+                />
 
-                {/* Visual 7-Stage Lifecycle */}
-                <div className="rounded-2xl border border-blue-100 bg-blue-50/50 p-6">
-                  <div className="mb-4 flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-blue-700">
+                {/* Section 1: 7 Integrated Steps (Heading outside, larger full-width step cards) */}
+                <div>
+                  <div className="mb-3 flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-blue-700">
                     <FolderKanban className="h-4 w-4" />
-                    Lifecycle complet (L3 &amp; M2)
+                    Un parcours intégré en 7 étapes (L3 &amp; M2)
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-7">
                     {[
-                      { n: '1', t: 'Groupes', s: '1 à 4 étudiants', c: 'bg-blue-600' },
-                      { n: '2', t: 'Sujets', s: 'Catalogue ou libre', c: 'bg-sky-600' },
-                      { n: '3', t: 'Matching IA', s: 'Choix encadrant', c: 'bg-indigo-600' },
-                      { n: '4', t: 'Affectation', s: 'Quota respecté', c: 'bg-teal-600' },
-                      { n: '5', t: 'Workspace', s: 'Suivi 3 métriques', c: 'bg-emerald-600' },
-                      { n: '6', t: 'Jurys Auto', s: 'OR-Tools 0 conflit', c: 'bg-amber-500' },
-                      { n: '7', t: 'Notes & PV', s: 'Validation + Audit', c: 'bg-violet-600' },
+                      {
+                        n: '01',
+                        t: 'Constitution des équipes',
+                        s: '1 à 4 étudiants',
+                        c: 'bg-blue-600',
+                        border: 'border-t-blue-600',
+                      },
+                      {
+                        n: '02',
+                        t: 'Choix du sujet',
+                        s: 'Catalogue ou proposition libre',
+                        c: 'bg-sky-600',
+                        border: 'border-t-sky-600',
+                      },
+                      {
+                        n: '03',
+                        t: 'Matching IA',
+                        s: 'Recommandation sujet – étudiant – encadrant',
+                        c: 'bg-indigo-600',
+                        border: 'border-t-indigo-600',
+                      },
+                      {
+                        n: '04',
+                        t: 'Validation & Affectation',
+                        s: 'Demandes, capacités et quotas vérifiés',
+                        c: 'bg-teal-600',
+                        border: 'border-t-teal-600',
+                      },
+                      {
+                        n: '05',
+                        t: 'Espace de suivi',
+                        s: 'Jalons • Tâches • Livrables • 3 indicateurs',
+                        c: 'bg-emerald-600',
+                        border: 'border-t-emerald-600',
+                      },
+                      {
+                        n: '06',
+                        t: 'Planification des jurys',
+                        s: 'Optimisation OR-Tools • Contraintes vérifiées',
+                        c: 'bg-amber-500',
+                        border: 'border-t-amber-500',
+                      },
+                      {
+                        n: '07',
+                        t: 'Évaluation & Archivage',
+                        s: "Notes • Validation • PV • Journal d'audit",
+                        c: 'bg-violet-600',
+                        border: 'border-t-violet-600',
+                      },
                     ].map((st) => (
                       <div
                         key={st.n}
-                        className="flex flex-col items-center rounded-xl border border-slate-200 bg-white p-4 text-center shadow-sm"
+                        className={`flex min-h-[175px] flex-col items-center justify-start rounded-xl border border-slate-200 border-t-4 ${st.border} bg-slate-50/70 p-3.5 text-center shadow-sm`}
                       >
                         <div
-                          className={`flex h-10 w-10 items-center justify-center rounded-full ${st.c} text-base font-black text-white shadow`}
+                          className={`flex h-9 w-9 items-center justify-center rounded-full ${st.c} text-sm font-black text-white shadow-sm`}
                         >
                           {st.n}
                         </div>
-                        <div className="mt-3 text-sm font-extrabold text-slate-900">{st.t}</div>
-                        <div className="mt-1 text-xs font-medium text-slate-500">{st.s}</div>
+                        <div className="mt-3 text-xs font-black uppercase tracking-tight text-slate-900 leading-snug">
+                          {st.t}
+                        </div>
+                        <div className="mt-2 text-xs font-medium leading-relaxed text-slate-600">
+                          {st.s}
+                        </div>
                       </div>
                     ))}
                   </div>
                 </div>
 
-                {/* 3 Big Solution Pillars */}
-                <div className="grid gap-4 md:grid-cols-3">
-                  {[
-                    {
-                      title: 'Plateforme Unifiée',
-                      sub: '1 seul outil de bout en bout',
-                      border: 'border-t-blue-600',
-                      txt: 'text-blue-700',
-                    },
-                    {
-                      title: 'IA + Optimisation',
-                      sub: 'Recommandation + Planification auto',
-                      border: 'border-t-emerald-500',
-                      txt: 'text-emerald-700',
-                    },
-                    {
-                      title: '100% Locale & Traçable',
-                      sub: 'Zéro cloud • L3 / M2 séparés • SHA-256',
-                      border: 'border-t-violet-600',
-                      txt: 'text-violet-700',
-                    },
-                  ].map((pill) => (
-                    <div
-                      key={pill.title}
-                      className={`rounded-xl border border-slate-200 border-t-4 ${pill.border} bg-white p-5 text-center shadow-sm`}
-                    >
-                      <div className={`text-lg font-black ${pill.txt}`}>{pill.title}</div>
-                      <div className="mt-1 text-sm font-semibold text-slate-600">{pill.sub}</div>
-                    </div>
-                  ))}
+                {/* Section 2: 3 Solution Pillars */}
+                <div>
+                  <div className="mb-2.5 text-center text-xs font-extrabold uppercase tracking-wider text-slate-500">
+                    Une plateforme, trois piliers
+                  </div>
+                  <div className="grid gap-4 md:grid-cols-3">
+                    {[
+                      {
+                        title: 'PLATEFORME UNIFIÉE',
+                        sub: 'Un seul environnement pour étudiants, enseignants et administration.',
+                        border: 'border-t-blue-600',
+                        txt: 'text-blue-700',
+                      },
+                      {
+                        title: 'IA LÉGÈRE + OPTIMISATION',
+                        sub: 'Recommandations intelligentes et planification automatisée.',
+                        border: 'border-t-emerald-500',
+                        txt: 'text-emerald-700',
+                      },
+                      {
+                        title: 'GOUVERNANCE & TRAÇABILITÉ',
+                        sub: 'Règles L3 / M2 configurables • Audit chaîné par SHA-256',
+                        border: 'border-t-violet-600',
+                        txt: 'text-violet-700',
+                      },
+                    ].map((pill) => (
+                      <div
+                        key={pill.title}
+                        className={`rounded-xl border border-slate-200 border-t-4 ${pill.border} bg-white p-4 text-center shadow-sm`}
+                      >
+                        <div className={`text-sm font-black tracking-wide ${pill.txt}`}>
+                          {pill.title}
+                        </div>
+                        <div className="mt-1.5 text-xs font-semibold leading-relaxed text-slate-600">
+                          {pill.sub}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </div>
             )}
 
             {/* ==================== SLIDE 4: ACTORS (STUDENT / PROF / ADMIN) ==================== */}
             {current === 3 && (
-              <div className="flex flex-1 flex-col justify-between gap-6">
-                <Header tag={meta.tag} title="Que fait chaque acteur sur la plateforme ?" />
+              <div className="flex flex-1 flex-col justify-between gap-4">
+                <Header
+                  tag={meta.tag}
+                  title="Un espace dédié à chaque acteur. Un processus partagé."
+                />
 
-                <div className="grid flex-1 gap-5 lg:grid-cols-3">
-                  {[
-                    {
-                      title: 'Étudiant',
-                      sub: 'Licence 3 & Master 2',
-                      icon: GraduationCap,
-                      head: 'bg-blue-600',
-                      check: 'text-blue-600',
-                      actions: [
-                        'Former un groupe (1 à 4, anti-doublon)',
-                        'Explorer le catalogue des sujets',
-                        'Proposer une idée libre',
-                        'Lancer le Matching IA encadrant',
-                        'Gérer tâches, réunions & mémoire',
-                        'Consulter planning, notes & docs',
-                      ],
-                    },
-                    {
-                      title: 'Enseignant',
-                      sub: 'Encadrant & Membre de Jury',
-                      icon: Users,
-                      head: 'bg-emerald-600',
-                      check: 'text-emerald-600',
-                      actions: [
-                        'Publier des sujets PFE',
-                        'Accepter / refuser les demandes',
-                        'Gérer sa capacité & disponibilités',
-                        'Valider l’avancement réel (Workspace)',
-                        'Consulter son planning de jurys',
-                        'Noter par grille L3/M2 & valider (Président)',
-                      ],
-                    },
-                    {
-                      title: 'Administration',
-                      sub: 'Chef de Département / Comité',
-                      icon: ShieldCheck,
-                      head: 'bg-slate-800',
-                      check: 'text-slate-800',
-                      actions: [
-                        'Piloter campagnes & KPIs (L3 / M2)',
-                        'Importer Excel / CSV (avec aperçu)',
-                        'Lancer la génération jurys OR-Tools',
-                        'Configurer nb évaluateurs (L3=1 / M2=2)',
-                        'Gérer la bibliothèque RBAC & exports',
-                        'Vérifier l’intégrité Audit SHA-256',
-                      ],
-                    },
-                  ].map((actor) => {
-                    const Icon = actor.icon;
-                    return (
-                      <div
-                        key={actor.title}
-                        className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-50/70 flex flex-col shadow-sm"
-                      >
-                        <div className={`${actor.head} px-5 py-4 text-white`}>
-                          <div className="flex items-center gap-2.5">
-                            <Icon className="h-6 w-6" />
-                            <div>
-                              <h3 className="text-lg font-black leading-tight">{actor.title}</h3>
-                              <div className="text-xs text-white/80">{actor.sub}</div>
-                            </div>
-                          </div>
+                <div className="grid flex-1 gap-4 lg:grid-cols-3">
+                  {/* ÉTUDIANT */}
+                  <div className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-slate-50/70 shadow-sm">
+                    <div className="bg-blue-600 px-4 py-3 text-white">
+                      <div className="flex items-center gap-2">
+                        <GraduationCap className="h-5 w-5" />
+                        <h3 className="text-base font-black tracking-wide">ÉTUDIANT</h3>
+                      </div>
+                      <div className="mt-0.5 text-xs italic text-blue-100">
+                        L3 &amp; M2 — Choisir, collaborer et progresser
+                      </div>
+                    </div>
+                    <div className="flex-1 space-y-3 p-4 text-xs leading-snug text-slate-700">
+                      <div>
+                        <div className="mb-1.5 font-black text-blue-800">
+                          Avant de commencer le travail sur le mémoire :
                         </div>
-                        <ul className="flex-1 space-y-3 p-5">
-                          {actor.actions.map((act) => (
-                            <li
-                              key={act}
-                              className="flex items-center gap-2.5 text-sm font-semibold text-slate-800"
-                            >
-                              <CheckCircle2 className={`h-4 w-4 shrink-0 ${actor.check}`} />
-                              <span>{act}</span>
+                        <ul className="space-y-1.5">
+                          {[
+                            'Créer ou rejoindre une équipe (1 à 4 étudiants).',
+                            'Explorer les sujets ou proposer une idée libre.',
+                            "Recevoir des recommandations IA de sujets et d'encadrants.",
+                            "Envoyer une demande d'encadrement et suivre son statut.",
+                          ].map((item) => (
+                            <li key={item} className="flex items-start gap-2 font-medium">
+                              <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-blue-600" />
+                              <span>{item}</span>
                             </li>
                           ))}
                         </ul>
                       </div>
-                    );
-                  })}
+
+                      <div className="border-t border-slate-200 pt-2.5">
+                        <div className="mb-1.5 font-black text-blue-800">
+                          Pendant et après le travail sur le mémoire :
+                        </div>
+                        <ul className="space-y-1.5">
+                          {[
+                            'Gérer tâches, livrables, réunions et mémoire.',
+                            'Consulter planning, retours, notes et documents.',
+                          ].map((item) => (
+                            <li key={item} className="flex items-start gap-2 font-medium">
+                              <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-blue-600" />
+                              <span>{item}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* ENSEIGNANT */}
+                  <div className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-slate-50/70 shadow-sm">
+                    <div className="bg-emerald-600 px-4 py-3 text-white">
+                      <div className="flex items-center gap-2">
+                        <Users className="h-5 w-5" />
+                        <h3 className="text-base font-black tracking-wide">ENSEIGNANT</h3>
+                      </div>
+                      <div className="mt-0.5 text-xs italic text-emerald-100">
+                        Deux rôles : Encadrant &amp; Membre de jury
+                      </div>
+                    </div>
+                    <div className="flex-1 space-y-3 p-4 text-xs leading-snug text-slate-700">
+                      <div>
+                        <div className="mb-1.5 font-black text-emerald-800">
+                          En tant qu&apos;encadrant :
+                        </div>
+                        <ul className="space-y-1.5">
+                          {[
+                            "Publier des sujets et définir sa capacité d'encadrement.",
+                            'Accepter, refuser ou demander une modification.',
+                            "Suivre les jalons, commenter les livrables et confirmer l'avancement réel.",
+                          ].map((item) => (
+                            <li key={item} className="flex items-start gap-2 font-medium">
+                              <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                              <span>{item}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+
+                      <div className="border-t border-slate-200 pt-2.5">
+                        <div className="mb-1.5 font-black text-emerald-800">
+                          En tant que membre de jury :
+                        </div>
+                        <ul className="space-y-1.5">
+                          {[
+                            'Déclarer ses disponibilités et consulter son planning.',
+                            'Évaluer les projets selon la grille L3 / M2.',
+                            'En tant que président : vérifier et valider les notes.',
+                          ].map((item) => (
+                            <li key={item} className="flex items-start gap-2 font-medium">
+                              <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                              <span>{item}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* ADMINISTRATION */}
+                  <div className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-slate-50/70 shadow-sm">
+                    <div className="bg-slate-800 px-4 py-3 text-white">
+                      <div className="flex items-center gap-2">
+                        <ShieldCheck className="h-5 w-5" />
+                        <h3 className="text-base font-black tracking-wide">ADMINISTRATION</h3>
+                      </div>
+                      <div className="mt-0.5 text-xs italic text-slate-300">
+                        Chef de département — Piloter et contrôler
+                      </div>
+                    </div>
+                    <ul className="flex-1 space-y-2 p-4 text-xs leading-snug text-slate-700">
+                      {[
+                        'Configurer les campagnes, règles et paramètres L3 / M2.',
+                        'Importer les données Excel / CSV avec aperçu et validation.',
+                        'Générer et organiser les jurys avec OR-Tools.',
+                        'Suivre les projets, les indicateurs et les échéances.',
+                        'Gérer les rôles, les accès (RBAC) et la bibliothèque documentaire.',
+                        "Exporter les documents et vérifier le journal d'audit SHA-256.",
+                      ].map((item) => (
+                        <li key={item} className="flex items-start gap-2 font-medium">
+                          <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-700" />
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-blue-200 bg-blue-50 px-5 py-2.5 text-center text-xs font-black tracking-widest text-blue-900">
+                  TROIS ACTEURS • TROIS ESPACES • UNE PLATEFORME
                 </div>
               </div>
             )}
@@ -652,13 +791,23 @@ export const PresentationPage: React.FC = () => {
                     </div>
                   </div>
                 </div>
+
+                {/* Frugal AI / MiniLM engineering choice strip */}
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-violet-200 bg-violet-50/70 px-4 py-2.5 text-xs font-bold text-slate-800">
+                  <span className="text-violet-800">
+                    ⚡ Choix Frugal AI : NDCG@3 = 0.906 en quelques ms sur CPU (sans ~2 Go de PyTorch)
+                  </span>
+                  <span className="text-slate-600">
+                    MiniLM prêt en option (<code className="rounded bg-white px-1.5 py-0.5 text-violet-700">ENABLE_SENTENCE_TRANSFORMERS=true</code>)
+                  </span>
+                </div>
               </div>
             )}
 
             {/* ==================== SLIDE 6: AI PROOF (ABLATION) ==================== */}
             {current === 5 && (
               <div className="flex flex-1 flex-col justify-between gap-6">
-                <Header tag={meta.tag} title="Preuve Scientifique : Étude d'Ablation (70 enseignants)" />
+                <Header tag={meta.tag} title="Preuve Scientifique : 14 requêtes × 70 enseignants" />
 
                 <div className="grid gap-6 lg:grid-cols-12 items-center">
                   {/* Giant Clear Bar Chart */}
@@ -666,7 +815,7 @@ export const PresentationPage: React.FC = () => {
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
                         <BarChart3 className="h-4 w-4 text-blue-600" />
-                        NDCG@3 selon les données étudiant (k = 3)
+                        NDCG@3 selon la complétude des données (k = 3)
                       </div>
                       <div className="flex gap-3 text-xs font-bold">
                         <span className="flex items-center gap-1 text-rose-600">
@@ -691,7 +840,7 @@ export const PresentationPage: React.FC = () => {
                           ].map((b, bi) => (
                             <div key={bi} className="flex h-44 flex-col items-center justify-end w-9">
                               <span className={`mb-1 text-[11px] font-black ${b.txt}`}>
-                                {b.v.toFixed(2)}
+                                {b.v.toFixed(3)}
                               </span>
                               <div
                                 className={`w-8 rounded-t-md ${b.bg}`}
@@ -711,15 +860,16 @@ export const PresentationPage: React.FC = () => {
 
                   {/* 3 Punchy Key Takeaways */}
                   <div className="lg:col-span-5 space-y-4">
-                    <div className="rounded-xl border border-slate-200 border-l-4 border-l-slate-400 bg-white p-4">
-                      <div className="text-xs font-extrabold uppercase text-slate-500">
-                        1. Profil complet
+                    <div className="rounded-xl border border-blue-200 border-l-4 border-l-blue-600 bg-blue-50/60 p-4">
+                      <div className="text-xs font-extrabold uppercase text-blue-700">
+                        1. Profil complet (14 requêtes)
                       </div>
-                      <div className="mt-1 text-base font-extrabold text-slate-900">
-                        Structuré <span className="text-slate-600">0.941</span> • Hybride{' '}
-                        <span className="text-blue-700">0.922</span>
+                      <div className="mt-1 text-base font-black text-blue-700">
+                        Hybride : 0.906 🏆 <span className="font-semibold text-slate-600">vs Structuré 0.892 / TF-IDF 0.867</span>
                       </div>
-                      <div className="text-xs font-semibold text-slate-500">HitRate@3 = 100%</div>
+                      <div className="text-xs font-semibold text-slate-600">
+                        Meilleur P@3 (0.381), R@3 (0.738) et Hit@3 (100%)
+                      </div>
                     </div>
 
                     <div className="rounded-xl border border-rose-200 border-l-4 border-l-rose-500 bg-rose-50/70 p-4">
@@ -727,19 +877,19 @@ export const PresentationPage: React.FC = () => {
                         2. Texte libre seul (0 tag)
                       </div>
                       <div className="mt-1 text-base font-black text-rose-700">
-                        Structuré s&apos;effondre : 0.221 (Hit 37.5%)
+                        Structuré s&apos;effondre : 0.156 (Hit 35.7%)
                       </div>
                       <div className="text-sm font-extrabold text-blue-700">
-                        Hybride reste stable : 0.904 (Hit 100%)
+                        Hybride reste solide : 0.837 (Hit 100%)
                       </div>
                     </div>
 
                     <div className="rounded-xl border border-emerald-200 border-l-4 border-l-emerald-600 bg-emerald-50/70 p-4">
                       <div className="text-xs font-extrabold uppercase text-emerald-800">
-                        3. Valeur ajoutée Hybride
+                        3. Valeur ajoutée prouvée
                       </div>
                       <div className="mt-1 text-sm font-bold text-slate-800">
-                        Robustesse textuelle + Explicabilité 4 axes + Filtrage capacité
+                        Meilleur classement global + Robustesse + Explicabilité + Capacité
                       </div>
                     </div>
                   </div>
@@ -749,61 +899,121 @@ export const PresentationPage: React.FC = () => {
 
             {/* ==================== SLIDE 7: OR-TOOLS CP-SAT ==================== */}
             {current === 6 && (
-              <div className="flex flex-1 flex-col justify-between gap-6">
-                <Header tag={meta.tag} title="Planification Automatique des Jurys (OR-Tools CP-SAT)" />
+              <div className="flex flex-1 flex-col justify-between gap-5">
+                <Header
+                  tag="06 • OPTIMISATION & PLANIFICATION"
+                  title="Planification automatique des soutenances par OR-Tools CP-SAT"
+                />
 
-                {/* 4 Huge KPIs */}
+                {/* 1. TOP: 4 Crisp KPIs */}
                 <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
                   {[
-                    { v: '15 / 15', l: 'Planifiées', border: 'border-t-blue-600', c: 'text-blue-600' },
-                    { v: '0', l: 'Conflit horaire / salle', border: 'border-t-emerald-500', c: 'text-emerald-600' },
-                    { v: '0 / 8', l: 'Contrainte violée', border: 'border-t-sky-500', c: 'text-sky-600' },
-                    { v: 'L3=1 | M2=2', l: 'Évaluateurs (1..4)', border: 'border-t-amber-500', c: 'text-amber-600' },
+                    { v: '15 / 15', l: 'Soutenances planifiées', border: 'border-t-blue-600', c: 'text-blue-600' },
+                    { v: '0', l: 'Conflit horaire ou salle', border: 'border-t-emerald-500', c: 'text-emerald-600' },
+                    { v: '8 / 8', l: 'Contraintes respectées', border: 'border-t-sky-500', c: 'text-sky-600' },
+                    { v: 'Δ ≤ 2', l: 'Écart de charge max', border: 'border-t-amber-500', c: 'text-amber-600' },
                   ].map((k) => (
                     <div
                       key={k.l}
-                      className={`rounded-2xl border border-slate-200 border-t-4 ${k.border} bg-white p-5 text-center shadow-sm`}
+                      className={`rounded-2xl border border-slate-200 border-t-4 ${k.border} bg-white p-4 text-center shadow-sm`}
                     >
-                      <div className={`text-3xl font-black ${k.c}`}>{k.v}</div>
-                      <div className="mt-1.5 text-sm font-bold text-slate-700">{k.l}</div>
+                      <div className={`text-3xl font-black tracking-tight ${k.c}`}>{k.v}</div>
+                      <div className="mt-1 text-xs font-extrabold text-slate-700">{k.l}</div>
                     </div>
                   ))}
                 </div>
 
-                {/* 8 Constraints as Clean Chips */}
-                <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-5">
-                  <div className="mb-3 flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-slate-600">
-                    <Cpu className="h-4 w-4 text-blue-600" />
-                    8 contraintes strictes + Validateur indépendant
-                  </div>
-                  <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-                    {[
-                      '1. 1 créneau & 1 salle / PFE',
-                      '2. 0 doublon de salle',
-                      '3. 0 doublon d’enseignant',
-                      '4. Encadrant obligatoire',
-                      '5. Encadrant ≠ Évaluateur',
-                      '6. Quota jury L3 / M2',
-                      '7. Disponibilités respectées',
-                      '8. Équilibrage des charges',
-                    ].map((c) => (
-                      <div
-                        key={c}
-                        className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm font-bold text-slate-800 shadow-sm"
-                      >
-                        <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-                        <span>{c}</span>
+                {/* 2. MIDDLE: Clean Split (Constraints vs Engine Pipeline) */}
+                <div className="grid flex-1 gap-5 lg:grid-cols-12 items-stretch">
+                  {/* Left: 8 Constraints in scannable keywords */}
+                  <div className="lg:col-span-7 flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                    <div>
+                      <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-2.5">
+                        <h3 className="text-xs font-black tracking-wider text-slate-800 uppercase">
+                          8 Contraintes Strictes Modélisées
+                        </h3>
+                        <span className="text-[11px] font-bold text-slate-400">
+                          L3 : 1 éval. | M2 : 2 éval. (param. 1..4)
+                        </span>
                       </div>
-                    ))}
+
+                      <div className="grid gap-2.5 sm:grid-cols-2 text-xs font-semibold text-slate-700">
+                        {[
+                          'Unicité salle & créneau / PFE',
+                          'Zéro chevauchement de salle',
+                          'Zéro enseignant dédoublé',
+                          'Encadrant présent (non notant)',
+                          'Composition jury L3 / M2',
+                          'Disponibilités respectées',
+                          'Plafonds de charge respectés',
+                          'Zéro conflit d’intérêts',
+                        ].map((item) => (
+                          <div key={item} className="flex items-center gap-2 py-1">
+                            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                            <span>{item}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="mt-3 rounded-xl bg-amber-50/70 px-3.5 py-2 text-xs font-bold text-amber-900 border border-amber-200">
+                      Objectif d&apos;optimisation : équilibrage des charges + adéquation scientifique.
+                    </div>
+                  </div>
+
+                  {/* Right: Minimal 3-Step Visual Pipeline */}
+                  <div className="lg:col-span-5 flex flex-col justify-between rounded-2xl border border-slate-200 bg-slate-50/60 p-5 shadow-sm">
+                    <div className="mb-2 border-b border-slate-200 pb-2 text-xs font-black tracking-wider text-slate-800 uppercase">
+                      Le Moteur en Action
+                    </div>
+
+                    <div className="flex flex-1 flex-col justify-center gap-2 text-center">
+                      <div className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 shadow-xs">
+                        <div className="text-[11px] font-bold text-slate-400 uppercase">Entrées</div>
+                        <div className="text-xs font-extrabold text-slate-800">
+                          Profs • Projets • Salles • Disponibilités
+                        </div>
+                      </div>
+
+                      <div className="text-slate-400 text-xs font-black">▼</div>
+
+                      <div className="rounded-xl border-2 border-blue-400 bg-blue-50/90 px-3 py-2.5 shadow-xs">
+                        <div className="text-xs font-black text-blue-950">Solveur OR-Tools CP-SAT</div>
+                        <div className="text-[11px] font-semibold text-blue-700">
+                          Résolution &amp; équilibrage sous contraintes
+                        </div>
+                      </div>
+
+                      <div className="text-emerald-500 text-xs font-black">▼</div>
+
+                      <div className="rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2.5 shadow-xs">
+                        <div className="flex items-center justify-center gap-1.5 text-xs font-black text-emerald-900">
+                          <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                          <span>Validateur Indépendant Post-Solve</span>
+                        </div>
+                        <div className="text-[11px] font-semibold text-emerald-700">
+                          Double contrôle de fiabilité garanti
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-center gap-4 rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-3 text-sm font-extrabold text-emerald-900">
-                  <span>Statut : FEASIBLE</span>
-                  <span>•</span>
-                  <span>Écart de charge max : 2</span>
-                  <span>•</span>
-                  <span>Compatibilité moyenne : 60%</span>
+                {/* 3. BOTTOM: Single Crisp Status Strip */}
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-xs font-bold text-slate-700 shadow-xs">
+                  <div className="flex items-center gap-2">
+                    <span className="rounded bg-emerald-600 px-2 py-0.5 text-[11px] font-black text-white">
+                      FEASIBLE
+                    </span>
+                    <span className="text-slate-500 font-medium">
+                      Scénario de démonstration testé (15 soutenances)
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-4">
+                    <span>Adéquation scientifique moyenne des jurys : <strong className="text-blue-700">60%</strong></span>
+                    <span>•</span>
+                    <span>Écart de charge : <strong className="text-amber-700">2</strong></span>
+                  </div>
                 </div>
               </div>
             )}
@@ -893,17 +1103,18 @@ export const PresentationPage: React.FC = () => {
               </div>
             )}
 
-            {/* ==================== SLIDE 9: ARCHITECTURE & PERSPECTIVES ==================== */}
+            {/* ==================== SLIDE 9: ARCHITECTURE & QUALITÉ ==================== */}
             {current === 8 && (
-              <div className="flex flex-1 flex-col justify-between gap-6">
-                <Header tag={meta.tag} title="Architecture Légère, Multi-Départements & Perspectives" />
+              <div className="flex flex-1 flex-col justify-between gap-5">
+                <Header tag={meta.tag} title="Architecture Légère, Qualité Testée & Limites Assumées" />
 
                 <div className="grid gap-5 lg:grid-cols-3">
                   {[
                     {
                       icon: Layers,
-                      title: 'Frontend',
+                      title: 'Frontend Réactif',
                       stack: 'React 18 • TypeScript • Tailwind',
+                      desc: 'Interfaces claires Étudiant / Enseignant / Admin avec contrôle d’accès RBAC strict.',
                       border: 'border-t-blue-600',
                       txt: 'text-blue-700',
                     },
@@ -911,13 +1122,15 @@ export const PresentationPage: React.FC = () => {
                       icon: Cpu,
                       title: 'Backend + IA + OR',
                       stack: 'FastAPI • Scikit-Learn • OR-Tools',
+                      desc: 'Moteur hybride local, solveur CP-SAT et validateur indépendant découplés.',
                       border: 'border-t-sky-500',
                       txt: 'text-sky-700',
                     },
                     {
                       icon: Database,
                       title: 'Données & Sécurité',
-                      stack: 'SQLite / SQL • JWT RBAC • SHA-256',
+                      stack: 'SQLite / SQL • JWT • SHA-256',
+                      desc: 'Journal d’audit cryptographique chaîné avec triggers d’immuabilité SQL.',
                       border: 'border-t-emerald-500',
                       txt: 'text-emerald-700',
                     },
@@ -929,63 +1142,155 @@ export const PresentationPage: React.FC = () => {
                         className={`rounded-2xl border border-slate-200 border-t-4 ${a.border} bg-white p-5 shadow-sm`}
                       >
                         <Icon className={`h-6 w-6 ${a.txt}`} />
-                        <div className="mt-2 text-lg font-black text-slate-900">{a.title}</div>
+                        <div className="mt-2.5 text-lg font-black text-slate-900">{a.title}</div>
                         <div className={`mt-1 text-sm font-bold ${a.txt}`}>{a.stack}</div>
+                        <p className="mt-2 text-xs leading-relaxed text-slate-600">{a.desc}</p>
                       </div>
                     );
                   })}
                 </div>
 
-                {/* Multi-department chips */}
-                <div className="rounded-2xl border border-blue-200 bg-blue-50/70 p-5">
-                  <div className="text-xs font-extrabold uppercase tracking-wider text-blue-800">
-                    Déploiement Multi-Départements (via configuration des règles &amp; référentiels)
-                  </div>
-                  <div className="mt-3 flex flex-wrap gap-2.5">
-                    {[
-                      'Informatique ✓',
-                      'Mathématiques',
-                      'Biologie',
-                      'Physique',
-                      'Génie Électrique',
-                      'Sciences Économiques',
-                    ].map((dept, i) => (
-                      <span
-                        key={dept}
-                        className={`rounded-full px-4 py-1.5 text-sm font-extrabold ${
-                          i === 0
-                            ? 'bg-blue-600 text-white'
-                            : 'border border-blue-200 bg-white text-blue-800'
-                        }`}
-                      >
-                        {dept}
-                      </span>
-                    ))}
+                {/* Quality Verification Strip */}
+                <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-emerald-900">
+                      <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                      Vérification &amp; Maturité Technique
+                    </div>
+                    <div className="flex flex-wrap gap-3 text-xs font-black text-emerald-900">
+                      <span className="rounded-lg bg-white px-3 py-1 border border-emerald-200 shadow-xs">15 / 15 Tests pytest</span>
+                      <span className="rounded-lg bg-white px-3 py-1 border border-emerald-200 shadow-xs">2 / 2 Tests Vitest + tsc</span>
+                      <span className="rounded-lg bg-white px-3 py-1 border border-emerald-200 shadow-xs">0 € Coût Cloud / API</span>
+                      <span className="rounded-lg bg-white px-3 py-1 border border-emerald-200 shadow-xs">Base Démo : 100 Étu. / 70 Profs</span>
+                    </div>
                   </div>
                 </div>
 
                 {/* Honest Limits Chips */}
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                  {[
-                    ['Tests OK', '15/15 pytest • 2/2 vitest'],
-                    ['Données actuelles', 'Synthétiques → Pilote réel'],
-                    ['IA Évolutive', 'MiniLM en option future'],
-                    ['ML Retard', 'Après collecte d’historiques'],
-                  ].map(([k, v]) => (
-                    <div
-                      key={k}
-                      className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-center"
-                    >
-                      <div className="text-xs font-extrabold uppercase text-slate-500">{k}</div>
-                      <div className="mt-1 text-sm font-bold text-slate-800">{v}</div>
-                    </div>
-                  ))}
+                <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+                  <div className="mb-3 text-xs font-extrabold uppercase tracking-wider text-slate-500">
+                    Transparence Scientifique &amp; Limites Assumées
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    {[
+                      ['Données actuelles', 'Synthétiques → Pilote réel en département'],
+                      ['Évaluation IA', '14 requêtes internes → Panel terrain prévu'],
+                      ['IA Évolutive', 'MiniLM optionnel si serveur dédié'],
+                      ['ML Retard', 'Prédiction supervisée après historique réel'],
+                    ].map(([k, v]) => (
+                      <div
+                        key={k}
+                        className="rounded-xl border border-slate-200 bg-white p-3 text-center shadow-xs"
+                      >
+                        <div className="text-[11px] font-extrabold uppercase text-slate-400">{k}</div>
+                        <div className="mt-1 text-xs font-bold text-slate-800">{v}</div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </div>
             )}
 
-            {/* ==================== SLIDE 10: CONCLUSION ==================== */}
+            {/* ==================== SLIDE 10: VISION & INTERDISCIPLINARITÉ ==================== */}
             {current === 9 && (
+              <div className="flex flex-1 flex-col justify-between gap-4">
+                <Header
+                  tag="09 • VISION &amp; INTERDISCIPLINARITÉ"
+                  title="L'Ambition : Une plateforme inter-facultés pour des PFE collaboratifs"
+                />
+
+                {/* Top Vision Statement */}
+                <div className="rounded-2xl border border-blue-200 bg-gradient-to-r from-blue-50 via-white to-sky-50 p-4 shadow-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5">
+                      <Globe className="h-5 w-5 text-blue-600 shrink-0" />
+                      <div>
+                        <div className="text-sm font-black text-slate-900">
+                          Extension à toutes les facultés &amp; Briser les silos entre départements
+                        </div>
+                        <div className="text-xs font-medium text-slate-600">
+                          Règles L3/M2 et référentiels configurables pour accueillir Sciences, Technologie, Biologie, Langues — et unir leurs étudiants dans des équipes PFE mixtes.
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 3 Concrete Interdisciplinary PFE Synergy Examples */}
+                <div className="grid flex-1 gap-4 lg:grid-cols-3">
+                  {/* Example 1: Math + CS */}
+                  <div className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                    <div className="bg-blue-600 px-4 py-3 text-white">
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-blue-100">
+                        Synergie #1 • Sécurité &amp; Théorie
+                      </div>
+                      <h3 className="text-base font-black">Mathématiques × Informatique</h3>
+                    </div>
+                    <div className="flex-1 space-y-2.5 p-4 text-xs leading-relaxed text-slate-700">
+                      <div className="rounded-lg bg-blue-50 px-3 py-1.5 font-extrabold text-blue-900">
+                        Projet : Nouvel algorithme de chiffrement
+                      </div>
+                      <p className="font-medium">
+                        <strong className="text-slate-900">Étudiant Mathématiques :</strong> conçoit les fondements algébriques et les preuves de robustesse.
+                      </p>
+                      <p className="font-medium">
+                        <strong className="text-slate-900">Étudiant Informatique :</strong> implémente, optimise et teste la sécurité du protocole.
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Example 2: Biology + AI */}
+                  <div className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                    <div className="bg-emerald-600 px-4 py-3 text-white">
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-100">
+                        Synergie #2 • Santé &amp; Diagnostic
+                      </div>
+                      <h3 className="text-base font-black">Biologie × Intelligence Artificielle</h3>
+                    </div>
+                    <div className="flex-1 space-y-2.5 p-4 text-xs leading-relaxed text-slate-700">
+                      <div className="rounded-lg bg-emerald-50 px-3 py-1.5 font-extrabold text-emerald-900">
+                        Projet : Détection de maladies rares cellulaires
+                      </div>
+                      <p className="font-medium">
+                        <strong className="text-slate-900">Étudiant Biologie :</strong> apporte l&apos;expertise microscopique et l&apos;annotation médicale des cellules.
+                      </p>
+                      <p className="font-medium">
+                        <strong className="text-slate-900">Étudiant IA :</strong> entraîne le modèle de vision par ordinateur pour assister le diagnostic précoce.
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Example 3: Languages + AI */}
+                  <div className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                    <div className="bg-violet-600 px-4 py-3 text-white">
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-violet-100">
+                        Synergie #3 • EdTech &amp; Pédagogie
+                      </div>
+                      <h3 className="text-base font-black">Langues × Intelligence Artificielle</h3>
+                    </div>
+                    <div className="flex-1 space-y-2.5 p-4 text-xs leading-relaxed text-slate-700">
+                      <div className="rounded-lg bg-violet-50 px-3 py-1.5 font-extrabold text-violet-900">
+                        Projet : Plateforme IA d&apos;apprentissage des langues
+                      </div>
+                      <p className="font-medium">
+                        <strong className="text-slate-900">Étudiant Langues :</strong> définit les méthodes didactiques, la progression et la linguistique.
+                      </p>
+                      <p className="font-medium">
+                        <strong className="text-slate-900">Étudiant IA :</strong> développe le tuteur adaptatif et l&apos;évaluation automatique personnalisée.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Bottom Ambition Strip */}
+                <div className="rounded-xl border border-blue-200 bg-blue-50 px-5 py-2.5 text-center text-xs font-black tracking-widest text-blue-900">
+                  ÉQUIPES INTER-FACULTÉS • CO-ENCADREMENT MIXTE • INNOVATION UNIVERSITAIRE
+                </div>
+              </div>
+            )}
+
+            {/* ==================== SLIDE 11: CONCLUSION ==================== */}
+            {current === 10 && (
               <div className="flex flex-1 flex-col items-center justify-between gap-6 py-2 text-center">
                 <div className="space-y-3">
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-4 py-1 text-xs font-extrabold uppercase tracking-wider text-blue-700">

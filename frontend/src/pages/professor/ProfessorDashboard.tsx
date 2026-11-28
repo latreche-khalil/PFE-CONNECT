@@ -4,6 +4,8 @@ import {
   BookPlus,
   Calendar,
   Check,
+  ChevronDown,
+  ChevronRight,
   Compass,
   ExternalLink,
   FolderCheck,
@@ -55,6 +57,7 @@ export const ProfessorDashboard: React.FC = () => {
   const [pfeCalendar, setPfeCalendar] = useState<PfeCalendarData | null>(null);
 
   // Supervisor revision feedback modal
+  const [expandedMilestones, setExpandedMilestones] = useState<Record<number, boolean>>({});
   const [revisionTarget, setRevisionTarget] = useState<{ projectId: number; milestone: any } | null>(null);
   const [revisionFeedback, setRevisionFeedback] = useState('');
 
@@ -98,6 +101,7 @@ export const ProfessorDashboard: React.FC = () => {
   const [interestError, setInterestError] = useState<string | null>(null);
   const [discoverDomain, setDiscoverDomain] = useState('');
   const [discoverSkill, setDiscoverSkill] = useState('');
+  const [discoverOnlyRecommended, setDiscoverOnlyRecommended] = useState(false);
 
   // Profile edit fields
   const [editSpec, setEditSpec] = useState('');
@@ -427,7 +431,9 @@ export const ProfessorDashboard: React.FC = () => {
   }, 0);
 
   const pendingRequests = requests.filter((r) => r.status === 'PENDING');
+  const recommendedPublicCount = publicProjects.filter((p) => p.is_recommended).length;
   const filteredPublicProjects = publicProjects.filter((p) => {
+    if (discoverOnlyRecommended && !p.is_recommended) return false;
     if (discoverDomain && !p.domain.toLowerCase().includes(discoverDomain.toLowerCase())) return false;
     if (
       discoverSkill &&
@@ -730,91 +736,118 @@ export const ProfessorDashboard: React.FC = () => {
                         </div>
                       </div>
 
-                      {p.milestones && p.milestones.length > 0 && (
-                        <div className="mt-3 border-t border-[#D8DEE6] pt-3">
-                          <div className="mb-2 text-xs font-bold text-[#374A67]">
-                            Suivi des 7 étapes du mémoire
-                          </div>
-                          <div className="grid gap-2.5 sm:grid-cols-2">
-                            {p.milestones.map((m: any) => (
-                              <div
-                                key={m.id}
-                                className={`rounded-[4px] border bg-white p-3 text-xs ${
-                                  m.is_delayed ? 'border-red-300' : 'border-[#D8DEE6]'
-                                }`}
-                              >
-                                <div className="flex items-center justify-between gap-2">
-                                  <span className="font-bold text-[#223247]">{m.title}</span>
-                                  <span className="font-bold text-[#0D6EFD]">{m.progress_pct ?? 0}%</span>
-                                </div>
-                                <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+                      {p.milestones && p.milestones.length > 0 && (() => {
+                        const isExpanded = !!expandedMilestones[p.id];
+                        const approvedCount = p.milestones.filter((m: any) => m.status === 'APPROVED').length;
+                        return (
+                          <div className="mt-3 border-t border-[#D8DEE6] pt-3">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setExpandedMilestones((prev) => ({ ...prev, [p.id]: !prev[p.id] }))
+                              }
+                              aria-expanded={isExpanded}
+                              className="flex w-full items-center justify-between rounded-[4px] border border-[#D8DEE6] bg-white px-3 py-2 text-left text-xs font-bold text-[#374A67] transition hover:bg-[#F0F4F8]"
+                            >
+                              <span className="flex items-center gap-2">
+                                {isExpanded ? (
+                                  <ChevronDown className="h-4 w-4 text-[#0D6EFD]" />
+                                ) : (
+                                  <ChevronRight className="h-4 w-4 text-[#0D6EFD]" />
+                                )}
+                                Suivi des 7 étapes du mémoire
+                                <span className="font-normal text-slate-500">
+                                  ({approvedCount}/{p.milestones.length} validées)
+                                </span>
+                              </span>
+                              <span className="text-[11px] font-semibold text-[#0D6EFD]">
+                                {isExpanded ? 'Masquer les détails' : 'Afficher les détails'}
+                              </span>
+                            </button>
+
+                            {isExpanded && (
+                              <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
+                                {p.milestones.map((m: any) => (
                                   <div
-                                    className={`h-full ${
-                                      m.status === 'APPROVED'
-                                        ? 'bg-emerald-600'
-                                        : m.is_delayed
-                                        ? 'bg-red-600'
-                                        : 'bg-[#0D6EFD]'
+                                    key={m.id}
+                                    className={`rounded-[4px] border bg-white p-3 text-xs ${
+                                      m.is_delayed ? 'border-red-300' : 'border-[#D8DEE6]'
                                     }`}
-                                    style={{ width: `${m.progress_pct ?? 0}%` }}
-                                  />
-                                </div>
-                                <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                                  <div className="flex flex-wrap items-center gap-1">
-                                    <Badge variant={statusBadgeVariant(m.status)}>
-                                      {t.milestoneStatus[m.status] || m.status}
-                                    </Badge>
-                                    {m.is_delayed && <Badge variant="red">En retard</Badge>}
-                                  </div>
-                                  <div className="flex gap-1.5">
-                                    <Button
-                                      size="sm"
-                                      variant="secondary"
-                                      onClick={() => {
-                                        setRevisionError(null);
-                                        setRevisionTarget({ projectId: p.id, milestone: m });
-                                        setRevisionProgress(m.progress_pct ?? 0);
-                                        setRevisionStatus(
-                                          m.status === 'NOT_STARTED' ? 'IN_PROGRESS' : m.status
-                                        );
-                                        setRevisionFeedback(m.professor_feedback || '');
-                                      }}
-                                    >
-                                      Évaluer (%)
-                                    </Button>
-                                    {m.status !== 'APPROVED' && (
-                                      <Button
-                                        size="sm"
-                                        onClick={() => handleApproveMilestone(p.id, m.id)}
-                                      >
-                                        Valider
-                                      </Button>
+                                  >
+                                    <div className="flex items-center justify-between gap-2">
+                                      <span className="font-bold text-[#223247]">{m.title}</span>
+                                      <span className="font-bold text-[#0D6EFD]">{m.progress_pct ?? 0}%</span>
+                                    </div>
+                                    <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+                                      <div
+                                        className={`h-full ${
+                                          m.status === 'APPROVED'
+                                            ? 'bg-emerald-600'
+                                            : m.is_delayed
+                                            ? 'bg-red-600'
+                                            : 'bg-[#0D6EFD]'
+                                        }`}
+                                        style={{ width: `${m.progress_pct ?? 0}%` }}
+                                      />
+                                    </div>
+                                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                                      <div className="flex flex-wrap items-center gap-1">
+                                        <Badge variant={statusBadgeVariant(m.status)}>
+                                          {t.milestoneStatus[m.status] || m.status}
+                                        </Badge>
+                                        {m.is_delayed && <Badge variant="red">En retard</Badge>}
+                                      </div>
+                                      <div className="flex gap-1.5">
+                                        <Button
+                                          size="sm"
+                                          variant="secondary"
+                                          onClick={() => {
+                                            setRevisionError(null);
+                                            setRevisionTarget({ projectId: p.id, milestone: m });
+                                            setRevisionProgress(m.progress_pct ?? 0);
+                                            setRevisionStatus(
+                                              m.status === 'NOT_STARTED' ? 'IN_PROGRESS' : m.status
+                                            );
+                                            setRevisionFeedback(m.professor_feedback || '');
+                                          }}
+                                        >
+                                          Évaluer (%)
+                                        </Button>
+                                        {m.status !== 'APPROVED' && (
+                                          <Button
+                                            size="sm"
+                                            onClick={() => handleApproveMilestone(p.id, m.id)}
+                                          >
+                                            Valider
+                                          </Button>
+                                        )}
+                                      </div>
+                                    </div>
+                                    {m.deliverable_link && (
+                                      <div className="mt-1.5 truncate text-[11px]">
+                                        Livrable :{' '}
+                                        <a
+                                          href={m.deliverable_link}
+                                          target="_blank"
+                                          rel="noreferrer"
+                                          className="text-[#0D6EFD] underline"
+                                        >
+                                          {m.deliverable_link}
+                                        </a>
+                                      </div>
+                                    )}
+                                    {m.professor_feedback && (
+                                      <div className="mt-1 text-[11px] italic text-slate-600">
+                                        Remarque : {m.professor_feedback}
+                                      </div>
                                     )}
                                   </div>
-                                </div>
-                                {m.deliverable_link && (
-                                  <div className="mt-1.5 truncate text-[11px]">
-                                    Livrable :{' '}
-                                    <a
-                                      href={m.deliverable_link}
-                                      target="_blank"
-                                      rel="noreferrer"
-                                      className="text-[#0D6EFD] underline"
-                                    >
-                                      {m.deliverable_link}
-                                    </a>
-                                  </div>
-                                )}
-                                {m.professor_feedback && (
-                                  <div className="mt-1 text-[11px] italic text-slate-600">
-                                    Remarque : {m.professor_feedback}
-                                  </div>
-                                )}
+                                ))}
                               </div>
-                            ))}
+                            )}
                           </div>
-                        </div>
-                      )}
+                        );
+                      })()}
                     </div>
                   ))}
                 </div>
@@ -1062,7 +1095,36 @@ export const ProfessorDashboard: React.FC = () => {
 
           {/* BIDIRECTIONAL DISCOVERY OF PUBLIC STUDENT PROJECTS */}
           {activeTab === 'discover' && (
-            <Card title="Idées étudiantes publiques">
+            <Card
+              title="Idées étudiantes publiques"
+              subtitle="Classées automatiquement par compatibilité IA avec votre spécialité, vos compétences et vos axes de recherche"
+            >
+              <div className="mb-4 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDiscoverOnlyRecommended(false)}
+                  className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                    !discoverOnlyRecommended
+                      ? 'bg-[#0D6EFD] text-white shadow-sm'
+                      : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  Toutes les idées ({publicProjects.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDiscoverOnlyRecommended(true)}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                    discoverOnlyRecommended
+                      ? 'bg-emerald-600 text-white shadow-sm'
+                      : 'border border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+                  }`}
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  Recommandées pour mon profil ({recommendedPublicCount})
+                </button>
+              </div>
+
               <div className="mb-4 grid gap-3 sm:grid-cols-3">
                 <input
                   value={discoverDomain}
@@ -1077,57 +1139,96 @@ export const ProfessorDashboard: React.FC = () => {
                   className="input-field"
                 />
                 <div className="flex items-center text-xs text-slate-500">
-                  {filteredPublicProjects.length} proposition(s) ouverte(s)
+                  {filteredPublicProjects.length} proposition(s) affichée(s) · triées par score IA
                 </div>
               </div>
 
               {filteredPublicProjects.length === 0 ? (
                 <EmptyState
-                  title="Aucune proposition étudiante publique disponible"
-                  description="Les projets publics sans encadrant apparaîtront ici."
+                  title={
+                    discoverOnlyRecommended
+                      ? 'Aucune idée fortement recommandée pour votre profil actuellement'
+                      : 'Aucune proposition étudiante publique disponible'
+                  }
+                  description={
+                    discoverOnlyRecommended
+                      ? 'Affichez toutes les idées pour explorer les autres propositions du département.'
+                      : 'Les projets publics sans encadrant apparaîtront ici.'
+                  }
                 />
               ) : (
                 <div className="grid gap-4 md:grid-cols-2">
-                  {filteredPublicProjects.map((p) => (
-                    <div key={p.id} className="rounded border border-slate-200 bg-[#F8FAFC] p-4">
-                      <div className="flex items-center justify-between gap-2">
-                        <Badge variant="teal">{p.domain}</Badge>
-                        <Badge variant="neutral">{p.project_type === 'TEAM' ? 'Équipe' : 'Individuel'}</Badge>
-                      </div>
-                      <h4 className="mt-2 text-sm font-bold text-[#2C4B7C]">{p.title}</h4>
-                      <p className="mt-1 text-xs text-slate-600">{p.description}</p>
-                      <div className="mt-2.5 flex flex-wrap gap-1">
-                        {[...p.extracted_skills, ...p.preferred_technologies].map((s: string) => (
-                          <Badge key={s} variant="neutral">
-                            {s}
-                          </Badge>
-                        ))}
-                      </div>
-                      <div className="mt-4 flex items-center justify-between border-t border-slate-200 pt-3 text-xs">
-                        <span className="text-slate-600">
-                          {p.student_display_name} · {p.student_specialization}
-                        </span>
-                        {p.my_interest_status ? (
-                          <Badge variant={statusBadgeVariant(p.my_interest_status)}>
-                            Intérêt : {p.my_interest_status}
-                          </Badge>
-                        ) : (
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            onClick={() => {
-                              setInterestTarget(p);
-                              setInterestMsg(
-                                `Votre proposition « ${p.title} » correspond à mes thématiques d'encadrement. N'hésitez pas à me contacter.`
-                              );
-                            }}
-                          >
-                            <Sparkles className="h-3.5 w-3.5" /> Manifester mon intérêt
-                          </Button>
+                  {filteredPublicProjects.map((p) => {
+                    const matchedSet = new Set(
+                      (p.matched_skills || []).map((s: string) => s.toLowerCase())
+                    );
+                    const score = typeof p.compatibility_score === 'number' ? p.compatibility_score : null;
+                    return (
+                      <div
+                        key={p.id}
+                        className={`rounded border p-4 ${
+                          p.is_recommended
+                            ? 'border-emerald-200 bg-emerald-50/30'
+                            : 'border-slate-200 bg-[#F8FAFC]'
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Badge variant="teal">{p.domain}</Badge>
+                            <Badge variant="neutral">
+                              {p.project_type === 'TEAM' ? 'Équipe' : 'Individuel'}
+                            </Badge>
+                          </div>
+                          {score !== null && (
+                            <Badge variant={p.is_recommended ? 'green' : 'neutral'}>
+                              Compatibilité IA : {score.toFixed(0)}%
+                            </Badge>
+                          )}
+                        </div>
+                        <h4 className="mt-2 text-sm font-bold text-[#2C4B7C]">{p.title}</h4>
+                        <p className="mt-1 text-xs text-slate-600">{p.description}</p>
+                        {p.match_reasons && p.match_reasons.length > 0 && (
+                          <div className="mt-2 rounded border border-blue-100 bg-blue-50/70 px-2.5 py-1.5 text-[11px] text-[#2C4B7C]">
+                            <Sparkles className="mr-1 inline h-3 w-3 text-[#0D6EFD]" />
+                            {p.match_reasons[0]}
+                          </div>
                         )}
+                        <div className="mt-2.5 flex flex-wrap gap-1">
+                          {[...p.extracted_skills, ...p.preferred_technologies].map((s: string) => (
+                            <Badge
+                              key={s}
+                              variant={matchedSet.has(s.toLowerCase()) ? 'green' : 'neutral'}
+                            >
+                              {s}
+                            </Badge>
+                          ))}
+                        </div>
+                        <div className="mt-4 flex items-center justify-between border-t border-slate-200 pt-3 text-xs">
+                          <span className="text-slate-600">
+                            {p.student_display_name} · {p.student_specialization}
+                          </span>
+                          {p.my_interest_status ? (
+                            <Badge variant={statusBadgeVariant(p.my_interest_status)}>
+                              Intérêt : {p.my_interest_status}
+                            </Badge>
+                          ) : (
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              onClick={() => {
+                                setInterestTarget(p);
+                                setInterestMsg(
+                                  `Votre proposition « ${p.title} » correspond à mes thématiques d'encadrement. N'hésitez pas à me contacter.`
+                                );
+                              }}
+                            >
+                              <Sparkles className="h-3.5 w-3.5" /> Manifester mon intérêt
+                            </Button>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </Card>
