@@ -1,86 +1,75 @@
 <div align="center">
 
 # 🎓 PFE CONNECT
-### *Plateforme Intelligente, Frugale & Souveraine de Gestion du Cycle de Vie des PFE*
 
-**Hackathon IA — *« IA légère pour l'université algérienne »*** · **Équipe : `OUTLIERS`** *(Université 20 Août 1955 – Skikda)*
-
-[![IA Frugale](https://img.shields.io/badge/IA_Frugale-100%25_Hors--Ligne-0EA5E9?style=for-the-badge&logo=python&logoColor=white)](DOCUMENTATION_TECHNIQUE.md)
-[![No GPU](https://img.shields.io/badge/GPU-No_GPU_Required-10B981?style=for-the-badge)](DOCUMENTATION_TECHNIQUE.md)
-[![Taille Modèle](https://img.shields.io/badge/Modèle_IA-137.9_Ko-6366F1?style=for-the-badge)](DOCUMENTATION_TECHNIQUE.md)
-[![NDCG](https://img.shields.io/badge/NDCG%403-0.906_(Hit_100%25)-2563EB?style=for-the-badge)](DOCUMENTATION_TECHNIQUE.md)
-[![OR-Tools](https://img.shields.io/badge/OR--Tools_CP--SAT-15%2F15_(0_Conflit)-059669?style=for-the-badge)](DOCUMENTATION_TECHNIQUE.md)
-[![Audit](https://img.shields.io/badge/Audit-SHA--256_Immuable-7C3AED?style=for-the-badge)](DOCUMENTATION_TECHNIQUE.md)
-[![Tests](https://img.shields.io/badge/Tests-15%2F15_Pytest_%2B_2%2F2_Vitest-0284C7?style=for-the-badge)](DOCUMENTATION_TECHNIQUE.md)
-[![License: MIT](https://img.shields.io/badge/Licence-MIT-334155?style=for-the-badge)](LICENSE)
-
-[**🎬 Voir la Démo Vidéo (`.mp4`)**](https://github.com/latreche-khalil/PFE-CONNECT/raw/main/video_2026-11-28_22-43-39.mp4) · [**📘 Guide Technique Complet**](DOCUMENTATION_TECHNIQUE.md) · [**🔑 Comptes Démo**](COMPTES_DEMO.md)
+### *Plateforme Universitaire Intelligente de Gestion du Cycle de Vie des Projets de Fin d'Études (PFE)*
 
 </div>
 
 ---
 
-> [!NOTE]
-> ### 🎯 Le Problème & Notre Réponse (En clair)
-> Dans les départements universitaires (**Licence 3** & **Master 2**), la gestion des PFE (groupes, sujets, encadrants disponibles, suivi et jurys) repose encore sur des fichiers Excel dispersés et des plannings manuels sources de conflits.
->
-> **PFE CONNECT** réunit **étudiants, enseignants et administration** sur une plateforme **100 % hors-ligne** qui :
-> 1. **Recommande et explique** sujets, coéquipiers et encadrants disponibles via une **IA légère bilingue (FR/EN)** ;
-> 2. **Planifie automatiquement jurys, salles et créneaux** sans conflit avec **Google OR-Tools**, vérifié par un **validateur indépendant** et sécurisé par un **journal d'audit SHA-256** ;
-> 3. **S'intègre sans refonte** directement aux fichiers **Excel (`.xlsx`), CSV et PDF** déjà utilisés par le département.
+## 🎯 Présentation du Projet
+
+**PFE CONNECT** est une plateforme web modulaire dédiée aux départements universitaires (**Licence** & **Master**) pour centraliser, fluidifier et automatiser tout le cycle de vie des Projets de Fin d'Études — de l'exploration des sujets par les étudiants jusqu'à l'affectation des encadrants et la planification des jurys de soutenance.
+
+Conçue autour d'une architecture **multi-départements pilotée par base de données** (sans règles codées en dur par discipline), la plateforme s'adapte à tout département académique (niveaux, parcours, domaines, axes de recherche, pondérations de matching et ponts conceptuels).
 
 ---
 
-### ⚡ Légèreté, Matériel Utilisé & Résultats Mesurés
+## ✨ Fonctionnalités Principales
 
-> [!TIP]
-> **Mesuré sur PC portable ordinaire sans carte graphique** · Données **100 % synthétiques** (`100` étudiants, `70` enseignants, `180` sujets — `@univ-pfe.dz`).
+### 1. Portail Public & Moteur d'Exploration Académique (Sans compte)
+- **Catalogue Public (`/catalog`)** : consultation des sujets de PFE ouverts avec filtres par département, niveau et domaine, sans exposition d'identifiants internes ni de données personnelles sensibles.
+- **Matching Public Structuré (`/matching`)** : recommandation de sujets selon le profil académique et les compétences techniques, combinant similarité sémantique, alignement de domaine et couverture de compétences (IDF lissé).
+- **Academic Project Discovery Engine (`/matching?mode=discover`)** :
+  - Comprend des intérêts exprimés en langage naturel multilingue (**FR / EN / AR**) grâce aux embeddings neuronaux (`paraphrase-multilingual-MiniLM-L12-v2` via FastEmbed, avec repli TF-IDF).
+  - Extrait les concepts académiques et domaines associés depuis le référentiel en base de données.
+  - Suggère des compétences à développer à partir des sujets pertinents.
+  - Distingue explicitement les **sujets réellement disponibles dans le département** (`AVAILABLE_IN_DEPARTMENT`) des **pistes exploratoires non encore proposées par un encadrant** (`EXPLORATORY_IDEA_NOT_YET_PROPOSED`).
 
-| Critère | Mesure réelle vérifiée | Impact / Preuve |
-| :--- | :--- | :--- |
-| 🖥️ **Processeur (CPU)** | `11th Gen Intel(R) Core(TM) i5-1145G7 @ 2.60GHz` | PC bureautique universitaire standard |
-| 🧠 **Mémoire (RAM)** | Machine : `7,73 Go` · Moteur IA + OR : **`~176 Mo`** | Évite ~2 Go de dépendances PyTorch |
-| 🎮 **GPU** | ![No GPU](https://img.shields.io/badge/No_GPU_Required-100%25_CPU-10B981?style=flat-square) | Zéro API payante · 100 % autonome |
-| 📦 **Taille du modèle IA** | **`137,9 Ko`** *(TF-IDF + matrice `70×2864`)* + `78,5 Ko` lexique | Ultra-léger, zéro hallucination |
-| ⏱️ **Temps de réponse** | Matching IA : **`~193 ms`** · OR-Tools (15 PFE) : **`15,59 s`** solveur | `20,56 s` bout-en-bout avec validateur |
-| 🎯 **Précision IA** | **`NDCG@3 = 0,906`** · **`HitRate@3 = 100 %`** *(14 cas × 70 profs)* | Texte libre seul : `0,837` *(vs `0,156` structuré)* |
-| 📅 **Optimisation Jurys** | **`15 / 15`** soutenances · **`0`** conflit · **`8 / 8`** contraintes OK | Statut `FEASIBLE` · Écart de charge max : `2` |
+### 2. Espaces Collaboratifs par Rôle (`/student`, `/professor`, `/admin`, `/projects/:id`)
+- **Espace Étudiant** : gestion de profil, formation de binômes/équipes, candidatures aux sujets, suivi des demandes d'encadrement et espace de travail unifié du projet (livrables, jalons, documents).
+- **Espace Enseignant** : publication et gestion des sujets de PFE, suivi des capacités d'encadrement, traitement des candidatures et évaluations.
+- **Espace Chef de Département / Administration** : paramétrage académique complet par département (`academic_config`), supervision des projets, génération de rapports et gestion des rôles.
 
----
-
-### 🔄 Intégration Sans Refonte & Limites Assumées
-
-> [!IMPORTANT]
-> * **Import Excel/CSV avec aperçu (`VALID / DUPLICATE / ERROR`) :** importation directe d'étudiants, enseignants, sujets et salles ([modèles & exemples `samples/`](samples)).
-> * **Export officiel des résultats :** téléchargement en un clic du **PV des notes (`grades.xlsx`)**, du **planning (`schedule.xlsx`)** et de l'état **L3 & M2 (`all-projects-complete.xlsx`)**, plus gestion de documents **PDF / DOCX**.
-> * **Limites assumées :** données synthétiques avant pilote réel en département ; benchmark interne sur 14 requêtes ; encodeur neuronal `MiniLM` gardé en option future (`ENABLE_SENTENCE_TRANSFORMERS`).
+### 3. Optimisation Mathématique, Souveraineté & Audit
+- **Planification Automatique des Soutenances** : résolution des conflits de jurys, salles et créneaux horaires par programmation par contraintes (**Google OR-Tools CP-SAT**).
+- **Pré-chauffage Non Bloquant au Démarrage** : mise en cache en arrière-plan des embeddings de sujets, domaines et concepts dès le lancement de l'API FastAPI (suivi via `/health`).
+- **Intégration & Traçabilité** : import/export Excel (`.xlsx`), CSV, PDF/DOCX et journal d'audit immuable protégé par chaînage **SHA-256**.
 
 ---
 
-### 🧩 Bibliothèques & Modèles Open Source Cités
+## 🧩 Stack Technique
 
-| Couche | Technologies & Modèles Open Source |
+| Couche | Technologies |
 | :--- | :--- |
-| **Backend, IA & Optimisation** | `Python 3.12` · `FastAPI` · `SQLAlchemy` · `Pydantic` · **`Scikit-Learn`** *(TF-IDF FR/EN local)* · **`Google OR-Tools`** *(CP-SAT)* · `OpenPyXL` |
-| **Frontend Interface** | `React 18` · `TypeScript` · `Vite` · `Tailwind CSS` · `Recharts` · `Lucide Icons` |
+| **Backend & API** | Python 3.12 · FastAPI · SQLAlchemy · Alembic (SQLite dev / PostgreSQL ready) |
+| **IA & Matching** | FastEmbed (`sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`) · Scikit-Learn (TF-IDF) |
+| **Optimisation** | Google OR-Tools (CP-SAT Solver) |
+| **Frontend** | React 18 · TypeScript · Vite · Tailwind CSS · Recharts · Lucide Icons |
 
 ---
 
-### 🚀 Lancement Rapide, Vidéo & Comptes de Démonstration
+## 🚀 Démarrage Rapide (Windows)
 
 ```powershell
-# Lancement 1 clic (Windows hors-ligne) : Backend (:8001) + Frontend (:5174)
+# Initialisation automatique (si base absente) + Backend (:8001) + Frontend (:5174)
 .\start.ps1
 ```
 
-| Accès & Livrables | Lien / Identifiants |
-| :--- | :--- |
-| 🌐 **Application & Matching Public** | `http://localhost:5174` · Matching sans compte : `http://localhost:5174/matching` |
-| 🎬 **Vidéo de Démonstration** | [Voir / Télécharger la démo fonctionnelle (`.mp4`)](https://github.com/latreche-khalil/PFE-CONNECT/raw/main/video_2026-11-28_22-43-39.mp4) |
-| 🧪 **Tests Automatisés** | `cd backend && pytest -q` (**15/15 ✓**) · `cd frontend && npm test -- --run` (**2/2 ✓**) |
-| 🛡️ **Admin / Chef Dépt.** | `admin@univ-pfe.dz` / `Admin123!` |
-| 👨‍🏫 **Enseignant (70 profils)** | `amina.mansouri@univ-pfe.dz` / `Prof123!` *(voir [COMPTES_DEMO.md](COMPTES_DEMO.md))* |
-| 🎓 **Étudiant L3 / M2 (100 profils)** | `sami.benyahia@univ-pfe.dz` / `Student123!` *(ou `oussama.kaddour@univ-pfe.dz`)* |
+- **Interface Web** : `http://localhost:5174`
+- **Catalogue Public** : `http://localhost:5174/catalog`
+- **Matching & Discovery Engine** : `http://localhost:5174/matching`
+- **Documentation API (Swagger)** : `http://127.0.0.1:8001/docs`
 
-> [!NOTE]
-> **🚀 Vision à long terme :** plateforme extensible à toutes les facultés pour former des **équipes PFE interdisciplinaires** (*Mathématiques × Informatique* en cryptographie, *Biologie × IA* en diagnostic cellulaire, *Langues × IA* en EdTech).
+### Tests
+
+```powershell
+# Backend
+cd backend
+.\.venv\Scripts\pytest.exe -v
+
+# Frontend
+cd frontend
+npx vitest run
+```
