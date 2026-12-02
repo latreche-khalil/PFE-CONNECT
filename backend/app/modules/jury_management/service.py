@@ -2,13 +2,12 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 from sqlalchemy.orm import Session, joinedload
 
 from app.ai.matcher import ProjectMatchInput
-from app.domain.enums import JobStatus, ProjectStatus
+from app.domain.enums import ProjectStatus
 from app.models.entities import (
     AuditLog,
     AvailabilitySlot,

@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import time
-from typing import List, Optional
+from typing import Dict, List, Optional, Set
 
 from sqlalchemy.orm import Session, joinedload
 
@@ -13,36 +13,31 @@ from app.ai.matcher import (
     ProjectMatchInput,
     SupervisorMatcher,
 )
-from app.core.config import get_settings
-from app.models.entities import Professor, Project, SystemConfiguration
+from app.models.entities import DepartmentMatchingConfig, Professor, Project
+from app.modules.academic_config.service import (
+    get_department_matching_weights,
+    load_department_taxonomy,
+)
 
 matcher = SupervisorMatcher()
 
 
-def get_matching_weights(db: Session) -> MatchingWeights:
-    cfg = db.query(SystemConfiguration).filter_by(key="matching_weights").first()
-    if cfg and isinstance(cfg.value, dict):
-        return MatchingWeights(
-            technical_skills=float(cfg.value.get("technical_skills", 0.45)),
-            semantic_similarity=float(cfg.value.get("semantic_similarity", 0.25)),
-            academic_domain=float(cfg.value.get("academic_domain", 0.20)),
-            research_interests=float(cfg.value.get("research_interests", 0.10)),
-        ).normalized()
-    settings = get_settings()
-    return MatchingWeights(
-        technical_skills=settings.match_weight_skills,
-        semantic_similarity=settings.match_weight_semantic,
-        academic_domain=settings.match_weight_domain,
-        research_interests=settings.match_weight_research,
-    ).normalized()
+def get_matching_weights(db: Session, department_id: Optional[int] = None) -> MatchingWeights:
+    return get_department_matching_weights(db, department_id=department_id)
 
 
-def load_professor_candidates(db: Session) -> List[ProfessorCandidate]:
-    profs = (
+def load_professor_candidates(
+    db: Session, department_id: Optional[int] = None
+) -> List[ProfessorCandidate]:
+    q = (
         db.query(Professor)
         .options(joinedload(Professor.user), joinedload(Professor.department))
-        .all()
     )
+    if department_id is not None:
+        dmc = db.query(DepartmentMatchingConfig).filter_by(department_id=department_id).first()
+        if dmc and not dmc.allow_cross_department_supervisors:
+            q = q.filter(Professor.department_id == department_id)
+    profs = q.all()
     return [
         ProfessorCandidate(
             professor_id=p.id,
@@ -74,8 +69,18 @@ def recommend_for_project(
     weights_override: Optional[MatchingWeights] = None,
 ) -> dict:
     start = time.perf_counter()
-    weights = weights_override or get_matching_weights(db)
-    candidates = load_professor_candidates(db)
+    dept_id = project.department_id or (project.student.department_id if project.student else None)
+    weights = weights_override or get_matching_weights(db, department_id=dept_id)
+    candidates = load_professor_candidates(db, department_id=dept_id)
+
+    related_domains_map: Optional[Dict[str, Set[str]]] = None
+    db_tax = load_department_taxonomy(db, dept_id)
+    if db_tax and db_tax.get("domains"):
+        related_domains_map = {
+            d.name: set(d.related_domains or [])
+            for d in db_tax["domains"]
+        }
+
     proj_input = ProjectMatchInput(
         title=project.title,
         description=project.description,
@@ -90,6 +95,8 @@ def recommend_for_project(
         candidates=candidates,
         weights=weights,
         include_ineligible=include_ineligible,
+        related_domains=related_domains_map,
+        concept_bridges=(db_tax.get("concept_bridges") or None) if db_tax else None,
     )
     result["project_id"] = project.id
     result["project_title"] = project.title

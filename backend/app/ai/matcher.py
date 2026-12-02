@@ -239,7 +239,12 @@ class SupervisorMatcher:
         score = min(1.0, weighted_points / total_weight) if total_weight > 0 else 0.0
         return score, matched, missing
 
-    def _score_domain(self, project: ProjectMatchInput, prof: ProfessorCandidate) -> Tuple[float, Optional[str]]:
+    def _score_domain(
+        self,
+        project: ProjectMatchInput,
+        prof: ProfessorCandidate,
+        related_domains: Optional[Dict[str, Set[str]]] = None,
+    ) -> Tuple[float, Optional[str]]:
         proj_dom_norm = normalize_text(project.domain)
         proj_sub_norm = normalize_text(project.subdomain or "")
         # Also extract core keywords of subdomain (e.g. "trustworthy ai" from "Trustworthy AI (IA de Confiance)")
@@ -269,8 +274,9 @@ class SupervisorMatcher:
         if sub_matched:
             return 0.96, f"Spécialisation académique alignée sur « {project.subdomain} »."
 
-        # Check related domains table
-        related = {normalize_text(rd) for rd in RELATED_DOMAINS.get(project.domain, set())}
+        # Check related domains table (DB-driven map if provided, else fallback)
+        domain_rel_map = related_domains if related_domains is not None else RELATED_DOMAINS
+        related = {normalize_text(rd) for rd in domain_rel_map.get(project.domain, set())}
         for d_raw, d_norm in zip(prof.domains, prof_domains_norm):
             if d_norm in related:
                 return 0.65, f"Domaine connexe pertinent : « {d_raw} »."
@@ -333,6 +339,8 @@ class SupervisorMatcher:
         include_ineligible: bool = False,
         force_tfidf: bool = False,
         mode: str = "combined",
+        related_domains: Optional[Dict[str, Set[str]]] = None,
+        concept_bridges: Optional[List[Tuple[str, str]]] = None,
     ) -> Dict[str, object]:
         """Rank professors for a project with full score breakdowns and grounded explanations.
 
@@ -350,6 +358,7 @@ class SupervisorMatcher:
             project.semantic_text(),
             candidate_texts,
             force_tfidf=force_tfidf or (mode == "tfidf_only"),
+            concept_bridges=concept_bridges,
         )
 
         eligible_recs: List[SupervisorRecommendation] = []
@@ -360,7 +369,7 @@ class SupervisorMatcher:
             skill_score, matched_skills, missing_skills = self._score_skills(
                 required_skills, prof, skill_idf=skill_idf
             )
-            domain_score, domain_reason = self._score_domain(project, prof)
+            domain_score, domain_reason = self._score_domain(project, prof, related_domains=related_domains)
             research_score, matched_research = self._score_research(project, prof)
 
             # Grounded supervision history relevance bonus (up to +0.05 on research/semantic alignment)

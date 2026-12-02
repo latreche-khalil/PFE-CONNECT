@@ -7,7 +7,7 @@ Admin always reviews suggested allocations before confirmation.
 from __future__ import annotations
 
 import time as time_mod
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Tuple
 
 from ortools.sat.python import cp_model
 

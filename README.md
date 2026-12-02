@@ -14,7 +14,7 @@
 [![Tests](https://img.shields.io/badge/Tests-15%2F15_Pytest_%2B_2%2F2_Vitest-0284C7?style=for-the-badge)](DOCUMENTATION_TECHNIQUE.md)
 [![License: MIT](https://img.shields.io/badge/Licence-MIT-334155?style=for-the-badge)](LICENSE)
 
-[**🎬 Voir la Démo Vidéo (`.mp4`)**](https://github.com/latreche-khalil/PFE-CONNECT/raw/main/video_2026-11-28_22-43-39.mp4) · [**📊 Support Jury (`.pptx`)**](PFE_CONNECT_Presentation_Jury_Final.pptx) · [**📘 Guide Technique Complet**](DOCUMENTATION_TECHNIQUE.md) · [**🔑 Comptes Démo**](COMPTES_DEMO.md)
+[**🎬 Voir la Démo Vidéo (`.mp4`)**](https://github.com/latreche-khalil/PFE-CONNECT/raw/main/video_2026-11-28_22-43-39.mp4) · [**📘 Guide Technique Complet**](DOCUMENTATION_TECHNIQUE.md) · [**🔑 Comptes Démo**](COMPTES_DEMO.md)
 
 </div>
 
@@ -75,7 +75,7 @@
 
 | Accès & Livrables | Lien / Identifiants |
 | :--- | :--- |
-| 🌐 **Application & Slides Live** | `http://localhost:5174` · Slides Jury : `http://localhost:5174/presentation` |
+| 🌐 **Application & Matching Public** | `http://localhost:5174` · Matching sans compte : `http://localhost:5174/matching` |
 | 🎬 **Vidéo de Démonstration** | [Voir / Télécharger la démo fonctionnelle (`.mp4`)](https://github.com/latreche-khalil/PFE-CONNECT/raw/main/video_2026-11-28_22-43-39.mp4) |
 | 🧪 **Tests Automatisés** | `cd backend && pytest -q` (**15/15 ✓**) · `cd frontend && npm test -- --run` (**2/2 ✓**) |
 | 🛡️ **Admin / Chef Dépt.** | `admin@univ-pfe.dz` / `Admin123!` |

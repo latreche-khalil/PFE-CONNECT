@@ -8,12 +8,13 @@ from __future__ import annotations
 import re
 from collections import Counter
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
 from app.ai.taxonomy import (
     COMPILED_TAXONOMY,
     DOMAIN_KEYWORDS,
     SUBDOMAIN_RULES,
+    TaxonomyEntry,
     normalize_text,
 )
 
@@ -55,9 +56,73 @@ class ProjectAnalysisResult:
 class ProjectAnalyzer:
     """Deterministic, evidence-grounded bilingual project analyzer."""
 
-    def analyze(self, title: str, description: str, user_domain: Optional[str] = None) -> ProjectAnalysisResult:
+    @staticmethod
+    def _compile_db_taxonomy(db_taxonomy: Dict[str, Any]):
+        compiled: List[tuple] = []
+        domain_keywords: Dict[str, tuple] = {}
+        subdomain_rules: List[tuple] = []
+
+        for dom in db_taxonomy.get("domains") or []:
+            if getattr(dom, "keywords", None):
+                domain_keywords[dom.name] = tuple(dom.keywords)
+            for rule in getattr(dom, "subdomain_rules", None) or []:
+                sub_name = rule.get("subdomain")
+                terms = tuple(rule.get("terms") or [])
+                if sub_name and terms:
+                    subdomain_rules.append((dom.name, sub_name, terms))
+
+        for sk in db_taxonomy.get("skills") or []:
+            cat = getattr(sk, "category", "COMPETENCY")
+            legacy_cat = (
+                "language" if cat == "LANGUAGE"
+                else "framework" if cat == "TOOL"
+                else "skill"
+            )
+            pats = list(getattr(sk, "patterns", None) or [])
+            if not pats and getattr(sk, "normalized_name", None):
+                pats = [rf"(?<!\w){re.escape(sk.normalized_name)}(?!\w)"]
+            compiled_pats = tuple(re.compile(p, re.IGNORECASE) for p in pats)
+            entry = TaxonomyEntry(
+                canonical=sk.name,
+                category=legacy_cat,
+                domains=tuple(getattr(sk, "related_domains", None) or ()),
+                patterns=tuple(pats),
+            )
+            compiled.append((entry, compiled_pats))
+
+        for ri in db_taxonomy.get("research_interests") or []:
+            pats = list(getattr(ri, "patterns", None) or [])
+            if not pats and getattr(ri, "normalized_name", None):
+                pats = [rf"(?<!\w){re.escape(ri.normalized_name)}(?!\w)"]
+            compiled_pats = tuple(re.compile(p, re.IGNORECASE) for p in pats)
+            entry = TaxonomyEntry(
+                canonical=ri.name,
+                category="research",
+                domains=tuple(getattr(ri, "related_domains", None) or ()),
+                patterns=tuple(pats),
+            )
+            compiled.append((entry, compiled_pats))
+
+        return compiled, domain_keywords, subdomain_rules
+
+    def analyze(
+        self,
+        title: str,
+        description: str,
+        user_domain: Optional[str] = None,
+        db_taxonomy: Optional[Dict[str, Any]] = None,
+    ) -> ProjectAnalysisResult:
         raw_text = f"{title or ''}\n{description or ''}".strip()
         norm_text = normalize_text(raw_text)
+
+        if db_taxonomy:
+            active_taxonomy, active_domain_kws, active_sub_rules = self._compile_db_taxonomy(db_taxonomy)
+            default_domain = db_taxonomy.get("default_domain") or "Général"
+        else:
+            active_taxonomy = COMPILED_TAXONOMY
+            active_domain_kws = DOMAIN_KEYWORDS
+            active_sub_rules = SUBDOMAIN_RULES
+            default_domain = "Informatique Générale"
 
         skills: List[str] = []
         languages: List[str] = []
@@ -67,7 +132,7 @@ class ProjectAnalyzer:
         domain_votes: Counter = Counter()
 
         # 1. Taxonomy extraction (strictly grounded in regex matches)
-        for entry, patterns in COMPILED_TAXONOMY:
+        for entry, patterns in active_taxonomy:
             matched_phrase = None
             for pattern in patterns:
                 m = pattern.search(norm_text)
@@ -88,7 +153,7 @@ class ProjectAnalyzer:
                     research.append(entry.canonical)
 
         # 2. Domain scoring via keyword hits
-        for domain, kw_list in DOMAIN_KEYWORDS.items():
+        for domain, kw_list in active_domain_kws.items():
             for kw in kw_list:
                 if kw in norm_text:
                     domain_votes[domain] += 3
@@ -98,12 +163,12 @@ class ProjectAnalyzer:
         elif domain_votes:
             main_domain = domain_votes.most_common(1)[0][0]
         else:
-            main_domain = "Informatique Générale"
+            main_domain = default_domain
 
         # 3. Subdomain identification
         subdomain: Optional[str] = None
         best_sub_hits = 0
-        for dom, sub, terms in SUBDOMAIN_RULES:
+        for dom, sub, terms in active_sub_rules:
             hits = sum(1 for t in terms if t in norm_text)
             if hits > best_sub_hits and (dom == main_domain or best_sub_hits == 0):
                 best_sub_hits = hits

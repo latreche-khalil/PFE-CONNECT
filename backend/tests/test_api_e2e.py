@@ -13,7 +13,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app.core.database import Base, get_db
 from app.main import app
-from app.models.entities import Department, Professor, Project, Student, SupervisionRequest, User
+from app.models.entities import Professor, Project, Student, SupervisionRequest, User
 from app.modules.supervision_requests.service import accept_supervision_request
 from scripts.seed import DEMO_ADMIN_PASSWORD, DEMO_PROF_PASSWORD, DEMO_STUDENT_PASSWORD, seed_database
 
@@ -226,7 +226,11 @@ def test_acceptance_scenarios_a_b_c_end_to_end(test_db_session_factory):
     assert rev_m.status_code == 200 and rev_m.json()["status"] == "REVISION_REQUESTED" and rev_m.json()["progress_pct"] == 70
 
     # Jury Member Evaluation (separate from supervisor) + Admin Approval
-    first_def = opt_data["scheduled_defenses"][0]
+    # Select an M2 defense explicitly (CP-SAT slot order may place an L3 defense first)
+    first_def = next(
+        (d for d in opt_data["scheduled_defenses"] if d.get("academic_level", "M2") == "M2"),
+        opt_data["scheduled_defenses"][0],
+    )
     def_proj_id = first_def["project_id"]
     jury_prof_id = first_def["jury_members"][0]["professor_id"]
     db_tmp = test_db_session_factory()
@@ -761,3 +765,113 @@ def test_offline_pdf_upload_download_and_ortools_notifications(test_db_session_f
         proj_upload_dir = Path(__file__).resolve().parents[1] / "uploads" / f"project_{proj_id}"
         if proj_upload_dir.exists():
             shutil.rmtree(proj_upload_dir, ignore_errors=True)
+
+
+def test_public_student_topic_matching_safe_and_preserves_auth(test_db_session_factory):
+    from app.core.security import rate_limiter
+
+    rate_limiter._hits.clear()
+    client = TestClient(app)
+
+    # 0. Public options endpoint works without JWT and exposes only catalog strings
+    opts_resp = client.get("/api/v1/public/matching/options")
+    assert opts_resp.status_code == 200, opts_resp.text
+    opts_data = opts_resp.json()
+    assert len(opts_data["academic_domains"]) >= 1
+    assert len(opts_data["skills"]) >= 1
+
+    # 1. Existing authenticated endpoints remain protected (401 without JWT)
+    assert client.get("/api/v1/topics/recommended").status_code == 401
+    assert client.get("/api/v1/topics").status_code == 401
+    assert (
+        client.post(
+            "/api/v1/matching/recommend",
+            json={"title": "Test PFE", "description": "Description suffisamment longue", "domain": "IA"},
+        ).status_code
+        == 401
+    )
+
+    # 2. Validation rejects blank academic_domain, extra unknown fields, or oversized limits
+    assert (
+        client.post(
+            "/api/v1/public/matching/topics",
+            json={"academic_domain": "   ", "skills": ["Python"]},
+        ).status_code
+        == 422
+    )
+    assert (
+        client.post(
+            "/api/v1/public/matching/topics",
+            json={"academic_domain": "IA", "skills": ["Python"], "unexpected_field": 123},
+        ).status_code
+        == 422
+    )
+
+    # 3. Valid unauthenticated guest request succeeds with sanitized input & ranked results
+    pub_resp = client.post(
+        "/api/v1/public/matching/topics",
+        json={
+            "skills": ["  Deep Learning\x00 ", "CNN", "cnn", "PyTorch", ""],
+            "academic_domain": "  Intelligence   Artificielle  ",
+            "academic_level": "Master 2",
+            "research_interests": ["Medical AI", "Explainable AI"],
+            "description": "Classification d'images médicales\x07 avec réseaux de neurones.",
+            "limit": 5,
+        },
+    )
+    assert pub_resp.status_code == 200, pub_resp.text
+    data = pub_resp.json()
+    assert data["academic_domain"] == "Intelligence Artificielle"
+    assert data["total_evaluated"] >= 1
+    assert 1 <= len(data["items"]) <= 5
+
+    # Verify ranking is descending by match_score
+    scores = [item["match_score"] for item in data["items"]]
+    assert scores == sorted(scores, reverse=True)
+
+    # Verify NO internal DB IDs, PII, or admin/capacity counts are exposed
+    forbidden_keys = {
+        "id",
+        "topic_id",
+        "professor_id",
+        "user_id",
+        "student_id",
+        "department_id",
+        "email",
+        "professor_email",
+        "available_capacity",
+        "professor_remaining_capacity",
+        "current_supervision_count",
+        "maximum_supervision_capacity",
+        "created_at",
+        "status",
+    }
+    for item in data["items"]:
+        assert forbidden_keys.isdisjoint(item.keys())
+        assert isinstance(item["accepting_applications"], bool)
+        assert isinstance(item["match_reasons"], list) and len(item["match_reasons"]) >= 1
+
+    # 4. Existing authenticated student topic matching still works identically with full portal fields
+    student_headers = _login(client, "yasmine.amrani@univ-pfe.dz", DEMO_STUDENT_PASSWORD)
+    auth_resp = client.get("/api/v1/topics/recommended?limit=5", headers=student_headers)
+    assert auth_resp.status_code == 200, auth_resp.text
+    auth_items = auth_resp.json()["items"]
+    assert len(auth_items) >= 1
+    assert "id" in auth_items[0] and "professor_id" in auth_items[0]
+
+    # 5. Rate limiting protects the public endpoint from abuse
+    from app.core.config import get_settings
+
+    limit_per_min = get_settings().public_matching_rate_limit_per_minute
+    rate_limiter._hits.clear()
+    for _ in range(limit_per_min):
+        ok = client.post(
+            "/api/v1/public/matching/topics",
+            json={"academic_domain": "Cybersécurité", "skills": ["Python"], "limit": 2},
+        )
+        assert ok.status_code == 200
+    blocked = client.post(
+        "/api/v1/public/matching/topics",
+        json={"academic_domain": "Cybersécurité", "skills": ["Python"], "limit": 2},
+    )
+    assert blocked.status_code == 429

@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 from functools import lru_cache
+import importlib.util
 from typing import List
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -31,6 +33,7 @@ class Settings(BaseSettings):
 
     # AI / NLP Matching
     enable_sentence_transformers: bool = False
+    enable_neural_embeddings: bool = False
     embedding_model_name: str = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
     match_weight_skills: float = 0.45
     match_weight_semantic: float = 0.25
@@ -40,8 +43,27 @@ class Settings(BaseSettings):
     # Optimization
     default_solver_time_limit_seconds: int = 15
 
-    # Simple rate limit (requests per minute per IP on auth endpoints)
+    # Simple rate limit (requests per minute per IP on auth and public matching endpoints)
     auth_rate_limit_per_minute: int = 60
+    public_matching_rate_limit_per_minute: int = 30
+
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def normalize_database_url(cls, value: str) -> str:
+        """Normalize PostgreSQL URLs (postgres:// or postgresql://) to psycopg3 (if installed) or psycopg2."""
+        if not isinstance(value, str):
+            return value
+        cleaned = value.strip()
+        driver = "psycopg" if importlib.util.find_spec("psycopg") is not None else "psycopg2"
+        if cleaned.startswith("postgres://"):
+            return f"postgresql+{driver}://" + cleaned[len("postgres://"):]
+        if cleaned.startswith("postgresql://"):
+            return f"postgresql+{driver}://" + cleaned[len("postgresql://"):]
+        return cleaned
+
+    @property
+    def neural_embeddings_enabled(self) -> bool:
+        return bool(self.enable_neural_embeddings or self.enable_sentence_transformers)
 
     @property
     def cors_origin_list(self) -> List[str]:
@@ -50,6 +72,10 @@ class Settings(BaseSettings):
     @property
     def is_sqlite(self) -> bool:
         return self.database_url.startswith("sqlite")
+
+    @property
+    def is_postgres(self) -> bool:
+        return self.database_url.startswith("postgresql")
 
 
 @lru_cache

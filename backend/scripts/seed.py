@@ -40,6 +40,11 @@ from app.models.entities import (
     SystemConfiguration,
     User,
 )
+from app.modules.academic_config.service import (
+    backfill_cs_department_data,
+    bootstrap_department_defaults,
+    ensure_default_university_and_faculty,
+)
 
 DEMO_ADMIN_PASSWORD = "Admin123!"
 DEMO_PROF_PASSWORD = "Prof123!"
@@ -99,15 +104,21 @@ def seed_database(db: Session, force: bool = False) -> Dict[str, int]:
         if not existing:
             db.add(SystemConfiguration(key=key, value=val))
 
-    # 2. Department
+    # 2. University, Faculty (Faculté des Sciences) & Primary Department (INFO)
+    _, fac = ensure_default_university_and_faculty(
+        db,
+        faculty_name="Faculté des Sciences",
+        faculty_code="FS",
+    )
     dept = Department(
         name="Département d'Informatique",
         code="INFO",
-        faculty_id=1,
-        faculty_name="Faculté d'Informatique et des Mathématiques",
+        faculty_id=fac.id,
+        faculty_name=fac.name,
     )
     db.add(dept)
     db.flush()
+    bootstrap_department_defaults(db, dept, is_cs_reference=True)
 
     admin_hash = hash_password(DEMO_ADMIN_PASSWORD)
     prof_hash = hash_password(DEMO_PROF_PASSWORD)
@@ -119,6 +130,8 @@ def seed_database(db: Session, force: bool = False) -> Dict[str, int]:
         email="admin@univ-pfe.dz",
         password_hash=admin_hash,
         role=UserRole.ADMIN.value,
+        department_id=dept.id,
+        is_super_admin=True,
     )
     db.add(admin_user)
     db.flush()
@@ -901,6 +914,7 @@ def seed_database(db: Session, force: bool = False) -> Dict[str, int]:
     )
 
     db.commit()
+    backfill_cs_department_data(db)
     return {
         "users": db.query(User).count(),
         "students": db.query(Student).count(),

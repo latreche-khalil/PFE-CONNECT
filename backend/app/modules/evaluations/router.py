@@ -20,8 +20,13 @@ from app.core.database import get_db
 from app.core.security import get_current_user, require_roles
 from app.domain.enums import ProjectStatus, UserRole
 from app.models.entities import (
+    AcademicLevel,
     AuditLog,
     DefenseResult,
+    Department,
+    DepartmentAcademicRule,
+    EvaluationCriterion,
+    EvaluationRubric,
     JuryAssignment,
     JuryEvaluation,
     Notification,
@@ -32,6 +37,7 @@ from app.models.entities import (
     TeamMember,
     User,
 )
+from app.modules.academic_config.service import get_department_rubric_criteria
 from app.modules.teams.router import student_can_access_project
 
 router = APIRouter(prefix="/evaluations", tags=["Évaluations & Notes Jury"])
@@ -82,8 +88,19 @@ def _rubric_config_key(level: str = "M2") -> str:
     return "evaluation_rubric_l3" if (level or "M2").upper() == "L3" else "evaluation_rubric"
 
 
-def get_active_rubric(db: Session, level: str = "M2") -> List[Dict[str, object]]:
+def get_active_rubric(
+    db: Session,
+    level: str = "M2",
+    department_id: Optional[int] = None,
+    level_id: Optional[int] = None,
+) -> List[Dict[str, object]]:
     lvl = "L3" if (level or "M2").upper() == "L3" else "M2"
+    if department_id is not None:
+        db_criteria = get_department_rubric_criteria(
+            db, department_id=department_id, level_id=level_id, level_code=lvl
+        )
+        if db_criteria:
+            return db_criteria
     cfg = db.query(SystemConfiguration).filter_by(key=_rubric_config_key(lvl)).first()
     if cfg and isinstance(cfg.value, dict) and isinstance(cfg.value.get("criteria"), list):
         return cfg.value["criteria"]
@@ -100,7 +117,14 @@ def _project_level(db: Session, project_id: int) -> str:
     return detect_student_level(proj.student if proj else None)
 
 
-def compute_mention(score_20: float) -> str:
+def compute_mention(
+    score_20: float,
+    mention_thresholds: Optional[List[Dict[str, object]]] = None,
+) -> str:
+    if mention_thresholds:
+        for item in sorted(mention_thresholds, key=lambda x: float(x.get("min_score", 0)), reverse=True):
+            if score_20 >= float(item.get("min_score", 0)):
+                return str(item.get("label", "Passable"))
     if score_20 >= 18.0:
         return "Excellent"
     if score_20 >= 16.0:
@@ -124,8 +148,18 @@ def _recompute_defense_result(db: Session, project_id: int) -> Optional[DefenseR
     if not evals:
         return None
 
+    proj = db.query(Project).options(joinedload(Project.student)).filter_by(id=project_id).first()
+    dept_id = proj.department_id if proj else None
+    if dept_id is None and proj and proj.student:
+        dept_id = proj.student.department_id
+    thresholds = None
+    if dept_id is not None:
+        rule = db.query(DepartmentAcademicRule).filter_by(department_id=dept_id).first()
+        if rule and rule.mention_thresholds:
+            thresholds = rule.mention_thresholds
+
     avg_score = round(sum(e.weighted_score for e in evals) / len(evals), 2)
-    mention = compute_mention(avg_score)
+    mention = compute_mention(avg_score, mention_thresholds=thresholds)
     organized = [
         {
             "role": e.jury_role,
@@ -162,11 +196,17 @@ def _recompute_defense_result(db: Session, project_id: int) -> Optional[DefenseR
 @router.get("/rubric")
 def read_rubric(
     level: str = Query(default="M2", pattern="^(L3|M2)$"),
+    department_id: Optional[int] = Query(default=None),
     db: Session = Depends(get_db),
-    _user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
 ) -> dict:
     lvl = level.upper()
-    criteria = get_active_rubric(db, level=lvl)
+    resolved_dept_id = department_id or current_user.department_id
+    if resolved_dept_id is None and current_user.student_profile:
+        resolved_dept_id = current_user.student_profile.department_id
+    elif resolved_dept_id is None and current_user.professor_profile:
+        resolved_dept_id = current_user.professor_profile.department_id
+    criteria = get_active_rubric(db, level=lvl, department_id=resolved_dept_id)
     total = sum(float(c["weight"]) for c in criteria)
     return {
         "level": lvl,
@@ -179,6 +219,7 @@ def read_rubric(
 @router.put("/rubric")
 def update_rubric(
     payload: RubricUpdateRequest,
+    department_id: Optional[int] = Query(default=None),
     db: Session = Depends(get_db),
     admin: User = Depends(require_roles(UserRole.ADMIN)),
 ) -> dict:
@@ -191,11 +232,59 @@ def update_rubric(
     lvl = payload.level.upper()
     cfg_key = _rubric_config_key(lvl)
     data = {"level": lvl, "criteria": [c.model_dump() for c in payload.criteria]}
-    cfg = db.query(SystemConfiguration).filter_by(key=cfg_key).first()
+
+    target_dept_id = department_id or admin.department_id
+    if target_dept_id is None:
+        first_dept = db.query(Department).order_by(Department.id).first()
+        target_dept_id = first_dept.id if first_dept else None
+
+    cfg = (
+        db.query(SystemConfiguration)
+        .filter(SystemConfiguration.key == cfg_key, SystemConfiguration.department_id == target_dept_id)
+        .first()
+    )
+    if not cfg:
+        cfg = db.query(SystemConfiguration).filter_by(key=cfg_key).first()
     if cfg:
         cfg.value = data
     else:
-        db.add(SystemConfiguration(key=cfg_key, value=data))
+        db.add(SystemConfiguration(department_id=target_dept_id, key=cfg_key, value=data))
+
+    if target_dept_id is not None:
+        lvl_row = (
+            db.query(AcademicLevel)
+            .filter(AcademicLevel.department_id == target_dept_id, AcademicLevel.code == lvl)
+            .first()
+        )
+        rubric_row = (
+            db.query(EvaluationRubric)
+            .filter(
+                EvaluationRubric.department_id == target_dept_id,
+                EvaluationRubric.level_id == (lvl_row.id if lvl_row else None),
+            )
+            .first()
+        )
+        if not rubric_row:
+            rubric_row = EvaluationRubric(
+                department_id=target_dept_id,
+                level_id=lvl_row.id if lvl_row else None,
+                name=f"Grille {lvl}",
+                max_score=20.0,
+                is_active=True,
+            )
+            db.add(rubric_row)
+            db.flush()
+        db.query(EvaluationCriterion).filter(EvaluationCriterion.rubric_id == rubric_row.id).delete()
+        for idx, c in enumerate(payload.criteria, start=1):
+            db.add(
+                EvaluationCriterion(
+                    rubric_id=rubric_row.id,
+                    code=c.key,
+                    label=c.label,
+                    weight=c.weight,
+                    order_index=idx,
+                )
+            )
 
     db.add(
         AuditLog(
@@ -327,8 +416,15 @@ def submit_jury_evaluation(
             detail="Seuls les membres officiellement affectés au jury de ce projet peuvent saisir une évaluation.",
         )
 
+    proj_obj = db.query(Project).options(joinedload(Project.student)).filter_by(id=project_id).first()
+    proj_dept_id = (proj_obj.department_id or (proj_obj.student.department_id if proj_obj.student else None)) if proj_obj else None
     level = _project_level(db, project_id)
-    rubric = get_active_rubric(db, level=level)
+    rubric = get_active_rubric(
+        db,
+        level=level,
+        department_id=proj_dept_id,
+        level_id=proj_obj.level_id if proj_obj else None,
+    )
     total_weight = sum(float(c["weight"]) for c in rubric)
     if total_weight <= 0:
         raise HTTPException(status_code=500, detail="Grille d'évaluation invalide.")

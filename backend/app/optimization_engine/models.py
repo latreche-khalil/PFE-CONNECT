@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import date, time
-from typing import Dict, List, Optional, Set, Tuple
+from typing import Dict, List, Optional
 
 
 STANDARD_JURY_ROLE_POOL = ["PRESIDENT", "EXAMINER", "RAPPORTEUR", "MEMBER"]

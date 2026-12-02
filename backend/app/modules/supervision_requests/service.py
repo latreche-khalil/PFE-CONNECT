@@ -1,7 +1,7 @@
 """Transactional Supervision Request workflow service with concurrency-safe capacity checks."""
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Optional
 
 from fastapi import HTTPException
@@ -20,6 +20,7 @@ from app.models.entities import (
     TeamMember,
     User,
 )
+from app.modules.academic_config.service import get_department_stage_templates
 from app.modules.supervisor_matching.service import recommend_for_project
 from app.modules.teams.router import student_can_access_project
 
@@ -228,30 +229,54 @@ def accept_supervision_request(
         )
     )
 
-    # 5. Seed official 7-stage PFE milestones for newly supervised project if none exist
+    # 5. Seed department-configured project stages / milestones for newly supervised project if none exist
     existing_milestones = db.query(ProjectMilestone).filter_by(project_id=req.project_id).count()
     if existing_milestones == 0:
-        initial_milestones = [
-            ("1. Proposal (Proposition)", "Document de cadrage validé avec l'encadrant", 1, date(2027, 1, 20), MilestoneStatus.APPROVED.value, 100),
-            ("2. Requirements (Analyse des besoins)", "Spécifications fonctionnelles et non fonctionnelles", 2, date(2027, 2, 15), MilestoneStatus.IN_PROGRESS.value, 30),
-            ("3. Design (Conception & UML)", "Architecture logicielle, diagrammes UML et modèle de données", 3, date(2027, 3, 15), MilestoneStatus.NOT_STARTED.value, 0),
-            ("4. Implementation (Implémentation)", "Développement du code source et versions pilotes", 4, date(2027, 4, 25), MilestoneStatus.NOT_STARTED.value, 0),
-            ("5. Testing (Tests & Validation)", "Tests unitaires, validation expérimentale et benchmarks", 5, date(2027, 5, 15), MilestoneStatus.NOT_STARTED.value, 0),
-            ("6. Documentation (Mémoire PFE)", "Rédaction complète du mémoire et synthèse bibliographique", 6, date(2027, 5, 30), MilestoneStatus.NOT_STARTED.value, 0),
-            ("7. Final Review (Validation Soutenance)", "Revue finale et autorisation de soutenance par l'encadrant", 7, date(2027, 6, 8), MilestoneStatus.NOT_STARTED.value, 0),
-        ]
-        for m_title, m_desc, idx, due, m_status, pct in initial_milestones:
-            db.add(
-                ProjectMilestone(
-                    project_id=req.project_id,
-                    title=m_title,
-                    description=m_desc,
-                    order_index=idx,
-                    due_date=due,
-                    status=m_status,
-                    progress_pct=pct,
+        dept_id = req.project.department_id or (req.project.student.department_id if req.project.student else None)
+        level_id = req.project.level_id or (req.project.student.level_id if req.project.student else None)
+        stage_templates = get_department_stage_templates(db, dept_id, level_id=level_id)
+        base_date = date.today()
+        if stage_templates:
+            for tpl in stage_templates:
+                if tpl.order_index == 1:
+                    m_status, pct = MilestoneStatus.APPROVED.value, 100
+                elif tpl.order_index == 2:
+                    m_status, pct = MilestoneStatus.IN_PROGRESS.value, 30
+                else:
+                    m_status, pct = MilestoneStatus.NOT_STARTED.value, 0
+                db.add(
+                    ProjectMilestone(
+                        project_id=req.project_id,
+                        title=tpl.title,
+                        description=tpl.description,
+                        order_index=tpl.order_index,
+                        due_date=base_date + timedelta(days=tpl.default_offset_days),
+                        status=m_status,
+                        progress_pct=pct,
+                    )
                 )
-            )
+        else:
+            initial_milestones = [
+                ("1. Proposal (Proposition)", "Document de cadrage validé avec l'encadrant", 1, date(2027, 1, 20), MilestoneStatus.APPROVED.value, 100),
+                ("2. Requirements (Analyse des besoins)", "Spécifications fonctionnelles et non fonctionnelles", 2, date(2027, 2, 15), MilestoneStatus.IN_PROGRESS.value, 30),
+                ("3. Design (Conception & UML)", "Architecture logicielle, diagrammes UML et modèle de données", 3, date(2027, 3, 15), MilestoneStatus.NOT_STARTED.value, 0),
+                ("4. Implementation (Implémentation)", "Développement du code source et versions pilotes", 4, date(2027, 4, 25), MilestoneStatus.NOT_STARTED.value, 0),
+                ("5. Testing (Tests & Validation)", "Tests unitaires, validation expérimentale et benchmarks", 5, date(2027, 5, 15), MilestoneStatus.NOT_STARTED.value, 0),
+                ("6. Documentation (Mémoire PFE)", "Rédaction complète du mémoire et synthèse bibliographique", 6, date(2027, 5, 30), MilestoneStatus.NOT_STARTED.value, 0),
+                ("7. Final Review (Validation Soutenance)", "Revue finale et autorisation de soutenance par l'encadrant", 7, date(2027, 6, 8), MilestoneStatus.NOT_STARTED.value, 0),
+            ]
+            for m_title, m_desc, idx, due, m_status, pct in initial_milestones:
+                db.add(
+                    ProjectMilestone(
+                        project_id=req.project_id,
+                        title=m_title,
+                        description=m_desc,
+                        order_index=idx,
+                        due_date=due,
+                        status=m_status,
+                        progress_pct=pct,
+                    )
+                )
 
     # 6. Notify student (and all teammates if team project) and record audit log
     for uid in _project_student_user_ids(db, req.project):

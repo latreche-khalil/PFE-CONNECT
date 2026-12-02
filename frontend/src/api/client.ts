@@ -16,12 +16,16 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+const PUBLIC_PATHS = new Set(['/', '/catalog', '/matching', '/faq', '/login', '/register']);
+
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401 && window.location.pathname !== '/login') {
+    if (error.response?.status === 401) {
       localStorage.removeItem('pfe_access_token');
-      window.location.href = '/login';
+      if (!PUBLIC_PATHS.has(window.location.pathname)) {
+        window.location.href = '/login';
+      }
     }
     return Promise.reject(error);
   }

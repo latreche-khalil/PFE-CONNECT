@@ -77,6 +77,7 @@ export interface ProjectItem {
 
 export interface ProjectTopicItem {
   id: number;
+  code?: string | null;
   professor_id: number;
   professor_name: string;
   professor_email: string;
@@ -84,12 +85,19 @@ export interface ProjectTopicItem {
   professor_remaining_capacity: number;
   title: string;
   description: string;
+  problem_statement?: string;
   domain: string;
+  domains?: string[];
   required_skills: string[];
+  preferred_skills?: string[];
   required_technologies: string[];
+  keywords?: string[];
   expected_objectives: string;
+  expected_deliverables?: string[];
   difficulty_level: string;
   preferred_student_profile: string;
+  min_team_size?: number;
+  max_team_size?: number;
   available_capacity: number;
   status: string;
   created_at: string;
@@ -97,6 +105,157 @@ export interface ProjectTopicItem {
   matched_skills?: string[];
   missing_skills?: string[];
   skill_coverage_pct?: number;
+  match_reasons?: string[];
+}
+
+export interface TopicMetadataSuggestion {
+  domain: string;
+  required_skills: string[];
+  required_technologies: string[];
+  keywords: string[];
+  research_areas: string[];
+  expected_deliverables: string[];
+}
+
+export interface PublicMatchingOptions {
+  academic_domains: string[];
+  academic_levels: string[];
+  skills: string[];
+  research_interests: string[];
+}
+
+export interface PublicTopicScoreBreakdown {
+  skills: number;
+  semantic: number;
+  domain: number;
+  research_and_fit: number;
+}
+
+export interface PublicTopicRecommendation {
+  code?: string | null;
+  title: string;
+  description: string;
+  problem_statement?: string;
+  domain: string;
+  domains?: string[];
+  required_skills: string[];
+  preferred_skills?: string[];
+  required_technologies: string[];
+  keywords?: string[];
+  expected_objectives: string;
+  expected_deliverables?: string[];
+  difficulty_level: string;
+  preferred_student_profile: string;
+  min_team_size?: number;
+  max_team_size?: number;
+  supervisor_name: string;
+  supervisor_specialization: string;
+  accepting_applications: boolean;
+  match_score: number;
+  score_breakdown?: PublicTopicScoreBreakdown;
+  matched_skills: string[];
+  missing_skills: string[];
+  skill_coverage_pct: number;
+  match_reasons: string[];
+  availability_status?: string;
+}
+
+export interface PublicTopicMatchResponse {
+  semantic_backend: string;
+  academic_domain: string;
+  total_evaluated: number;
+  items: PublicTopicRecommendation[];
+}
+
+export interface PublicDiscoveredDomain {
+  domain: string;
+  relevance_pct: number;
+  available_topics_count: number;
+  sample_topic_titles: string[];
+}
+
+export interface PublicSkillSuggestion {
+  skill: string;
+  frequency: number;
+  reason: string;
+}
+
+export interface PublicExploratoryDirection {
+  direction_title: string;
+  research_domain: string;
+  related_concepts: string[];
+  rationale: string;
+  suggested_skills: string[];
+  availability_status: string;
+}
+
+export interface PublicDiscoveryResponse {
+  semantic_backend: string;
+  interest_text: string;
+  total_evaluated: number;
+  detected_concepts: string[];
+  related_domains: PublicDiscoveredDomain[];
+  skills_to_develop: PublicSkillSuggestion[];
+  available_topics: PublicTopicRecommendation[];
+  exploratory_directions: PublicExploratoryDirection[];
+}
+
+export interface PublicCatalogTopic {
+  code?: string | null;
+  title: string;
+  description: string;
+  problem_statement?: string;
+  domain: string;
+  domains?: string[];
+  required_skills: string[];
+  preferred_skills?: string[];
+  required_technologies: string[];
+  keywords?: string[];
+  expected_objectives?: string;
+  expected_deliverables?: string[];
+  difficulty_level: string;
+  preferred_student_profile: string;
+  min_team_size?: number;
+  max_team_size?: number;
+  supervisor_name: string;
+  supervisor_specialization: string;
+  accepting_applications: boolean;
+}
+
+export interface PublicCatalogResponse {
+  total: number;
+  page: number;
+  page_size: number;
+  total_pages: number;
+  items: PublicCatalogTopic[];
+}
+
+export interface PublicDisciplineSummary {
+  code: string;
+  name: string;
+}
+
+export interface PublicDepartmentUnit {
+  code: string;
+  name: string;
+  open_topics_count: number;
+  supervisors_count: number;
+  has_active_catalog: boolean;
+}
+
+export interface PublicFacultyUnit {
+  faculty_code: string;
+  faculty_name: string;
+  departments: PublicDepartmentUnit[];
+}
+
+export interface PublicLandingOverview {
+  open_topics_count: number;
+  supervisors_count: number;
+  domains_count: number;
+  configured_disciplines: PublicDisciplineSummary[];
+  academic_units?: PublicFacultyUnit[];
+  sample_topics: PublicCatalogTopic[];
 }
 
 export interface SupervisorRecommendation {

@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -8,7 +8,8 @@ import { useAuth } from '../context/AuthContext';
 import { extractErrorMessage } from '../api/client';
 import { t } from '../i18n/fr';
 import { cleanDisplayName } from '../utils/format';
-import { AlertBanner, Badge, Button, Card } from '../components/ui';
+import { buildTopicAuthQuery, mergePublicContext, readPublicContext } from '../utils/publicContext';
+import { AlertBanner, Button, Card } from '../components/ui';
 
 const loginSchema = z.object({
   email: z.string().email('Veuillez saisir une adresse e-mail valide.'),
@@ -19,6 +20,18 @@ type LoginFormValues = z.infer<typeof loginSchema>;
 
 export const LoginPage: React.FC = () => {
   const { login, demoLogin, demoMode, demoAccounts } = useAuth();
+  const [searchParams] = useSearchParams();
+  const urlTopicCode = (searchParams.get('topic') || '').trim();
+  const guestCtx = readPublicContext();
+  const pendingTopicCode = urlTopicCode || guestCtx.pendingTopicCode || '';
+  const pendingTopicTitle = guestCtx.pendingTopicTitle || '';
+
+  useEffect(() => {
+    if (urlTopicCode) {
+      mergePublicContext({ pendingTopicCode: urlTopicCode });
+    }
+  }, [urlTopicCode]);
+
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -76,7 +89,7 @@ export const LoginPage: React.FC = () => {
               Département d&apos;Informatique — 2026/2027
             </span>
             <Link
-              to="/register"
+              to={`/register${buildTopicAuthQuery(pendingTopicCode)}`}
               className="rounded border border-white/30 bg-white/10 px-3 py-1.5 font-medium text-white hover:bg-white/20"
             >
               Créer un compte
@@ -91,6 +104,13 @@ export const LoginPage: React.FC = () => {
             CONNEXION — PFE CONNECT
           </h1>
           <div className="mx-auto mt-2.5 h-[2.5px] w-12 rounded-full bg-[#2BA6E0]" />
+          {pendingTopicCode && (
+            <div className="mx-auto mt-4 max-w-xl rounded border border-blue-200 bg-blue-50/80 px-4 py-2 text-xs text-[#1E3A5F]">
+              Connexion pour accéder au sujet <strong>{pendingTopicCode}</strong>
+              {pendingTopicTitle ? ` — ${pendingTopicTitle}` : ''}. Il s&apos;ouvrira
+              automatiquement après connexion.
+            </div>
+          )}
         </div>
         <div className="grid w-full gap-8 lg:grid-cols-12 items-start">
           {/* Left Login Form + Institutional Pillars */}

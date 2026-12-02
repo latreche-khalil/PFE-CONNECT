@@ -146,7 +146,7 @@ cd frontend
 npm install
 npm run dev
 ```
-Accédez ensuite à **`http://localhost:5174`** (Présentation Jury : **`http://localhost:5174/presentation`**).
+Accédez ensuite à **`http://localhost:5174`** (Matching public sans compte : **`http://localhost:5174/matching`**).
 
 **3. Vérification & Benchmarks Reproductibles**
 ```bash

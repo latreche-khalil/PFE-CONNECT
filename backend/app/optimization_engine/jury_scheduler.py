@@ -7,7 +7,6 @@ and solver decisions, and runs an independent post-solve validator on every solu
 from __future__ import annotations
 
 import time as time_mod
-from collections import defaultdict
 from typing import Dict, List, Optional, Set, Tuple
 
 from ortools.sat.python import cp_model

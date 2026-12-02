@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   BookOpen,
   Calendar,
@@ -45,6 +45,7 @@ import {
 } from '../../components/CampaignCalendarCard';
 import { DepartmentDocumentsCard } from '../../components/DepartmentDocumentsCard';
 import { t } from '../../i18n/fr';
+import { clearPendingPublicTopic, readPublicContext } from '../../utils/publicContext';
 import {
   MatchingResponse,
   ProfessorProfile,
@@ -57,6 +58,7 @@ import {
 
 export const StudentDashboard: React.FC = () => {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { user, refreshNotifications } = useAuth();
   const [activeTab, setActiveTab] = useState('overview');
   const [loading, setLoading] = useState(true);
@@ -235,6 +237,35 @@ export const StudentDashboard: React.FC = () => {
   useEffect(() => {
     loadAll();
   }, [loadAll]);
+
+  // Zero-friction carry-over: auto-open a topic selected publicly before login/registration
+  useEffect(() => {
+    if (topics.length === 0) return;
+    const urlCode = (searchParams.get('topic') || '').trim();
+    const pendingCode = urlCode || (readPublicContext().pendingTopicCode || '').trim();
+    if (!pendingCode) return;
+
+    const targetNorm = pendingCode.toLowerCase();
+    const matched = topics.find(
+      (tp) =>
+        (tp.code || '').toLowerCase() === targetNorm ||
+        `projet-${tp.id}` === targetNorm
+    );
+    clearPendingPublicTopic();
+    if (urlCode) {
+      const nextParams = new URLSearchParams(searchParams);
+      nextParams.delete('topic');
+      setSearchParams(nextParams, { replace: true });
+    }
+    if (matched) {
+      setActiveTab('explore');
+      setDetailTopicTarget(matched);
+      setBanner({
+        type: 'info',
+        message: `Sujet ${matched.code || pendingCode} ouvert directement depuis votre recherche publique. Vous pouvez postuler en un clic.`,
+      });
+    }
+  }, [topics, searchParams, setSearchParams]);
 
   const loadRecommendations = useCallback(async (projId: number) => {
     setMatchingLoading(true);
@@ -734,11 +765,22 @@ export const StudentDashboard: React.FC = () => {
     { id: 'profile', label: 'Mon Profil', icon: <SlidersHorizontal className="h-4 w-4" /> },
   ];
 
-  const activeTopicsSource = recommendedOnly ? recommendedTopics : topics;
+  const getTopicSortOrder = (tp: ProjectTopicItem): number => {
+    const codeStr = (tp.code || '').trim();
+    const m = codeStr.match(/(\d+)$/) || tp.title.match(/^\[projet-(\d+)\]/i);
+    return m ? Number(m[1]) : tp.id;
+  };
+
+  const activeTopicsSource = recommendedOnly
+    ? recommendedTopics
+    : [...topics].sort((a, b) => getTopicSortOrder(a) - getTopicSortOrder(b) || a.id - b.id);
   const topicDomains = Array.from(new Set(topics.map((tp) => tp.domain))).sort();
 
   const filteredTopics = activeTopicsSource.filter((tp) => {
-    if (topicDomainFilter && tp.domain !== topicDomainFilter) return false;
+    if (topicDomainFilter) {
+      const allDomains = tp.domains && tp.domains.length > 0 ? tp.domains : [tp.domain];
+      if (!allDomains.includes(topicDomainFilter)) return false;
+    }
     if (topicLevelFilter) {
       const profText = tp.preferred_student_profile.toLowerCase();
       if (topicLevelFilter === 'L3' && !profText.includes('licence')) return false;
@@ -747,12 +789,17 @@ export const StudentDashboard: React.FC = () => {
     if (topicSkillFilter) {
       const q = topicSkillFilter.toLowerCase().trim();
       const hay = [
+        tp.code || '',
         tp.title,
         tp.description,
+        tp.problem_statement || '',
         tp.professor_name,
         tp.preferred_student_profile,
+        ...(tp.domains || [tp.domain]),
         ...tp.required_skills,
+        ...(tp.preferred_skills || []),
         ...tp.required_technologies,
+        ...(tp.keywords || []),
       ]
         .join(' ')
         .toLowerCase();
@@ -823,8 +870,16 @@ export const StudentDashboard: React.FC = () => {
 
   const extractCodeAndTitle = (tp: ProjectTopicItem) => {
     const m = tp.title.match(/^\[(projet-\d+)\]\s*(.*)$/i);
-    if (m) return { code: m[1].toLowerCase(), cleanTitle: m[2] };
-    return { code: `projet-${tp.id}`, cleanTitle: tp.title };
+    if (m) return { code: (tp.code || m[1]).toLowerCase(), cleanTitle: m[2] };
+    return { code: tp.code || `projet-${tp.id}`, cleanTitle: tp.title };
+  };
+
+  const formatTopicTeamLabel = (tp: ProjectTopicItem): string | null => {
+    if (tp.min_team_size === undefined || tp.max_team_size === undefined) return null;
+    if (tp.min_team_size === tp.max_team_size) {
+      return `${tp.min_team_size} étudiant${tp.min_team_size > 1 ? 's' : ''}`;
+    }
+    return `${tp.min_team_size}–${tp.max_team_size} étudiants`;
   };
 
   const extractTargetPills = (profileText: string): string[] => {
@@ -1866,6 +1921,10 @@ export const StudentDashboard: React.FC = () => {
                       {paginatedTopics.map((tp, idx) => {
                         const { code, cleanTitle } = extractCodeAndTitle(tp);
                         const pills = extractTargetPills(tp.preferred_student_profile);
+                        const extraDomains = (tp.domains || []).filter(
+                          (d) => d.toLowerCase() !== tp.domain.toLowerCase()
+                        );
+                        const teamLabel = formatTopicTeamLabel(tp);
                         const rowBg = idx % 2 === 0 ? 'bg-[#EFEFEF]' : 'bg-white';
                         return (
                           <tr key={tp.id} className={rowBg}>
@@ -1899,19 +1958,25 @@ export const StudentDashboard: React.FC = () => {
                                 <Badge variant="navy" className="ml-1">
                                   {tp.domain}
                                 </Badge>
+                                {extraDomains.map((d) => (
+                                  <Badge key={d} variant="neutral">
+                                    {d}
+                                  </Badge>
+                                ))}
+                                {teamLabel && <Badge variant="neutral">Équipe : {teamLabel}</Badge>}
                                 {tp.match_score !== undefined && (
                                   <Badge variant="green">
                                     Match {tp.match_score.toFixed(0)}%
                                   </Badge>
                                 )}
                               </div>
-                              {(tp as any).match_reasons?.length > 0 && (
+                              {(tp.match_reasons?.length || 0) > 0 && (
                                 <div className="mt-1.5 space-y-1 rounded border border-emerald-200 bg-emerald-50/70 px-2.5 py-1.5 text-[11px] text-emerald-950">
-                                  <div>{(tp as any).match_reasons.join(' · ')}</div>
-                                  {(tp as any).missing_skills?.length > 0 && (
+                                  <div>{(tp.match_reasons || []).join(' · ')}</div>
+                                  {(tp.missing_skills?.length || 0) > 0 && (
                                     <div className="text-amber-900">
                                       <strong>À développer :</strong>{' '}
-                                      {(tp as any).missing_skills.slice(0, 5).join(', ')}
+                                      {(tp.missing_skills || []).slice(0, 5).join(', ')}
                                     </div>
                                   )}
                                 </div>
@@ -1938,6 +2003,11 @@ export const StudentDashboard: React.FC = () => {
                                       {extra > 0 && (
                                         <Badge variant="neutral">+{extra} autres</Badge>
                                       )}
+                                      {(tp.preferred_skills || []).slice(0, 2).map((ps) => (
+                                        <Badge key={`pref-${ps}`} variant="teal">
+                                          + {ps}
+                                        </Badge>
+                                      ))}
                                     </>
                                   );
                                 })()}
@@ -3053,12 +3123,28 @@ export const StudentDashboard: React.FC = () => {
         {detailTopicTarget && (() => {
           const { code, cleanTitle } = extractCodeAndTitle(detailTopicTarget);
           const pills = extractTargetPills(detailTopicTarget.preferred_student_profile);
+          const extraDomains = (detailTopicTarget.domains || []).filter(
+            (d) => d.toLowerCase() !== detailTopicTarget.domain.toLowerCase()
+          );
+          const teamLabel = formatTopicTeamLabel(detailTopicTarget);
+          const prefSkills = detailTopicTarget.preferred_skills || [];
+          const keywords = detailTopicTarget.keywords || [];
+          const deliverables = detailTopicTarget.expected_deliverables || [];
+          const showProblem =
+            Boolean(detailTopicTarget.problem_statement?.trim()) &&
+            detailTopicTarget.problem_statement?.trim() !== detailTopicTarget.description.trim();
           return (
             <div className="space-y-4 text-xs">
               <div className="rounded border border-[#D8DEE6] border-l-4 border-l-[#2BA6E0] bg-[#F8FAFC] p-4">
                 <div className="flex flex-wrap items-center gap-2 mb-1.5">
                   <Badge variant="navy">{code}</Badge>
                   <Badge variant="teal">{detailTopicTarget.domain}</Badge>
+                  {extraDomains.map((d) => (
+                    <Badge key={d} variant="neutral">
+                      {d}
+                    </Badge>
+                  ))}
+                  {teamLabel && <Badge variant="neutral">Équipe : {teamLabel}</Badge>}
                   {pills.map((pl, i) => (
                     <span key={i} className="univ-pill">
                       {pl}
@@ -3073,9 +3159,23 @@ export const StudentDashboard: React.FC = () => {
                 </div>
               </div>
 
+              {showProblem && (
+                <div className="rounded border border-[#BFDBFE] bg-[#EFF6FF]/60 p-3.5">
+                  <div className="font-bold text-[#2C4B7C] mb-1">Problématique scientifique</div>
+                  <p className="text-[13px] leading-relaxed text-slate-700">
+                    {detailTopicTarget.problem_statement}
+                  </p>
+                </div>
+              )}
+
               <div className="rounded border border-[#D8DEE6] bg-white p-3.5">
-                <div className="font-bold text-[#374A67] mb-1">Problématique &amp; Objectifs du PFE</div>
+                <div className="font-bold text-[#374A67] mb-1">Description &amp; Objectifs du PFE</div>
                 <p className="text-[13px] leading-relaxed text-slate-700">{detailTopicTarget.description}</p>
+                {detailTopicTarget.expected_objectives && (
+                  <p className="mt-2 text-xs text-slate-600">
+                    <strong>Objectifs :</strong> {detailTopicTarget.expected_objectives}
+                  </p>
+                )}
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
@@ -3092,14 +3192,64 @@ export const StudentDashboard: React.FC = () => {
                 <div className="rounded border border-[#D8DEE6] bg-white p-3">
                   <div className="font-bold text-[#374A67] mb-1.5">Technologies &amp; Outils</div>
                   <div className="flex flex-wrap gap-1">
-                    {detailTopicTarget.required_technologies.map((tech) => (
-                      <Badge key={tech} variant="teal">
-                        {tech}
-                      </Badge>
-                    ))}
+                    {detailTopicTarget.required_technologies.length > 0 ? (
+                      detailTopicTarget.required_technologies.map((tech) => (
+                        <Badge key={tech} variant="teal">
+                          {tech}
+                        </Badge>
+                      ))
+                    ) : (
+                      <span className="text-slate-400">Libre selon la solution retenue</span>
+                    )}
                   </div>
                 </div>
               </div>
+
+              {(prefSkills.length > 0 || keywords.length > 0) && (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {prefSkills.length > 0 && (
+                    <div className="rounded border border-[#D8DEE6] bg-white p-3">
+                      <div className="font-bold text-[#374A67] mb-1.5">Compétences appréciées (bonus)</div>
+                      <div className="flex flex-wrap gap-1">
+                        {prefSkills.map((sk) => (
+                          <Badge key={sk} variant="teal">
+                            + {sk}
+                          </Badge>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {keywords.length > 0 && (
+                    <div className="rounded border border-[#D8DEE6] bg-white p-3">
+                      <div className="font-bold text-[#374A67] mb-1.5">Mots-clés</div>
+                      <div className="flex flex-wrap gap-1">
+                        {keywords.map((kw) => (
+                          <span
+                            key={kw}
+                            className="rounded border border-[#D8DEE6] bg-[#F8FAFC] px-2 py-0.5 text-[11px] font-medium text-slate-600"
+                          >
+                            #{kw}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {deliverables.length > 0 && (
+                <div className="rounded border border-[#D8DEE6] bg-white p-3">
+                  <div className="font-bold text-[#374A67] mb-1.5">Livrables attendus</div>
+                  <ul className="grid gap-1 sm:grid-cols-2 text-slate-700">
+                    {deliverables.map((deliv) => (
+                      <li key={deliv} className="flex items-center gap-1.5">
+                        <span className="h-1.5 w-1.5 rounded-full bg-[#2BA6E0]" />
+                        <span>{deliv}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
 
               <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[#D8DEE6] pt-3">
                 <Button variant="secondary" onClick={() => setDetailTopicTarget(null)}>

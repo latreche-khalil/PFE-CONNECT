@@ -23,12 +23,11 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.core.database import get_db
 from app.core.security import get_current_user, require_roles
-from app.domain.enums import MilestoneStatus, ProjectStatus, UserRole
+from app.domain.enums import ProjectStatus, UserRole
 from app.models.entities import (
     AuditLog,
     DefenseResult,
     JuryAssignment,
-    JuryEvaluation,
     Notification,
     Professor,
     Project,

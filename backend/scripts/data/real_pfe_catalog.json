@@ -1,0 +1,1375 @@
+[
+  {
+    "code": "projet-1",
+    "title": "Amélioration adaptative d’un protocole de routage hiérarchique économe en énergie basé sur le Q-Learning dans les réseaux de capteurs sans fil",
+    "supervisor": "Redjimi Kenza",
+    "target": "master2_rsd",
+    "description": "Ce projet vise à améliorer les performances énergétiques d’un protocole de routage hiérarchique basé sur le Q-Learning dans les réseaux de capteurs sans fil (WSN). L'objectif est de proposer une approche adaptative permettant d'optimiser la consommation d'énergie, de prolonger la durée de vie du réseau et d'améliorer ses performances. Une étude comparative avec le protocole original sera réalisée à travers des simulations."
+  },
+  {
+    "code": "projet-2",
+    "title": "Conception et réalisation d'un système intelligent d'analyse et de recommandation basé sur les règles d'association",
+    "supervisor": "Redjimi Kenza",
+    "target": "master2_ia",
+    "description": "Ce projet vise à concevoir et développer un système intelligent d'analyse de données et de recommandation basé sur les techniques de Data Mining. Le système permettra d'extraire des motifs fréquents à l'aide d'algorithmes tels qu'Apriori, FP-Growth et Eclat, de générer des règles d'association et de proposer des recommandations pertinentes à partir des connaissances extraites. Une étude expérimentale permettra d'évaluer les performances des algorithmes et la pertinence des recommandations produites."
+  },
+  {
+    "code": "projet-3",
+    "title": "Conception et développement d'un site Web de restauration et de livraison à domicile",
+    "supervisor": "Redjimi Kenza",
+    "target": "licence3_si licence3_isil",
+    "description": "Ce projet vise à concevoir et développer un site Web permettant aux clients de consulter les menus d'un restaurant, de passer des commandes en ligne et de demander une livraison à domicile. Le système permettra également à l'administrateur de gérer les menus, les commandes, les clients et les livraisons."
+  },
+  {
+    "code": "projet-5",
+    "title": "Image Classification: Methods and Application",
+    "supervisor": "Boucheham Bachir",
+    "target": "tous les master 2",
+    "description": "Étude, conception et application des méthodes modernes de classification d'images (Computer Vision / Deep Learning). Travail destiné à 1 à 2 étudiants."
+  },
+  {
+    "code": "projet-6",
+    "title": "Image Retrieval : Methods and Application",
+    "supervisor": "Boucheham Bachir",
+    "target": "tous les master 2",
+    "description": "Étude, conception et application des méthodes de recherche d'images par le contenu (CBIR / Image Retrieval). Travail destiné à 1 à 2 étudiants."
+  },
+  {
+    "code": "projet-8",
+    "title": "Conception et réalisation d'une plateforme d'e-learning",
+    "supervisor": "Magroun Hanene",
+    "target": "licence3_si licence3_isil",
+    "description": "Conception et réalisation d'une plateforme web d'apprentissage en ligne (e-learning). Le titre définitif sera communiqué ultérieurement."
+  },
+  {
+    "code": "projet-9",
+    "title": "Conception et réalisation d'une application web",
+    "supervisor": "Magroun Hanene",
+    "target": "licence3_si licence3_isil",
+    "description": "Conception et réalisation d'une application web complète. Le titre définitif sera communiqué ultérieurement."
+  },
+  {
+    "code": "projet-10",
+    "title": "Handwritten digit recognition",
+    "supervisor": "Mosbah Mouloud",
+    "target": "master2_glaa",
+    "description": "Conception et réalisation d'un système de reconnaissance automatique de chiffres manuscrits (Handwritten Digit Recognition) par apprentissage automatique / vision par ordinateur."
+  },
+  {
+    "code": "projet-11",
+    "title": "Transformation of a curve to a table of values",
+    "supervisor": "Mosbah Mouloud",
+    "target": "master2_isi",
+    "description": "Conception et implémentation d'un outil d'extraction et de transformation automatique d'une courbe graphique en table de valeurs numériques."
+  },
+  {
+    "code": "projet-12",
+    "title": "Extraction of knowledge from Al-Qur'an",
+    "supervisor": "Mosbah Mouloud",
+    "target": "master2_ia master2_isi",
+    "description": "Extraction automatique de connaissances et analyse sémantique appliquées au texte du Saint Coran (NLP, ontologies et fouille de textes)."
+  },
+  {
+    "code": "projet-13",
+    "title": "Scrabble games: observations and critics",
+    "supervisor": "Mosbah Mouloud",
+    "target": "master2_ia master2_si master2_isi",
+    "description": "Étude, analyse critique et modélisation algorithmique des jeux de Scrabble (intelligence artificielle et stratégies de jeu)."
+  },
+  {
+    "code": "projet-15",
+    "title": "Design and Deployment of a Next-Generation Security Architecture for the New ENSET-Skikda Network Infrastructure Based on the Open-Source Firewall OPNsense",
+    "supervisor": "Sellami Samir",
+    "supervisor_email": "samir.sellami@univ-constantine2.dz",
+    "target": "tous les master 2",
+    "description": "Supervisor: Dr. SELLAMI Samir (samir.sellami@univ-constantine2.dz) (ENSET-Skikda, external). Co-supervisor: Dr. LAROUM Toufik. Host institution: ENSET-Skikda (Azzaba). Continuation of the 2022 M2-RSD dissertation (pfSense) supervised by Dr. Sellami, rebuilt on OPNsense. Goal: audit the current ENSET network and design and deploy a segmented, defence-in-depth architecture on OPNsense: VLAN segmentation (administration, teaching labs, students/Wi-Fi, servers/DMZ hosting Odoo and Proxmox/Coolify), CARP high availability, Suricata IDS/IPS, captive portal with RADIUS/LDAP authentication, WireGuard VPN for remote staff, reverse proxy with automatic TLS (ACME), CrowdSec, and centralised logging and monitoring (Wazuh/Graylog, NetFlow). Validation: a virtual lab (Proxmox/GNS3) replicating the ENSET topology, controlled attack scenarios (Kali Linux), and a pfSense-vs-OPNsense comparison. Deliverables: architecture and security policy document, hardened configurations, deployment and operations guide, thesis report. Prerequisites: TCP/IP networking, routing/VLANs, Linux, security fundamentals. Report in English (LaTeX), work tracked on GitHub."
+  },
+  {
+    "code": "projet-16",
+    "title": "Design and Implementation of a Statutory Payroll Engine for Algerian Public Higher-Education Institutions on Odoo 19 Community — Case Study: ENSET-Skikda",
+    "supervisor": "Sellami Samir",
+    "supervisor_email": "samir.sellami@univ-constantine2.dz",
+    "target": "tous les master 2",
+    "description": "Supervisor: Dr. SELLAMI Samir (samir.sellami@univ-constantine2.dz) (ENSET-Skikda, external). Co-supervisor: Dr. LAROUM Toufik. Context: ENSET-Skikda runs a custom Odoo 19 HR module in production (enset_hr_dz). It covers the statutory career referential: corps, grades, échelons, indices and allowances. Payroll for about 200 staff is still calculated by hand against a changing set of decrees, and the Odoo Community edition includes no payroll module. Goal: design and develop the missing payroll engine as an Odoo 19 module: monthly payslips (indexed base salary, allowances, CNAS and IRG deductions), retroactive recalculations after a grade or index change, legal traceability of every rule to its JORADP source, and outputs (bank transfer statement, G50 and DAS declarations, budget reports). Approach: spec-driven development, hand-calculated test vectors, automated tests in CI, and comparison against real anonymised payslips. Applicable to Univ-Skikda, which follows the same public-service rules. Stack: Odoo 19 (Python, ORM, XML views, QWeb), PostgreSQL, Docker, GitHub. Prerequisites: Python, databases, object-oriented design; prior Odoo experience is a plus. Report in English (LaTeX)."
+  },
+  {
+    "code": "projet-20",
+    "title": "MedGuard-DZ : Solution de partage de données de santé inter-hospitalière sans divulgation (Zero-Knowledge) centrée sur le consentement du patient",
+    "supervisor": "Nabet Aicha",
+    "target": "master2_rsd master2_si",
+    "description": "Projet Startup : Solution de partage de données de santé inter-hospitalière sans divulgation (Zero-Knowledge) centrée sur le consentement du patient."
+  },
+  {
+    "code": "projet-23",
+    "title": "SIEM cloud-native avec détection mesurée et triage par LLM sécurisé",
+    "supervisor": "Nabet Aicha",
+    "target": "master2_ia master2_si",
+    "description": "SIEM est une plateforme pour environnements conteneurisés et cloud, qui détecte et réagit automatiquement de manière contrôlée face aux attaques avec triage par LLM sécurisé."
+  },
+  {
+    "code": "projet-26",
+    "title": "Conception et réalisation d’une solution ERP pour l’Entreprise Portuaire Skikda",
+    "supervisor": "Nabet Aicha",
+    "target": "master2_ia master2_rsd master2_isi",
+    "description": "L'idée du projet est de construire une solution ERP pour l'Entreprise Portuaire de Skikda."
+  },
+  {
+    "code": "projet-27",
+    "title": "Miroir numérique dans le transport intelligent",
+    "supervisor": "Nabet Aicha",
+    "target": "master2_ia master2_si",
+    "description": "L'idée est de concevoir et simuler une réplique virtuelle (jumeau/miroir numérique) dans le domaine du transport intelligent."
+  },
+  {
+    "code": "projet-28",
+    "title": "HawaCare",
+    "supervisor": "Nabet Aicha",
+    "target": "master2_ia master2_glaa master2_isi",
+    "description": "Projet Startup : HawaCare est une application mobile qui se définit comme l'assistant de santé de poche de la femme et plus spécialement la femme algérienne."
+  },
+  {
+    "code": "projet-37",
+    "title": "Cost of post-quantum cryptography on the ESP32 microcontroller: simulation study and impact on low-data-rate IoT communications",
+    "supervisor": "Foughali Laïdi",
+    "target": "master2_si",
+    "description": "Simulation study of the cost of post-quantum cryptography (ML-KEM, ML-DSA) on an ESP32 microcontroller, compared with X25519 and ECDSA, in computation time, memory and transmission time over low-data-rate IoT links (LoRaWAN, BLE). Objective: Measure the number of instructions, the memory used and the program size of ML-KEM-768, ML-DSA-44, X25519 and ECDSA P-256 on a simulated ESP32, then compute their transmission time over LoRaWAN and BLE. Tools: C, ESP-IDF, Espressif QEMU, Wokwi, PQClean, mbedTLS, Python, pandas, matplotlib."
+  },
+  {
+    "code": "projet-39",
+    "title": "Design and development of a web application for managing appointments in a specialist doctor’s practice, with automatic priority-based scheduling",
+    "supervisor": "Foughali Laïdi",
+    "target": "licence3_si licence3_isil",
+    "description": "Web application for managing the appointments of a specialist doctor’s practice, replacing the phone and the notebook: online requests ranked by priority, automatic proposal of time slots, automatic reminders and a waiting list to reduce no-shows. Objective: Develop a web application with four areas (patient, secretary, doctor, administrator) and automatic priority-based scheduling, evaluated against 'first come, first served'. Tools: Python, Django 5.2, Bootstrap 5, FullCalendar, PostgreSQL, Celery, Redis, Docker Compose, Nginx."
+  },
+  {
+    "code": "projet-40",
+    "title": "Design and Development of an Intelligent Web Platform for Scientific Conference Management",
+    "supervisor": "Bouaita Riad",
+    "supervisor_email": "r.bouaita@enset-skikda.dz",
+    "target": "25/27/26/12/11",
+    "description": "Organizing a scientific conference involves many interdependent tasks, from paper submission and peer review to program scheduling and participant management. Coordinating them places a heavy workload on organizing committees, especially with the growing adoption of hybrid formats. This project proposes SmartConf, a web platform that manages the full conference lifecycle and adds intelligence at its critical stages. An NLP module matches papers to reviewers based on their content and the reviewers’ expertise, while respecting workload limits and conflicts of interest. A metaheuristic-based module automatically builds the conference program by grouping papers into coherent sessions and assigning them to physical and virtual rooms. Role-based dashboards, automated notifications, and certificate generation complete the system. Keywords: conference management system, reviewer assignment, NLP, metaheuristic scheduling, hybrid events, web platform. Supervisor: Dr. R. Bouaita (r.bouaita@enset-skikda.dz). Co-supervisor: Dr. Walid Laouar."
+  },
+  {
+    "code": "projet-41",
+    "title": "Predictive Energy-Efficient Virtual Machine Placement under SLA Constraints with Minimized Migrations in Cloud Data Centers",
+    "supervisor": "Bouaita Riad",
+    "supervisor_email": "r.bouaita@enset-skikda.dz",
+    "target": "25/27/26/12/11",
+    "description": "Cloud data centers consume large amounts of energy, and VM consolidation is a key technique for reducing it. However, most consolidation approaches are reactive: they act only after hosts become overloaded or underloaded. This often causes unnecessary migrations and SLA violations. Anticipating future resource demand allows more stable and efficient placement decisions. This project proposes a predictive VM placement approach based on workload forecasting. Machine learning models (such as Random Forest and XGBoost) and deep learning models (such as LSTM and GRU) are trained to predict the future CPU and memory usage of VMs and hosts. The predictions are then integrated into the placement and consolidation process to detect overloaded and underloaded hosts in advance. The VMs are placed so as to minimize energy consumption while respecting SLA constraints and avoiding unnecessary migrations. The models are trained and evaluated on real-world workload traces. The approach is validated through simulation and compared with classical reactive heuristics. Performance is assessed in terms of prediction accuracy (MAE, RMSE), energy consumption, number of migrations, SLA violations (SLAV), and the combined ESV metric. Keywords: cloud data centers, VM placement, workload prediction, machine learning, deep learning, energy efficiency, SLA. Supervisor: Dr. R. Bouaita (r.bouaita@enset-skikda.dz). Co-supervisor: Dr. Walid Laouar."
+  },
+  {
+    "code": "projet-45",
+    "title": "Adaptive Computation in Transformer Models Using Mixture-of-Recursions",
+    "supervisor": "Bougamouza Fatah",
+    "target": "master2_ia",
+    "description": "Adaptive Computation in Transformer Models Using Mixture-of-Recursions (deep learning, transformer efficiency, adaptive computation)."
+  },
+  {
+    "code": "projet-46",
+    "title": "Efficient Deep Learning Using Mixture-of-Experts Architectures",
+    "supervisor": "Bougamouza Fatah",
+    "target": "master2_ia",
+    "description": "Efficient Deep Learning Using Mixture-of-Experts Architectures (MoE routing, sparse deep learning, model efficiency)."
+  },
+  {
+    "code": "projet-47",
+    "title": "Detecting Concept Drift in Machine Learning Systems",
+    "supervisor": "Bougamouza Fatah",
+    "target": "master2_ia",
+    "description": "Detecting Concept Drift in Machine Learning Systems (monitoring, drift detection algorithms, adaptive ML pipelines)."
+  },
+  {
+    "code": "projet-48",
+    "title": "University Academic Assistant Based on Retrieval-Augmented Generation",
+    "supervisor": "Bougamouza Fatah",
+    "target": "master2_si master2_ia",
+    "description": "University Academic Assistant Based on Retrieval-Augmented Generation (RAG, LLMs, academic knowledge base)."
+  },
+  {
+    "code": "projet-50",
+    "title": "Conception et réalisation d'une application web de gestion du budget étudiant",
+    "supervisor": "Bougueroua Salah",
+    "target": "licence3_si licence3_isil",
+    "description": "Conception et réalisation d'une application web complète permettant aux étudiants de gérer et suivre leur budget mensuel, leurs revenus et leurs dépenses."
+  },
+  {
+    "code": "projet-51",
+    "title": "Conception et réalisation d’une application web de suivi de l’avancement pédagogique",
+    "supervisor": "Bougueroua Salah",
+    "target": "licence3_si licence3_isil",
+    "description": "Conception et réalisation d'une application web pour le suivi de l'avancement pédagogique des modules, cours, TD et TP."
+  },
+  {
+    "code": "projet-55",
+    "title": "Robustness of Machine Learning Models Under Distribution Shift",
+    "supervisor": "Hazmoune Samira",
+    "target": "master2_ia",
+    "description": "Robustness of Machine Learning Models Under Distribution Shift. The subject content may be adjusted, to some extent, according to the students’ level."
+  },
+  {
+    "code": "projet-57",
+    "title": "Audio Deepfake Detection Using Self-Supervised Learning",
+    "supervisor": "Hazmoune Samira",
+    "target": "master2_ia",
+    "description": "Audio Deepfake Detection Using Self-Supervised Learning. The subject content may be adjusted, to some extent, according to the students’ level."
+  },
+  {
+    "code": "projet-58",
+    "title": "Comparative Evaluation of RAG and Conventional LLM Question Answering",
+    "supervisor": "Hazmoune Samira",
+    "target": "master2_ia",
+    "description": "Comparative Evaluation of RAG and Conventional LLM Question Answering. The subject content may be adjusted, to some extent, according to the students’ level."
+  },
+  {
+    "code": "projet-59",
+    "title": "Explainable AI for Medical Image Classification/Segmentation",
+    "supervisor": "Hazmoune Samira",
+    "target": "master2_ia",
+    "description": "Explainable AI for Medical Image Classification/Segmentation. The subject content may be adjusted, to some extent, according to the students’ level."
+  },
+  {
+    "code": "projet-62",
+    "title": "GPS Waypoint Navigation of a Quadcopter Using an ANN-Tuned PID Controller",
+    "supervisor": "Boulehouache Soufiane",
+    "target": "master2_rsd",
+    "description": "When a drone flies to a GPS point, it often overshoots, oscillates or drifts before settling, partly because a PID controller with fixed gains can’t suit every situation: long and short distances, calm and windy weather. In this project, an artificial neural network (ANN) adjusts the PID gains (Kp, Ki, Kd) during flight according to the drone’s position error and speed. Near the target it softens the control to avoid overshoot; far away or in wind it reacts more strongly. The system is developed and trained in simulation (PX4 + Gazebo), then tested on a real quadcopter, and compared with a fixed-gain PID on overshoot, settling time, position error and energy use."
+  },
+  {
+    "code": "projet-64",
+    "title": "Context-Aware Runtime Code Generation for Self-Adaptive Systems",
+    "supervisor": "Boulehouache Soufiane",
+    "target": "master2_ia",
+    "description": "Self-adaptive systems usually adapt by switching between a fixed set of components prepared in advance, so when they meet a situation their designers didn’t foresee, they have nothing suitable to switch to. This project extends the managing subsystem of the MAPE-K loop with a code generator. When monitoring shows that a component no longer meets its goals in the current context, the generator creates a new version of that component, tailored to the situation. The generated code is checked automatically in a sandbox (compilation, tests, interface contracts) and then swapped in for the old component at runtime, with automatic rollback if it misbehaves. The approach will be evaluated on a case study, comparing template-based and AI-based generation against a classic self-adaptive system, on adaptation success, time to adapt, code quality and system performance."
+  },
+  {
+    "code": "projet-65",
+    "title": "Optimisation métaheuristique de la classification 1-NN des séries temporelles",
+    "supervisor": "Bougueroua Salah",
+    "target": "tous les master 2",
+    "description": "Optimisation métaheuristique de la classification 1-NN des séries temporelles. Priorité : Master SI, IA, ISI."
+  },
+  {
+    "code": "projet-66",
+    "title": "Conception et réalisation d'une application web de gestion du parc informatique et des salles de travaux pratiques",
+    "supervisor": "Bougueroua Salah",
+    "target": "licence3_isil licence3_si",
+    "description": "Conception et réalisation d'une application web dédiée à la gestion du parc informatique, de la maintenance et de l'occupation des salles de travaux pratiques (TP)."
+  },
+  {
+    "code": "projet-67",
+    "title": "La prédiction de la consommation d'électricité. Cas d'études : SONELGAZ Skikda",
+    "supervisor": "Benoudina Lazhar",
+    "target": "licence3_si",
+    "description": "Domaine : intelligence artificielle. Prédiction de la consommation d'électricité appliquée au cas d'étude de SONELGAZ Skikda."
+  },
+  {
+    "code": "projet-68",
+    "title": "Étude comparative des modèles de prédiction de la consommation d'électricité au niveau de la société nationale Sonelgaz",
+    "supervisor": "Benoudina Lazhar",
+    "target": "master2_ia master2_isi master2_rsd master2_si",
+    "description": "Étude comparative des modèles de Machine Learning / séries temporelles pour la prédiction de la consommation d'électricité. Nécessité d'un stage au niveau de la société nationale Sonelgaz."
+  },
+  {
+    "code": "projet-69",
+    "title": "L'intelligence artificielle et la théorie de jeux combinatoires",
+    "supervisor": "Benoudina Lazhar",
+    "target": "master2_ia master2_isi master2_rsd master2_si",
+    "description": "Application de l'intelligence artificielle à la théorie des jeux combinatoires pour la génération de stratégies de jeux améliorées."
+  },
+  {
+    "code": "projet-70",
+    "title": "Une plateforme web pour la gestion des commandes et livraisons pour les restaurants de la wilaya de Skikda",
+    "supervisor": "Benoudina Lazhar",
+    "target": "licence3_si",
+    "description": "Regroupement des services de restauration au niveau de la même plateforme web pour la gestion des commandes et livraisons dans la wilaya de Skikda."
+  },
+  {
+    "code": "projet-71",
+    "title": "Development of a medicine information chatbot based on official package leaflets and an open language model run locally",
+    "supervisor": "Foughali Laïdi",
+    "target": "licence3_isil licence3_si",
+    "description": "Information chatbot on 50 to 100 common medicines (indication, usual dosage, contraindications, interactions, storage) that answers based solely on the official leaflets, citing the source. It does not diagnose or prescribe and redirects any emergency to the emergency services. Objective: Build a RAG chatbot that correctly answers common questions from the official leaflets and reliably refuses diagnosis, prescription and emergencies through tested guardrails. Tools: Python, Ollama, Qwen3.5-9B, bge-m3 or multilingual-e5, ChromaDB, LangChain or LlamaIndex, Streamlit, SQLite."
+  },
+  {
+    "code": "projet-73",
+    "title": "Conception et réalisation d'une plateforme web avec le framework Laravel",
+    "supervisor": "Laroum Toufik",
+    "target": "licence3_isil licence3_si",
+    "description": "Conception et réalisation d'une plateforme web complète basée sur le framework PHP Laravel."
+  },
+  {
+    "code": "projet-74",
+    "title": "Conception et réalisation d'une application web pour les employés de la fonction publique",
+    "supervisor": "Laroum Toufik",
+    "target": "licence3_isil licence3_si",
+    "description": "Conception et réalisation d'une application web dédiée aux employés de la fonction publique (projet affecté).",
+    "assigned": true
+  },
+  {
+    "code": "projet-75",
+    "title": "Design and Implementation of a Multichannel Notification Platform for University Announcements Using Social Networks",
+    "supervisor": "Laroum Toufik",
+    "target": "25/27/26/12/11",
+    "description": "Design and implementation of a multichannel notification platform for university announcements using social networks. Remarque : la faisabilité du projet dépend des fonctionnalités et des restrictions imposées par les API officielles des réseaux sociaux."
+  },
+  {
+    "code": "projet-76",
+    "title": "Design and Development of an iOS Mobile Application for the Department's Website",
+    "supervisor": "Laroum Toufik",
+    "target": "25/27/26/12/11",
+    "description": "Conception et développement d'une application mobile iOS dédiée au site web du département d'informatique."
+  },
+  {
+    "code": "projet-77",
+    "title": "Malware Detection Framework using ML technique and computer vision",
+    "supervisor": "Chikh Ramdane",
+    "target": "master2_si",
+    "description": "Conception et évaluation d'un framework de détection de logiciels malveillants (Malware Detection) combinant Machine Learning et Computer Vision."
+  },
+  {
+    "code": "projet-78",
+    "title": "Image denoising using deep learning techniques",
+    "supervisor": "Chikh Ramdane",
+    "target": "master2_ia",
+    "description": "Débruitage d'images (Image Denoising) à l'aide de techniques de Deep Learning et réseaux de neurones convolutifs."
+  },
+  {
+    "code": "projet-79",
+    "title": "Detection Attacks in IoT Using Machine Learning",
+    "supervisor": "Chikh Ramdane",
+    "target": "master2_si",
+    "description": "Détection intelligente des cyberattaques dans les environnements IoT à l'aide d'algorithmes de Machine Learning."
+  },
+  {
+    "code": "projet-80",
+    "title": "Brute force attack detection using an intelligent approach",
+    "supervisor": "Chikh Ramdane",
+    "target": "master2_si",
+    "description": "Détection des attaques par force brute (Brute Force Attack Detection) à l'aide d'une approche intelligente de cybersécurité."
+  },
+  {
+    "code": "projet-81",
+    "title": "Conception et Réalisation d’une Bibliothèque Virtuelle pour la Lecture et la Vente de Livres",
+    "supervisor": "Redjimi Kenza",
+    "target": "licence3_isil licence3_si",
+    "description": "Ce projet consiste à concevoir et réaliser un site Web de bibliothèque virtuelle permettant aux utilisateurs de rechercher, consulter, lire et acheter des livres en ligne. Le site comprendra un espace utilisateur pour la consultation et l'achat des livres, ainsi qu'un espace administrateur pour la gestion des livres, des catégories, des utilisateurs et des commandes."
+  },
+  {
+    "code": "projet-82",
+    "title": "Agent IA pour l'analyse et la recommandation en cybersécurité",
+    "supervisor": "Mazouzi Smaine",
+    "target": "master2_ia",
+    "description": "Conception et développement d'un agent d'intelligence artificielle dédié à l'analyse des risques et à la recommandation en cybersécurité."
+  },
+  {
+    "code": "projet-86",
+    "title": "Détection intelligente des intrusions dans les réseaux informatiques à l'aide du Machine Learning",
+    "supervisor": "Cheribet Mohamed",
+    "target": "master2_ia master2_rsd",
+    "description": "Problématique : Les réseaux informatiques sont exposés à différentes attaques (DoS, DDoS, scans de ports, tentatives d'intrusion). Les systèmes classiques de détection d'intrusion reposent souvent sur des signatures prédéfinies, ce qui limite leur capacité à détecter de nouvelles attaques."
+  },
+  {
+    "code": "projet-87",
+    "title": "Routage intelligent dans les réseaux SDN basé sur l'apprentissage automatique",
+    "supervisor": "Cheribet Mohamed",
+    "target": "master2_rsd",
+    "description": "Problématique : Dans les réseaux traditionnels, les décisions de routage reposent principalement sur des métriques classiques comme le coût ou le nombre de sauts. Dans un environnement dynamique, ces critères ne permettent pas toujours de choisir le chemin offrant les meilleures performances."
+  },
+  {
+    "code": "projet-88",
+    "title": "Allocation intelligente des ressources dans un environnement Cloud par apprentissage automatique",
+    "supervisor": "Cheribet Mohamed",
+    "target": "master2_ia master2_rsd",
+    "description": "Problématique : Les applications Cloud nécessitent des ressources informatiques variables selon le nombre d'utilisateurs et la charge de travail. Une allocation statique des ressources peut entraîner un gaspillage ou une dégradation des performances."
+  },
+  {
+    "code": "projet-89",
+    "title": "Détection intelligente des anomalies dans les systèmes distribués",
+    "supervisor": "Cheribet Mohamed",
+    "target": "master2_ia master2_rsd",
+    "description": "Problématique : Les systèmes distribués sont constitués de plusieurs nœuds et services qui communiquent entre eux. Une défaillance peut se manifester par une augmentation anormale du temps de réponse, une surcharge CPU, une consommation excessive de mémoire ou une interruption de service. La détection manuelle de ces anomalies devient difficile lorsque le nombre de nœuds augmente."
+  },
+  {
+    "code": "projet-90",
+    "title": "Développement d'une application intelligente de détection des spams dans les courriers électroniques",
+    "supervisor": "Cheribet Mohamed",
+    "target": "licence3_isil licence3_si",
+    "description": "Problématique : Les courriers électroniques constituent un moyen de communication très utilisé, mais ils sont également exposés aux messages indésirables et frauduleux. Le filtrage manuel est insuffisant face au volume croissant des messages. Comment concevoir une application capable de distinguer automatiquement les courriers légitimes des courriers indésirables ?"
+  },
+  {
+    "code": "projet-91",
+    "title": "Conception et réalisation d'un système intelligent de recommandation de ressources pédagogiques",
+    "supervisor": "Cheribet Mohamed",
+    "target": "licence3_isil licence3_si",
+    "description": "Problématique : Les étudiants disposent de nombreuses ressources pédagogiques (cours, livres, vidéos et tutoriels), mais ne savent pas toujours lesquelles correspondent à leurs besoins et à leur niveau. Comment développer une application capable de recommander des ressources pédagogiques adaptées aux intérêts des étudiants ?"
+  },
+  {
+    "code": "projet-93",
+    "title": "Design and Evaluation of a Lightweight CRDT-Based Synchronization Layer for Intermittent-Connectivity Systems",
+    "supervisor": "Bouhouche Abdelwahid",
+    "target": "master2_rsd",
+    "description": "Projet Master 2 : Design and evaluation of a lightweight CRDT-based synchronization layer for intermittent-connectivity distributed systems."
+  },
+  {
+    "code": "projet-94",
+    "title": "Multi-Level Indexing of Streaming IoT Data in Cloud–Fog Environments",
+    "supervisor": "Khettabi Karima",
+    "target": "master2_glaa master2_ia master2_rsd master2_si",
+    "description": "We propose an efficient method, in the fog-cloud computing architecture, to index continuous and heterogeneous data streams in IoT environment."
+  },
+  {
+    "code": "projet-95",
+    "title": "Development of an online marketplace with real-time notifications",
+    "supervisor": "Khettabi Karima",
+    "target": "licence3_isil licence3_si",
+    "description": "An Online Marketplace is a web-based platform that allows multiple sellers to offer their products or services to potential customers through a single website. The main objective of this project is to design and develop an online marketplace where users can buy and sell products, communicate with sellers, and receive real-time notifications about important activities."
+  },
+  {
+    "code": "projet-96",
+    "title": "Conception et Réalisation d'une Application e-Commerce pour la gestion de Small Business",
+    "supervisor": "Zerioul Rabah",
+    "target": "licence3_isil licence3_si",
+    "description": "Conception et réalisation d'une application web e-commerce dédiée à la gestion des petites entreprises (catalogue, stocks, commandes et ventes)."
+  },
+  {
+    "code": "projet-97",
+    "title": "Modèles de comptage et graphe de connaissances — application RouteSûre",
+    "supervisor": "Kasri Soumaya",
+    "target": "master2_glaa master2_ia master2_isi master2_si",
+    "description": "Le sujet porte sur la prédiction du nombre d’accidents de la route par zone à l'aide de modèles de comptage et de graphes de connaissances (application RouteSûre)."
+  },
+  {
+    "code": "projet-98",
+    "title": "Routing protocols in wireless sensor networks (WSNs): a comparative study",
+    "supervisor": "Zerioul Rabah",
+    "target": "master2_isi master2_rsd master2_si",
+    "description": "Étude comparative et simulation des protocoles de routage dans les réseaux de capteurs sans fil (WSNs)."
+  },
+  {
+    "code": "projet-99",
+    "title": "Graphes de connaissances construits par LLM et loi de Poisson-binomiale — application KGQual",
+    "supervisor": "Kasri Soumaya",
+    "target": "master2_glaa master2_ia master2_isi master2_si",
+    "description": "Un LLM extrait des triplets, et chaque triplet reçoit une probabilité calibrée d’être correct. Le nombre de triplets corrects suit alors une loi de Poisson-binomiale, ce qui permet d’estimer la précision du graphe avec un intervalle de confiance."
+  },
+  {
+    "code": "projet-100",
+    "title": "Recommandation explicable bêta-binomiale sur graphe de connaissances — application TourGraph",
+    "supervisor": "Kasri Soumaya",
+    "target": "master2_glaa master2_ia master2_isi master2_si",
+    "description": "Le graphe touristique est construit à partir de Wikidata, DBpedia et OpenStreetMap, avec des plongements TransE et KGAT. Un bandit bayésien bêta-binomial (échantillonnage de Thompson) apprend à partir des retours. Chaque recommandation est expliquée par un chemin dans le graphe."
+  },
+  {
+    "code": "projet-101",
+    "title": "Questions en langage naturel traduites en SPARQL — application AskGraph",
+    "supervisor": "Kasri Soumaya",
+    "target": "master2_glaa master2_ia master2_isi master2_si",
+    "description": "Un LLM génère la requête SPARQL à partir d'une question en langage naturel, puis l’ontologie la valide (application AskGraph)."
+  },
+  {
+    "code": "projet-102",
+    "title": "Conception d’une plateforme web de gestion et d’affectation automatique des soutenances de fin d’études aux jurys",
+    "supervisor": "Kissoum Yacine",
+    "target": "licence3_isil licence3_si",
+    "description": "Ce projet consiste à concevoir et réaliser une plateforme web d’affectation des soutenances de fin d’études aux jurys. Grâce à un algorithme qui tient compte des spécialités, des disponibilités, de la charge de chaque enseignant et des conflits d’intérêts. Il vise à réduire le temps de traitement, à garantir l’équité entre enseignants et à faciliter le suivi des PFE pour les étudiants, les encadrants et l’administration."
+  },
+  {
+    "code": "projet-103",
+    "title": "Conception et réalisation d’un jumeau numérique pour la gestion et l’optimisation de l’occupation des locaux pédagogiques de la faculté des sciences",
+    "supervisor": "Kissoum Yacine",
+    "target": "master2_glaa",
+    "description": "Les locaux pédagogiques de la faculté (amphithéâtres, salles de TD, salles de TP et laboratoires) sont partagés par plusieurs départements. Leur gestion repose aujourd’hui sur des supports papier et des affectations établies périodiquement, sans visibilité sur l’occupation réelle. Cette situation entraîne des conflits d’affectation, une sous-utilisation de certaines salles, une saturation d’autres, et une difficulté à arbitrer entre les besoins des départements. Le jumeau numérique, qui associe une représentation virtuelle des espaces à des données issues du terrain, constitue une approche adaptée à ce problème."
+  },
+  {
+    "code": "projet-104",
+    "title": "Vérification formelle des systèmes cyberphysiques par nets within nets",
+    "supervisor": "Kissoum Yacine",
+    "target": "master2_glaa",
+    "description": "Nous proposons une méthode de vérification formelle des systèmes cyberphysiques fondée sur les nets within nets, qui capture nativement la hiérarchie, la mobilité et la reconfiguration des composants. Elle est outillée avec Renew et illustrée par une flotte de véhicules autonomes, avec une évaluation de la compacité et du passage à l’échelle."
+  },
+  {
+    "code": "projet-106",
+    "title": "Conception et réalisation d'un système de détection des tentatives de connexion suspectes dans une application web",
+    "supervisor": "Laouar Walid",
+    "target": "master2_si",
+    "description": "Ce projet consiste à concevoir et développer un système permettant de détecter les tentatives de connexion suspectes dans une application web, tel que les attaques par force brute. Il vise à identifier les comportements inhabituels à travers des règles de détection basées sur le nombre et la fréquence des tentatives de connexion. Le système permettra également de bloquer temporairement les accès suspects et d'enregistrer les événements détectés dans un journal de sécurité afin de renforcer la protection de l'application."
+  },
+  {
+    "code": "projet-107",
+    "title": "Suivi et priorisation de la dette technique dans les projets de transformation numérique publique : conception d’un outil d’aide à la décision",
+    "supervisor": "Kissoum Yacine",
+    "target": "master2_glaa",
+    "description": "Ce PFE vise à concevoir et développer un prototype d’outil qui collecte des indicateurs de dette technique dans des projets numériques publics, les agrège et propose une liste d’actions priorisées selon le coût, le risque et l’impact métier."
+  },
+  {
+    "code": "projet-108",
+    "title": "PFE1: Solving a Real-World Optimization Problem Using a Quantum-Inspired and Machine Learning-Based Hybrid Metaheuristic",
+    "supervisor": "Ramdane Chafika",
+    "target": "master2_ia",
+    "description": "The student will have the opportunity to select an optimization problem from a wide range of real-world applications in various fields, such as transportation, energy, industry, telecommunications, and artificial intelligence."
+  },
+  {
+    "code": "projet-109",
+    "title": "PFE2: Solving a Real-World Optimization Problem Using a Quantum-Inspired and Machine Learning-Based Hybrid Metaheuristic",
+    "supervisor": "Ramdane Chafika",
+    "target": "master2_ia",
+    "description": "The student will have the opportunity to select an optimization problem from a wide range of real-world applications in various fields, such as transportation, energy, industry, telecommunications, and artificial intelligence."
+  },
+  {
+    "code": "projet-111",
+    "title": "PFE3: Solving a Real-World Optimization Problem Using a Quantum-Inspired and Machine Learning-Based Hybrid Metaheuristic",
+    "supervisor": "Ramdane Chafika",
+    "target": "master2_ia",
+    "description": "The student will have the opportunity to select an optimization problem from a wide range of real-world applications in various fields, such as transportation, energy, industry, telecommunications, and artificial intelligence."
+  },
+  {
+    "code": "projet-112",
+    "title": "PFE4: Solving a Real-World Optimization Problem Using a Quantum-Inspired and Machine Learning-Based Hybrid Metaheuristic",
+    "supervisor": "Ramdane Chafika",
+    "target": "master2_ia",
+    "description": "The student will have the opportunity to select an optimization problem from a wide range of real-world applications in various fields, such as transportation, energy, industry, telecommunications, and artificial intelligence."
+  },
+  {
+    "code": "projet-113",
+    "title": "Plateforme d'apprentissage de la langue des signes (des sourds-muets) (Startup)",
+    "supervisor": "Laouar Walid",
+    "target": "licence3_si",
+    "description": "Projet startup : Les personnes sourdes rencontrent des difficultés de communication dans les hôpitaux, les administrations, les banques et les universités, car elles ne trouvent souvent pas de personnel capable de communiquer avec elles. Solution proposée : Une plateforme permettant de former les employés aux bases de la communication en langue des signes algérienne, puis intégrant un outil de traduction entre la langue des signes et le texte."
+  },
+  {
+    "code": "projet-114",
+    "title": "Conception et implémentation d'une approche de Fluid Learning pour la personnalisation des parcours d'apprentissage",
+    "supervisor": "Bousalem Samia",
+    "target": "master2_ia",
+    "description": "L'hétérogénéité des profils d'apprentissage, des connaissances préalables et des rythmes de progression des étudiants constitue un défi majeur pour les systèmes éducatifs. L'objectif de ce projet est de proposer et d'implémenter une approche intelligente basée sur le Fluid Learning et l'intelligence artificielle, permettant d'analyser les performances des étudiants, d'identifier leurs difficultés et de recommander des ressources et des activités pédagogiques adaptées à leurs besoins."
+  },
+  {
+    "code": "projet-115",
+    "title": "Conception et réalisation d’une plateforme web de recommandation de stages basée sur les compétences et les intérêts des étudiants",
+    "supervisor": "Bousalem Samia",
+    "target": "licence3_isil",
+    "description": "La recherche d’un stage représente une étape importante dans le parcours universitaire. Une plateforme centralisée permettra de faciliter la mise en relation entre étudiants et entreprises en comparant les compétences déclarées par les étudiants avec celles demandées dans les offres de stage."
+  },
+  {
+    "code": "projet-116",
+    "title": "Conception et réalisation d'une application web pour la gestion d'un salon de coiffure pour femmes",
+    "supervisor": "Laouar Walid",
+    "target": "licence3_isil licence3_si",
+    "description": "Ce projet consiste à concevoir et développer une application web destinée à faciliter la gestion d'un salon de coiffure pour femmes : consultation des prestations, prise de rendez-vous en ligne, suivi des activités quotidiennes et publication d'offres promotionnelles."
+  },
+  {
+    "code": "projet-117",
+    "title": "Conception et développement d’une application de gestion et de suivi du budget personnel",
+    "supervisor": "Bousalem Samia",
+    "target": "licence3_isil",
+    "description": "Conception et développement d'une application permettant aux utilisateurs d'enregistrer leurs revenus et dépenses par catégories, de visualiser leur budget via des tableaux de bord graphiques et de recevoir des alertes de dépassement de seuil."
+  },
+  {
+    "code": "projet-118",
+    "title": "Conception et développement d'une plateforme web de prédiction du risque d'échec académique",
+    "supervisor": "Bousalem Samia",
+    "target": "licence3_isil licence3_si",
+    "description": "Plateforme web permettant d'identifier les étudiants présentant un risque d'échec académique à partir de leurs notes, évaluations et absences, avec import de données, lancement de prédictions IA, tableaux de bord graphiques et suivi pédagogique."
+  },
+  {
+    "code": "projet-120",
+    "title": "Conception et réalisation d'un site web pour la gestion des œuvres sociales",
+    "supervisor": "Laouar Walid",
+    "target": "licence3_isil licence3_si",
+    "description": "Application web destinée à faciliter la gestion des œuvres sociales au sein d'un établissement universitaire : gestion des dossiers employés, prestations sociales (aides financières, prêts, aides médicales), traitement des demandes et statistiques."
+  },
+  {
+    "code": "projet-124",
+    "title": "Plateforme pour vendre et échanger des produits d'occasion entre étudiants",
+    "supervisor": "Seghiri Ramla",
+    "target": "licence3_isil licence3_si",
+    "description": "Plateforme web permettant de vendre et d'échanger des produits d'occasion entre étudiants."
+  },
+  {
+    "code": "projet-125",
+    "title": "Conception et réalisation d'une plateforme Web pour la gestion des demandes de sang, la mise en relation des donneurs avec les établissements de santé et suivi des opérations de don",
+    "supervisor": "Seghiri Ramla",
+    "target": "licence3_isil licence3_si",
+    "description": "Conception et réalisation d'une plateforme Web pour la gestion des demandes de sang, la mise en relation des donneurs avec les établissements de santé et le suivi des opérations de don."
+  },
+  {
+    "code": "projet-126",
+    "title": "Plateforme islamique intégrée pour l'apprentissage, la pratique et le suivi quotidien des activités religieuses",
+    "supervisor": "Seghiri Ramla",
+    "target": "licence3_isil licence3_si",
+    "description": "Plateforme islamique intégrée pour l'apprentissage, la pratique et le suivi quotidien des activités religieuses."
+  },
+  {
+    "code": "projet-127",
+    "title": "Conception et développement d'une application web de commerce électronique",
+    "supervisor": "Belaid Hassina",
+    "target": "licence3_isil licence3_si",
+    "description": "Problématique : Comment concevoir et développer une plateforme web permettant de faciliter les transactions commerciales en ligne, tout en assurant une gestion efficace des produits, des stocks, des commandes et des utilisateurs ?"
+  },
+  {
+    "code": "projet-128",
+    "title": "Analyse d'images par YOLO appliquée à la surveillance des données IoT",
+    "supervisor": "Magroun Hanene",
+    "target": "master2_si",
+    "description": "Analyse et détection d'objets sur images par YOLO appliquée à la surveillance dans un environnement IoT."
+  },
+  {
+    "code": "projet-129",
+    "title": "Développement d'une application web de gestion des commandes et de réservation pour un restaurant",
+    "supervisor": "Belaid Hassina",
+    "target": "licence3_isil licence3_si",
+    "description": "L'objectif est de développer une solution informatique permettant à un restaurant de gérer ses activités quotidiennes, ses commandes et ses réservations tout en facilitant les interactions avec ses clients."
+  },
+  {
+    "code": "projet-130",
+    "title": "Conception et réalisation d'une application Web",
+    "supervisor": "Rami Soumia",
+    "target": "licence3_isil licence3_si",
+    "description": "L'application, à déterminer ultérieurement, peut concerner la gestion d'une pharmacie ou d'un cabinet médical."
+  },
+  {
+    "code": "projet-131",
+    "title": "Conception d'une application Web pour la gestion des dons pour des associations caritatives",
+    "supervisor": "Rami Soumia",
+    "target": "licence3_isil licence3_si",
+    "description": "Gestion des dons (vêtements, nourriture...) et mise en relation donneurs/associations caritatives."
+  },
+  {
+    "code": "projet-132",
+    "title": "An AI-based document management system",
+    "supervisor": "Magroun Hanene",
+    "target": "master2_isi",
+    "description": "Conception et réalisation d'un système intelligent de gestion électronique de documents (GED) basé sur l'intelligence artificielle."
+  },
+  {
+    "code": "projet-135",
+    "title": "AI-Based Drone for Early Fire Detection and Rescue Support",
+    "supervisor": "Boulehouache Soufiane",
+    "target": "master2_ia",
+    "description": "Projet Startup (un étudiant) : Drone intelligent basé sur l'IA pour la détection précoce des incendies et l'appui aux opérations de secours."
+  },
+  {
+    "code": "projet-136",
+    "title": "Application de gestion des projets de fin d'études",
+    "supervisor": "Bendjedou Zineb",
+    "target": "licence3_si",
+    "description": "Conception et réalisation d'une application de gestion des projets de fin d'études (PFE)."
+  },
+  {
+    "code": "projet-137",
+    "title": "Application de gestion des absences des étudiants à l'université",
+    "supervisor": "Bendjedou Zineb",
+    "target": "licence3_si",
+    "description": "Conception et réalisation d'une application de gestion et suivi des absences des étudiants à l'université."
+  },
+  {
+    "code": "projet-139",
+    "title": "A free AI tutor for university courses: adapting a small open language model and comparing it with commercial assistants",
+    "supervisor": "Foughali Laïdi",
+    "target": "master2_ia master2_si",
+    "description": "Experimental research that compares a small open language model, run locally and adapted to courses (instructions, long context, RAG, LoRA), with a commercial assistant, in order to quantify the quality and cost of a free AI tutor for an entire class year. Objective: Measure the gain of each adaptation technique and the total cost of each solution, then build a tutor prototype with the best free configuration. Tools: Python, Ollama, Qwen3.5-9B, gpt-oss-20b, bge-m3, LlamaIndex or LangChain, ChromaDB, Unsloth or PEFT, RAGAS."
+  },
+  {
+    "code": "projet-140",
+    "title": "Conception et mise en œuvre d'un système intelligent d'aide à la décision adaptatif basé sur l'apprentissage automatique",
+    "supervisor": "Azzouz Daouia",
+    "target": "master2_ia master2_isi master2_si",
+    "description": "Conception et mise en œuvre d'un système intelligent d'aide à la décision adaptatif basé sur l'apprentissage automatique (1 à 2 étudiants)."
+  },
+  {
+    "code": "projet-141",
+    "title": "Conception et réalisation d'une application web pour la gestion d'un système d'information",
+    "supervisor": "Azzouz Daouia",
+    "target": "licence3_isil licence3_si",
+    "description": "Sujet à périmètre général. Les spécifications détaillées et le cas d'usage précis seront arrêtés conjointement avec l'étudiant retenu au début des travaux."
+  },
+  {
+    "code": "projet-142",
+    "title": "Développement d'une application web de gestion des ressources académiques",
+    "supervisor": "Azzouz Daouia",
+    "target": "licence3_isil licence3_si",
+    "description": "Ce sujet présente le cadre général du projet. Le périmètre exact de l'application (type d'établissement, gestion des indisponibilités, volume des données) ainsi que le cahier des charges détaillé seront affinés en concertation avec l'étudiant lors du cadrage initial."
+  },
+  {
+    "code": "projet-143",
+    "title": "Intelligent Forest Fire Emergency Management Using IoT",
+    "supervisor": "Cheikh Mohamed",
+    "target": "master2_glaa",
+    "description": "Projet Startup : Système intelligent de gestion des urgences liées aux feux de forêt basé sur l'Internet des Objets (IoT)."
+  },
+  {
+    "code": "projet-144",
+    "title": "Intelligent Anomaly Monitoring in Legacy Industrial Control Systems",
+    "supervisor": "Cheikh Mohamed",
+    "target": "master2_glaa master2_ia master2_si",
+    "description": "Projet Startup : Surveillance et détection intelligente d'anomalies dans les systèmes de contrôle industriel existants (ICS/SCADA)."
+  },
+  {
+    "code": "projet-145",
+    "title": "SmartQueue DZ, une plateforme Web de gestion des files d’attente destinée aux organismes publics",
+    "supervisor": "Bouhouche Abdelwahid",
+    "target": "master2_glaa",
+    "description": "Projet Startup : SmartQueue DZ, plateforme web moderne de gestion et fluidification des files d'attente destinée aux organismes publics."
+  },
+  {
+    "code": "projet-146",
+    "title": "Conception et réalisation d'une application web pour la gestion des clubs scientifiques universitaires",
+    "supervisor": "Bourriche Hanene",
+    "target": "licence3_si",
+    "description": "Application web pour la gestion des clubs scientifiques universitaires. Prérequis : maîtrise des langages HTML, CSS, JavaScript et PHP, des bases de données relationnelles (MySQL) et de modélisation UML."
+  },
+  {
+    "code": "projet-147",
+    "title": "Conception et réalisation d'un système de recommandation de formations en ligne",
+    "supervisor": "Bourriche Hanene",
+    "target": "licence3_isil",
+    "description": "Conception et réalisation d'un système de recommandation de formations en ligne. Prérequis : maîtrise de Python et connaissances de base des systèmes de recommandation."
+  },
+  {
+    "code": "projet-148",
+    "title": "Action-Conditioned Multi-Horizon Glucose Forecasting for Intelligent Insulin Delivery Systems",
+    "supervisor": "Daiboune Nacira",
+    "target": "master2_ia master2_rsd",
+    "description": "Automated glucose regulation for individuals with Type 1 Diabetes (T1D) requires accurate predictions of future blood glucose levels. This project aims to develop an action-conditioned multi-horizon glucose prediction model (LSTM) integrating insulin delivery information using simulated physiological data (UVA/Padova, simglucose) at 30, 60, 90, and 120 minute horizons. Tools: Python, PyTorch or TensorFlow, UVA/Padova, simglucose, NumPy, Pandas, Matplotlib. Keywords: Deep Learning, LSTM, Multi-Horizon Prediction, Type 1 Diabetes, Action-Conditioned Forecasting, Intelligent Control."
+  },
+  {
+    "code": "projet-149",
+    "title": "Adaptive Safety-Constrained Genetic Optimization for Real-Time Automated Insulin Delivery",
+    "supervisor": "Daiboune Nacira",
+    "target": "master2_ia master2_si",
+    "description": "This project aims to develop an adaptive safety-constrained genetic optimization approach for real-time glucose regulation evaluated on the UVA/Padova diabetes simulation framework. Tools: Python, DEAP or pymoo, UVA/Padova, simglucose, NumPy, Pandas, Matplotlib. Keywords: Genetic Algorithms, Adaptive Optimization, Safety-Constrained Optimization, Real-Time Control, Automated Insulin Delivery, Type 1 Diabetes."
+  },
+  {
+    "code": "projet-150",
+    "title": "Adaptive Multi-Agent Coordination and Safety-Aware Decision Making for Intelligent Glycemic Control",
+    "supervisor": "Daiboune Nacira",
+    "target": "master2_ia master2_rsd",
+    "description": "This project designs and evaluates an adaptive multi-agent coordination strategy for automated insulin delivery combining an LSTM prediction agent, a PPO reinforcement learning control agent, a genetic optimization agent, and a deterministic safety supervision agent on UVA/Padova. Tools: Python, PyTorch, Stable-Baselines3, UVA/Padova, simglucose, NumPy, Matplotlib. Keywords: Multi-Agent Systems, Reinforcement Learning, PPO, Intelligent Coordination, LSTM, Genetic Optimization, Safety-Aware Control."
+  },
+  {
+    "code": "projet-151",
+    "title": "Conception et développement d'une plateforme intelligente de recommandation touristique basée sur une architecture microservices et l'IA agentique",
+    "supervisor": "Mazouzi Rabah",
+    "target": "master2_glaa",
+    "description": "Plateforme intelligente de recommandation touristique personnalisée reposant sur une architecture microservices et une approche multi-agents basée sur les LLM avec mécanismes RAG."
+  },
+  {
+    "code": "projet-152",
+    "title": "Système d'information intelligent à base d'IA frugale : application à la gestion de la chaîne agroalimentaire",
+    "supervisor": "Mazouzi Rabah",
+    "target": "master2_isi",
+    "description": "Système d'information intelligent et frugal reposant sur une architecture multi-agents, modèles d'IA compacts, optimisation et RAG pour le suivi, la prévision de demande et l'aide à la décision dans une chaîne agroalimentaire."
+  },
+  {
+    "code": "projet-153",
+    "title": "PoC d'Agent LLM pour l'analyse des anomalies de prix en agroalimentaire",
+    "supervisor": "Mazouzi Rabah",
+    "target": "licence3_isil",
+    "description": "Prototype Python (PoC) détectant et expliquant les hausses abusives de prix dans une chaîne agroalimentaire en combinant filtrage algorithmique des écarts de marges et analyse causale par Agent LLM."
+  },
+  {
+    "code": "projet-154",
+    "title": "Proof of Concept (PoC) of a Collaborative Platform for the Territorial Optimization of Food Distribution",
+    "supervisor": "Mazouzi Rabah",
+    "target": "licence3_si",
+    "description": "Collaborative web platform connecting suppliers, producers, wholesalers, retailers, transporters, and regulators to identify regional surpluses/shortages and optimize food distribution under cost, distance, deadline, and shelf-life constraints."
+  },
+  {
+    "code": "projet-155",
+    "title": "Conception et réalisation d'une application de gestion du budget personnel",
+    "supervisor": "Keraoui Sarra",
+    "target": "licence3_isil licence3_si",
+    "description": "Développement d'une application informatique dédiée au suivi et à la gestion des revenus et des dépenses personnelles."
+  },
+  {
+    "code": "projet-156",
+    "title": "Conception et réalisation d'une application de gestion des réclamations citoyennes",
+    "supervisor": "Keraoui Sarra",
+    "target": "licence3_isil licence3_si",
+    "description": "Développement d'une application informatique dédiée à l'enregistrement, à la gestion et au suivi des réclamations citoyennes."
+  },
+  {
+    "code": "projet-157",
+    "title": "Design and Development of a Microservices-Based Web and Mobile Platform for University Academic Monitoring and Management",
+    "supervisor": "Daiboune Nacira",
+    "target": "licence3_isil",
+    "description": "UniTrack: centralized web and PWA mobile platform based on a microservices architecture (React.js, Node.js, NestJS, PostgreSQL, REST API, JWT, RBAC, Docker Compose) for managing student attendance, continuous assessments, teaching progress, dashboards, and reports."
+  },
+  {
+    "code": "projet-158",
+    "title": "Gestion des ressources humaines (Employés, congés, paie, absences)",
+    "supervisor": "Bouchaour Nadjet",
+    "target": "licence3_isil licence3_si",
+    "description": "Application Web destinée à faciliter la gestion administrative du personnel au sein d'une entreprise : employés, contrats, congés, absences, paie, recrutements et suivi des dossiers."
+  },
+  {
+    "code": "projet-159",
+    "title": "Plateforme de commande et livraison de repas",
+    "supervisor": "Bouchaour Nadjet",
+    "target": "licence3_isil licence3_si",
+    "description": "Application Web permettant aux clients de consulter les menus, passer commande et suivre la livraison, aux restaurants de gérer menus et commandes, et aux livreurs de suivre leurs livraisons."
+  },
+  {
+    "code": "projet-160",
+    "title": "Analyseur de trafic réseaux passif",
+    "supervisor": "Nafir Abdenacer",
+    "target": "licence3_si",
+    "description": "Conception et réalisation d'un analyseur passif de trafic réseau (TCP/IP, supervision réseau). Description détaillée communiquée ultérieurement."
+  },
+  {
+    "code": "projet-161",
+    "title": "Gestion automatisée de l'imprimerie de la faculté des sciences",
+    "supervisor": "Nafir Abdenacer",
+    "target": "licence3_si",
+    "description": "Application de gestion automatisée des demandes et travaux de l'imprimerie de la Faculté des Sciences. Description détaillée ultérieurement."
+  },
+  {
+    "code": "projet-162",
+    "title": "Projet d'audit en sécurité informatique basé IA",
+    "supervisor": "Nafir Abdenacer",
+    "target": "master2_si",
+    "description": "Audit en sécurité informatique assisté par intelligence artificielle. Attribution conditionnée à l'engagement de l'étudiant et avis du co-encadreur."
+  },
+  {
+    "code": "projet-163",
+    "title": "Plateforme de gestion de stages des étudiants",
+    "supervisor": "Bendjedou Zineb",
+    "target": "licence3_si",
+    "description": "Conception et réalisation d'une plateforme web de gestion des stages des étudiants."
+  },
+  {
+    "code": "projet-165",
+    "title": "Conception et réalisation d'un site web dynamique",
+    "supervisor": "Hamrouche Houda",
+    "target": "licence3_isil licence3_si",
+    "description": "Conception et réalisation d'un site web dynamique. Les détails du projet seront précisés ultérieurement."
+  },
+  {
+    "code": "projet-167",
+    "title": "Plateforme e-commerce",
+    "supervisor": "Hamrouche Houda",
+    "target": "licence3_isil licence3_si",
+    "description": "Conception et réalisation d'une plateforme web e-commerce. Les détails du projet seront précisés ultérieurement."
+  },
+  {
+    "code": "projet-168",
+    "title": "Développement d'une plateforme de formation en ligne (E-learning)",
+    "supervisor": "Hamrouche Houda",
+    "target": "licence3_isil licence3_si",
+    "description": "Développement d'une plateforme de formation en ligne (E-learning). Les détails du projet seront précisés ultérieurement."
+  },
+  {
+    "code": "projet-169",
+    "title": "Modélisation, simulation et optimisation des systèmes de production industriels par les systèmes à événements discrets",
+    "supervisor": "Seddari Noureddine",
+    "target": "master2_glaa master2_isi master2_rsd",
+    "description": "Approche DEVS/PDEVS. Modélisation des processus de production industriels, simulation de différents scénarios et optimisation des performances et des ressources."
+  },
+  {
+    "code": "projet-170",
+    "title": "ReDZ - a trusted online platform for selling second-hand items (Start-up project)",
+    "supervisor": "Lahsasna Adel",
+    "target": "master2_ia master2_rsd",
+    "description": "ReDZ is a start-up project for an online platform that makes buying and selling second-hand items safe and simple with standardized inspection, grading (A/B/C), fair pricing, delivery, and cash on delivery."
+  },
+  {
+    "code": "projet-171",
+    "title": "Jumeau numérique intelligent des systèmes cyber-physiques",
+    "supervisor": "Seddari Noureddine",
+    "target": "master2_ia",
+    "description": "Collecte et traitement des données en temps réel, développement d'un modèle numérique du système physique, intégration de techniques de Machine Learning pour la prédiction, optimisation et aide à la décision."
+  },
+  {
+    "code": "projet-174",
+    "title": "Few-shot learning for medical imaging",
+    "supervisor": "Bendjedou Zineb",
+    "target": "master2_ia",
+    "description": "Application des méthodes d'apprentissage Few-Shot (Few-Shot Learning / Deep Learning) à l'imagerie médicale."
+  },
+  {
+    "code": "projet-175",
+    "title": "Développement d'une plateforme de gestion et de contrôle des systèmes domotiques",
+    "supervisor": "Seddari Noureddine",
+    "target": "licence3_isil licence3_si",
+    "description": "Plateforme web/mobile pour superviser et contrôler à distance les équipements d'une habitation intelligente (capteurs, ESP32/Arduino, Wi-Fi, MQTT, Python, Flask, MySQL, HTML/CSS/JS)."
+  },
+  {
+    "code": "projet-176",
+    "title": "Développement d'une application de gestion et de traçabilité des équipements universitaires",
+    "supervisor": "Seddari Noureddine",
+    "target": "licence3_isil licence3_si",
+    "description": "Application informatique pour la gestion, le suivi, la maintenance et la traçabilité par QR Code des équipements universitaires (Python/PHP, Laravel, MySQL, HTML/CSS/JS)."
+  },
+  {
+    "code": "projet-177",
+    "title": "Safe learning-based navigation and visual inspection for an autonomous mobile robot: from simulation to the real world",
+    "supervisor": "Lahsasna Adel",
+    "target": "master2_ia",
+    "description": "Autonomous mobile robot capable of patrolling buildings, safely navigating around obstacles and people, and detecting anomalies (smoke, spills, open doors) using safe reinforcement learning."
+  },
+  {
+    "code": "projet-178",
+    "title": "Anomaly and detection of Anomalies and cyberattacks in 5G/6G Network Slicing using Artificial Intelligence",
+    "supervisor": "Cheikh Mohamed",
+    "target": "master2_ia master2_rsd master2_si",
+    "description": "Détection des anomalies et cyberattaques dans le Network Slicing des réseaux 5G/6G à l'aide de l'intelligence artificielle."
+  },
+  {
+    "code": "projet-179",
+    "title": "AgriRent – Agricultural Equipment Sharing Platform (Start-up project)",
+    "supervisor": "Lahsasna Adel",
+    "target": "master2_ia master2_rsd",
+    "description": "AgriRent is a digital start-up platform where small farmers rent agricultural equipment (tractors, harvesters, irrigation systems) nearby with booking, geolocation, availability, and commission/subscription business model."
+  },
+  {
+    "code": "projet-180",
+    "title": "A platform for reliable tanker-water delivery: scheduling, live tracking and verified sellers (Start-up project)",
+    "supervisor": "Lahsasna Adel",
+    "target": "master2_ia master2_rsd",
+    "description": "Zulal is a start-up platform for reliable tanker-water delivery with scheduling, live GPS tracking, grouped requests, customer ratings, and verified seller permits and lab analyses."
+  },
+  {
+    "code": "projet-181",
+    "title": "Conception et réalisation d'un site web (entreprise de travaux publics)",
+    "supervisor": "Remichi Amina",
+    "target": "licence3_isil licence3_si",
+    "description": "Conception et réalisation d'un site web institutionnel et de gestion pour une entreprise de travaux publics."
+  },
+  {
+    "code": "projet-182",
+    "title": "Conception et réalisation d'un site web (agence de voyage)",
+    "supervisor": "Remichi Amina",
+    "target": "licence3_isil licence3_si",
+    "description": "Conception et réalisation d'un site web de présentation et réservation pour une agence de voyage."
+  },
+  {
+    "code": "projet-183",
+    "title": "Apprentissage automatique pour la fiabilité des architectures microservices",
+    "supervisor": "Bouarroudj Samia",
+    "target": "master2_glaa",
+    "description": "Exploration de l'apport de l'apprentissage automatique pour améliorer la qualité, la fiabilité et la maintenance des architectures microservices avec évaluation expérimentale rigoureuse."
+  },
+  {
+    "code": "projet-184",
+    "title": "Vers l’autonomie des architectures microservices par l’intelligence artificielle : étude et évaluation expérimentale",
+    "supervisor": "Bouarroudj Samia",
+    "target": "master2_glaa",
+    "description": "Étude et évaluation expérimentale de l'utilisation de l'intelligence artificielle pour accroître l'autonomie de supervision et d'évolution des architectures microservices."
+  },
+  {
+    "code": "projet-185",
+    "title": "Plateforme de suivi d’entraînement en temps réel par microservices événementiels",
+    "supervisor": "Bouarroudj Samia",
+    "target": "licence3_isil",
+    "description": "Plateforme de suivi continu d'entraînement fondée sur une architecture microservices événementiels : suivi des séances, notifications et intégration de données de montres connectées."
+  },
+  {
+    "code": "projet-186",
+    "title": "Intégration d’un microservice d’apprentissage automatique pour la prédiction de l’évolution de la composition corporelle et l’aide à la décision du coach",
+    "supervisor": "Bouarroudj Samia",
+    "target": "licence3_isil",
+    "description": "Microservice indépendant d'analyse prédictive basé sur le Machine Learning prédisant l'évolution de la masse grasse et musculaire, détectant la stagnation et suggérant des ajustements au coach."
+  },
+  {
+    "code": "projet-187",
+    "title": "Recherche intelligente de données dans un environnement Multi-Cloud",
+    "supervisor": "Aliguechi Farida",
+    "target": "master2_rsd master2_si",
+    "description": "Problématique : Comment permettre à un utilisateur de rechercher efficacement des données réparties sur plusieurs plateformes Cloud sans devoir interroger chaque fournisseur séparément."
+  },
+  {
+    "code": "projet-188",
+    "title": "Sécurité et partage des données dans un environnement Multi-Cloud",
+    "supervisor": "Aliguechi Farida",
+    "target": "master2_rsd master2_si",
+    "description": "Conception et implémentation d'un mécanisme sécurisé de partage de données dans un environnement Multi-Cloud."
+  },
+  {
+    "code": "projet-189",
+    "title": "Gestion et sécurisation du partage de données avec contrôle d'accès dans le Cloud",
+    "supervisor": "Aliguechi Farida",
+    "target": "master2_rsd master2_si",
+    "description": "Faciliter le partage et la recherche de données dans un environnement Cloud tout en garantissant un contrôle d'accès strict aux seuls utilisateurs autorisés."
+  },
+  {
+    "code": "projet-190",
+    "title": "Automated Detection of ENT Disorders Using Artificial Intelligence",
+    "supervisor": "Cheikh Mohamed",
+    "target": "master2_glaa master2_ia master2_rsd master2_si",
+    "description": "Détection automatisée des pathologies ORL (ENT Disorders) à l'aide de l'intelligence artificielle et du Deep Learning."
+  },
+  {
+    "code": "projet-191",
+    "title": "Conception et développement d’un site web dédié à la gestion d’un système d’information",
+    "supervisor": "Azzouz Daouia",
+    "target": "licence3_isil licence3_si",
+    "description": "Titre provisoire et global à affiner avec l'étudiant afin de définir les besoins, objectifs et fonctionnalités de l'application web de gestion d'un système d'information."
+  },
+  {
+    "code": "projet-192",
+    "title": "Application mobile de transport universitaire",
+    "supervisor": "Boulnemour Imene",
+    "target": "licence3_isil licence3_si",
+    "description": "Affichage des lignes et horaires, localisation des arrêts de transport universitaire. Technologies : Android, Firebase, Google Maps."
+  },
+  {
+    "code": "projet-193",
+    "title": "Réalisation d'une plateforme de formation en ligne",
+    "supervisor": "Boulnemour Imene",
+    "target": "licence3_isil licence3_si",
+    "description": "Gestion des cours, étudiants et enseignants, dépôt de supports et exercices. Technologies : PHP/Laravel, MySQL, HTML/CSS."
+  },
+  {
+    "code": "projet-194",
+    "title": "Système de gestion des présences par reconnaissance faciale",
+    "supervisor": "Boulnemour Imene",
+    "target": "licence3_isil licence3_si",
+    "description": "Objectif : automatiser le suivi des présences étudiantes par reconnaissance faciale. Technologies : Python, MATLAB."
+  },
+  {
+    "code": "projet-195",
+    "title": "Reconnaissance des gestes de la main par vision artificielle",
+    "supervisor": "Boulnemour Imene",
+    "target": "master2_ia master2_isi",
+    "description": "Conception et réalisation d'un système de reconnaissance des gestes de la main par vision par ordinateur / vision artificielle."
+  },
+  {
+    "code": "projet-196",
+    "title": "Système intelligent d'aide à la décision pour la gestion des risques d'inondation à l'aide des SIG et de l'intelligence artificielle",
+    "supervisor": "Boulnemour Imene",
+    "target": "master2_isi",
+    "description": "Production d'une carte des zones à risque d'inondation, classification des zones (faible/moyen/élevé), modèle prédictif Machine Learning, application WebGIS et tableau de bord analytique."
+  },
+  {
+    "code": "projet-197",
+    "title": "A Hybrid Grey Wolf–Differential Evolution Algorithm for Energy-Efficient Virtual Machine Placement in Cloud Data Centers",
+    "supervisor": "Bouaita Riad",
+    "supervisor_email": "r.bouaita@enset-skikda.dz",
+    "target": "25/27/26/12/11",
+    "description": "Novel hybrid metaheuristic HGWO-DE (Hybrid Grey Wolf–Differential Evolution) for energy-efficient Virtual Machine Placement (VMP) in cloud data centers, implemented and evaluated in CloudSim with Amazon EC2 instance models against baseline metaheuristics. Supervisor: Dr. R. Bouaita (r.bouaita@enset-skikda.dz), Co-supervisor: Dr. Walid Laouar."
+  },
+  {
+    "code": "projet-198",
+    "title": "Conception et réalisation d'un site web dynamique (Sujet 2)",
+    "supervisor": "Hamrouche Houda",
+    "target": "licence3_isil licence3_si",
+    "description": "Conception et réalisation d'un site web dynamique. Les détails de ce projet seront précisés ultérieurement."
+  },
+  {
+    "code": "projet-199",
+    "title": "Conception et développement d’une plateforme sécurisée de valorisation de l’information dans le domaine de la santé",
+    "supervisor": "Touil Ghassan",
+    "target": "master2_glaa master2_ia master2_si",
+    "description": "Sujet destiné aux étudiants intéressés par les systèmes d'information et le développement d'applications sécurisées en santé (conception logicielle, bases de données, programmation)."
+  },
+  {
+    "code": "projet-200",
+    "title": "Conception et développement d’un système intelligent d’aide à la décision pour la gestion des activités transfusionnelles",
+    "supervisor": "Touil Ghassan",
+    "target": "master2_glaa master2_ia master2_si",
+    "description": "Système intelligent d'aide à la décision (IA, statistiques, analyse de données) dédié à la gestion des activités transfusionnelles."
+  },
+  {
+    "code": "projet-201",
+    "title": "Design and Implementation of an Educational Game",
+    "supervisor": "Touil Ghassan",
+    "target": "licence3_isil licence3_si",
+    "description": "Design and implementation of an educational game. Programming Language: C#. Development Environment: Microsoft Visual Studio Community."
+  },
+  {
+    "code": "projet-202",
+    "title": "Design and Implementation of an Alquerque Game",
+    "supervisor": "Touil Ghassan",
+    "target": "licence3_isil licence3_si",
+    "description": "Design and implementation of an Alquerque board game. Programming Language: C#. Development Environment: Microsoft Visual Studio Community."
+  },
+  {
+    "code": "projet-203",
+    "title": "Design and Implementation of a Spanish Checkers Mobile Game",
+    "supervisor": "Touil Ghassan",
+    "target": "licence3_isil licence3_si",
+    "description": "Design and implementation of a Spanish Checkers mobile game. Programming Language: C#, Visual Studio Community, .NET MAUI, Target Platform: Android / iOS."
+  },
+  {
+    "code": "projet-204",
+    "title": "Design and Development of a Text Customization Application",
+    "supervisor": "Touil Ghassan",
+    "target": "licence3_isil licence3_si",
+    "description": "Design and development of a Windows Desktop text customization application using C# and Microsoft Visual Studio Community."
+  },
+  {
+    "code": "projet-206",
+    "title": "School Analytics: Design and Implementation of a School Results Analysis Application",
+    "supervisor": "Touil Ghassan",
+    "target": "licence3_isil licence3_si",
+    "description": "School Analytics: design and implementation of a school results analysis application using C# and Microsoft Visual Studio Community."
+  },
+  {
+    "code": "projet-208",
+    "title": "Application Mobile de divertissement constructif (Startup)",
+    "supervisor": "Zeghida Djamel",
+    "target": "25/27/26/12/11",
+    "description": "Projet Startup : L'application mobile propose des moyens d'animation et de divertissement constructif."
+  },
+  {
+    "code": "projet-209",
+    "title": "Systèmes Multi-Agent pour la compression de données (Startup)",
+    "supervisor": "Zeghida Djamel",
+    "target": "25/27/26/12/11",
+    "description": "Projet Startup : Explorer le concept Agentic AI et le situer par rapport aux Systèmes Multi-Agents appliqués à la compression de données."
+  },
+  {
+    "code": "projet-210",
+    "title": "ECG Time Series Classification : Methods & Application",
+    "supervisor": "Boucheham Bachir",
+    "target": "licence3_isil licence3_si",
+    "description": "Classification des séries temporelles ECG (méthodes et application). Ce PFE est affecté à l'étudiante : Messikh Douaa.",
+    "assigned": true
+  },
+  {
+    "code": "projet-211",
+    "title": "Gestion administrative d'une école de formation",
+    "supervisor": "Kissoum Yacine",
+    "target": "licence3_isil",
+    "description": "Conception et réalisation d'une application de gestion administrative d'une école de formation."
+  },
+  {
+    "code": "projet-212",
+    "title": "Réalisation d'une plateforme pour la gestion des moyens généraux d'une entreprise industrielle",
+    "supervisor": "Mansoul Abdelhak",
+    "target": "licence3_isil",
+    "description": "Plateforme de gestion des moyens généraux d'une entreprise industrielle. La description détaillée du contenu sera définie ultérieurement avec les étudiants."
+  },
+  {
+    "code": "projet-213",
+    "title": "Utilisation de l'analyse multicritères pour déterminer le type du diabète chez les malades",
+    "supervisor": "Mansoul Abdelhak",
+    "target": "licence3_isil",
+    "description": "Système d'aide à la décision utilisant l'analyse multicritères pour déterminer le type de diabète chez les patients."
+  },
+  {
+    "code": "projet-214",
+    "title": "Développement d’une plateforme IoT pour le contrôle d’accès et le suivi automatique des présences par RFID UHF",
+    "supervisor": "Cheikh Mohamed",
+    "target": "licence3_isil licence3_si",
+    "description": "Développement d'une plateforme IoT complète pour le contrôle d'accès et le suivi automatique des présences à l'aide de la technologie RFID UHF."
+  },
+  {
+    "code": "projet-215",
+    "title": "AI powered document management",
+    "supervisor": "Kissoum Yacine",
+    "target": "licence3_isil",
+    "description": "Conception et réalisation d'une application de gestion documentaire intelligente assistée par IA."
+  },
+  {
+    "code": "projet-216",
+    "title": "Conception et réalisation d’une plateforme d’apprentissage en ligne intégrant l’analyse des traces d’apprentissage pour le suivi et l’accompagnement des étudiants",
+    "supervisor": "Redjimi Kenza",
+    "target": "master2_isi",
+    "description": "Analyse des besoins, modélisation et développement d'une plateforme d'apprentissage en ligne exploitant les traces d'apprentissage (Learning Analytics) pour identifier les étudiants en difficulté et proposer un accompagnement adapté."
+  },
+  {
+    "code": "projet-217",
+    "title": "Vote Électronique",
+    "supervisor": "Foughali Laïdi",
+    "target": "master2_si",
+    "description": "Plateforme de vote électronique fermée et vérifiable inspirée de Helios et Belenios : clés côté électeur, authentification défi-réponse sous TLS, chiffrement ElGamal homomorphe, preuves Zero-Knowledge (ZK), déchiffrement à seuil (Shamir 3/5), tableau public de vérification et tableau de bord d'administration (GitHub, CI, cryptographie avancée, potentiel start-up)."
+  },
+  {
+    "code": "projet-218",
+    "title": "Détection des attaques par backdoor dans les modèles de classification d'images par analyse géométrique et spectrale des représentations profondes",
+    "supervisor": "Bouremel Abdelhakim",
+    "target": "master2_si",
+    "description": "Approche mathématique (analyse spectrale, géométrie des variétés, théorie de l'information) de détection d'attaques par backdoor (BadNets, Blend, WaNet) sur modèles Deep Learning (PyTorch, CIFAR-10) et prototype d'outil d'audit de confiance."
+  },
+  {
+    "code": "projet-219",
+    "title": "Conception d'un générateur pseudo-aléatoire sécurisé inspiré de la dynamique de Collatz",
+    "supervisor": "Bouremel Abdelhakim",
+    "target": "licence3_isil licence3_si",
+    "description": "Modélisation et conception d'un PRNG cryptographique inspiré de la dynamique de Collatz (génération de clés, nonces, IV, salts), validation NIST SP800-22, Dieharder, TestU01 et comparaison avec ChaCha20, AES-CTR et Fortuna."
+  },
+  {
+    "code": "projet-221",
+    "title": "Gaussian Mixture Models (GMM) and the EM algorithm",
+    "supervisor": "Boulehouache Soufiane",
+    "target": "licence3_si",
+    "description": "Goal: program the Expectation-Maximization (EM) algorithm to find hidden groups in data, then use the trained Gaussian Mixture Model (GMM) to generate new data."
+  },
+  {
+    "code": "projet-223",
+    "title": "Cryptographie légère pour les objets connectés basée sur l'évolution dynamique des orbites",
+    "supervisor": "Bouremel Abdelhakim",
+    "target": "licence3_isil licence3_si",
+    "description": "Développer des mécanismes de cryptographie légère adaptés aux ressources limitées des objets connectés (IoT) : faible consommation énergétique, faible mémoire, temps de calcul réduit et sécurité élevée."
+  },
+  {
+    "code": "projet-225",
+    "title": "Modélisation mathématique et évaluation de la sécurité des systèmes cryptographiques dynamiques basés sur les orbites",
+    "supervisor": "Bouremel Abdelhakim",
+    "target": "master2_si",
+    "description": "Cadre mathématique pour systèmes cryptographiques inspirés de Collatz, nouveaux indicateurs (Orbit Complexity, Compression Index, Orbit Entropy, Orbit Stability), plateforme logicielle de calcul/visualisation et validation sur PRNG, chiffrement et AES/ChaCha20."
+  },
+  {
+    "code": "projet-226",
+    "title": "Conception et réalisation d'une passerelle intelligente de cybersécurité basée sur Raspberry Pi utilisant l'intelligence artificielle pour la détection et la réponse autonome aux cyberattaques",
+    "supervisor": "Bouremel Abdelhakim",
+    "target": "master2_si",
+    "description": "Cyber Security Box basée sur Raspberry Pi (IDS, IPS, Firewall, détection d'anomalies, blocage automatique, Dashboard Web et assistant IA expliquant les attaques en français et en arabe)."
+  },
+  {
+    "code": "projet-227",
+    "title": "Conception et réalisation d’une plateforme distribuée pour la gestion et le suivi des opérations de transit douanier (Transit Flow)",
+    "supervisor": "Seddari Noureddine",
+    "target": "25/27/26/12/11",
+    "description": "Conception et réalisation d'une plateforme logicielle distribuée pour la gestion et le suivi des opérations de transit douanier (Transit Flow)."
+  },
+  {
+    "code": "projet-228",
+    "title": "An AI-Powered Platform for Financial Compliance and Risk Management",
+    "supervisor": "Seddari Noureddine",
+    "target": "master2_ia",
+    "description": "Conception et développement d'une plateforme propulsée par l'IA pour la conformité financière (Financial Compliance) et la gestion des risques."
+  },
+  {
+    "code": "projet-229",
+    "title": "Développement d'une plateforme de réservation des services à domicile",
+    "supervisor": "Belaid Hassina",
+    "target": "licence3_isil licence3_si",
+    "description": "Développement d'une plateforme web de réservation de services à domicile. Le sujet sera détaillé avec les étudiants."
+  },
+  {
+    "code": "projet-230",
+    "title": "Application web de gestion des enquêtes employeur inter-agences au sein de la Caisse Nationale des Retraites",
+    "supervisor": "Laroum Toufik",
+    "target": "licence3_isil",
+    "description": "Application web de gestion des enquêtes employeur inter-agences au sein de la Caisse Nationale des Retraites (projet déjà affecté).",
+    "assigned": true
+  },
+  {
+    "code": "projet-231",
+    "title": "Conception et réalisation d'une plateforme intelligente de cybersécurité pour la vidéosurveillance basée sur un chiffrement sélectif adaptatif et une intelligence artificielle multimodale",
+    "supervisor": "Bouremel Abdelhakim",
+    "target": "master2_si",
+    "description": "Plateforme modulaire de cybersécurité pour la vidéosurveillance assurant confidentialité (chiffrement sélectif adaptatif des régions sensibles), intégrité et détection temps réel par IA multimodale des menaces physiques et cyberattaques (Zero Trust, Edge Computing, Secure-by-Design)."
+  },
+  {
+    "code": "projet-232",
+    "title": "Conception d'une fonction de hachage inspirée des systèmes dynamiques de type Collatz",
+    "supervisor": "Bouremel Abdelhakim",
+    "target": "master2_si",
+    "description": "Explorer la faisabilité d'une nouvelle fonction de hachage cryptographique utilisant des transformations dynamiques de type Collatz avec évaluation des propriétés (collision, préimage, effet avalanche, distribution uniforme)."
+  },
+  {
+    "code": "projet-233",
+    "title": "Analyse géométrique de la sécurité des algorithmes cryptographiques",
+    "supervisor": "Bouremel Abdelhakim",
+    "target": "licence3_isil licence3_si",
+    "description": "Cadre mathématique d'étude géométrique des trajectoires générées par AES, ChaCha20, SHA-2, SHA-3 et systèmes chaotiques (densité orbitale, enveloppe, complexité, stabilité, indice de compression)."
+  },
+  {
+    "code": "projet-234",
+    "title": "Une plateforme numérique d’assistance et de services universitaires",
+    "supervisor": "Benoudina Lazhar",
+    "target": "licence3_isil",
+    "description": "Plateforme numérique d'assistance et de services universitaires. Nécessité d'un stage au niveau de la faculté."
+  },
+  {
+    "code": "projet-235",
+    "title": "GitVision: A Visual Git Desktop Application with AI-Assisted Repository Management",
+    "supervisor": "Touil Ghassan",
+    "target": "licence3_isil licence3_si",
+    "description": "Visual Git Desktop Application with AI-Assisted Repository Management (Git, Version Control, Repository Visualization, GUI, Artificial Intelligence)."
+  },
+  {
+    "code": "projet-236",
+    "title": "MEDI_ACCESS",
+    "supervisor": "Nabet Aicha",
+    "target": "master2_glaa master2_rsd",
+    "description": "Projet startup MEDI_ACCESS dans le domaine de la santé numérique et de l'accès sécurisé aux services médicaux."
+  },
+  {
+    "code": "projet-237",
+    "title": "An AI Assistant for Middle School Teachers Aligned with the Algerian National Curriculum",
+    "supervisor": "Lahsasna Adel",
+    "target": "master2_ia",
+    "description": "AI assistant using LLMs + RAG over official Algerian national curriculum programs and teaching guides to generate structured lesson plans, exercises, and balanced tests with marking schemes in Arabic and French (startup-oriented prototype)."
+  },
+  {
+    "code": "projet-238",
+    "title": "Conception et réalisation d'une application web de gestion des réclamations citoyennes",
+    "supervisor": "Bouchaour Nadjet",
+    "target": "licence3_isil licence3_si",
+    "description": "Conception et réalisation d'une application web complète de gestion et suivi des réclamations citoyennes."
+  },
+  {
+    "code": "projet-239",
+    "title": "A Productivity and Study Management Web Platform",
+    "supervisor": "Boulaiche Mehdi",
+    "target": "licence3_isil licence3_si",
+    "description": "Web platform helping students and individuals organize their tasks, manage academic activities, track habits, and improve productivity."
+  },
+  {
+    "code": "projet-240",
+    "title": "Conception d'un système numérique d'accompagnement et de suivi psychologique assisté par l'intelligence artificielle",
+    "supervisor": "Kissoum Yacine",
+    "target": "master2_isi",
+    "description": "Conception d'un système numérique d'accompagnement et de suivi psychologique assisté par l'intelligence artificielle."
+  },
+  {
+    "code": "projet-241",
+    "title": "Yalla Ride : application de gestion de trottinettes en libre-service entre les cités et les facultés de l'université",
+    "supervisor": "Kissoum Yacine",
+    "target": "master2_glaa",
+    "description": "Application de gestion de trottinettes en libre-service reliant les cités universitaires et les facultés."
+  },
+  {
+    "code": "projet-242",
+    "title": "Développement d'une application web e-commerce de pièces détachées avec moteur de recherche par compatibilité véhicule",
+    "supervisor": "Kissoum Yacine",
+    "target": "licence3_isil",
+    "description": "Application web e-commerce spécialisée dans la vente de pièces détachées intégrant un moteur de recherche par compatibilité véhicule."
+  },
+  {
+    "code": "projet-243",
+    "title": "Audit de la protection des données personnelles sur les sites web et les réseaux sociaux algériens",
+    "supervisor": "Foughali Laïdi",
+    "target": "master2_si",
+    "description": "Outil Python d'audit passif mesurant la conformité de ~200 sites .dz et ~50 pages publiques à la loi algérienne 18-07 (modifiée par la loi 25-11 de 2025) avec tableau de bord Django, sans conservation de données personnelles. Prérequis : Python, HTTP, sécurité web."
+  },
+  {
+    "code": "projet-244",
+    "title": "Suivi des enseignements",
+    "supervisor": "Rami Soumia",
+    "target": "licence3_isil licence3_si",
+    "description": "Solution informatique permettant à l'enseignant responsable d'une matière de suivre l'avancement des TD/TP, à l'administration de suivre la progression des cours, et aux délégués de transmettre des remarques et réclamations."
+  },
+  {
+    "code": "projet-245",
+    "title": "Conception et réalisation d’une plateforme numérique collaborative de gestion des objets perdus et retrouvés",
+    "supervisor": "Rami Soumia",
+    "target": "licence3_si",
+    "description": "Plateforme numérique permettant aux personnes de signaler des objets perdus ou trouvés dans les lieux publics afin de faciliter leur recherche et restitution."
+  },
+  {
+    "code": "projet-246",
+    "title": "Personalized AI Tourism Assistant for Algeria",
+    "supervisor": "Lahsasna Adel",
+    "target": "master2_ia",
+    "description": "Multilingual (Arabic, French, English) Personalized AI Tourism Assistant for Algeria combining RAG over a curated tourism knowledge base with personalized itinerary/place recommendation, evaluated against a plain LLM baseline."
+  },
+  {
+    "code": "projet-247",
+    "title": "Application web de gestion des objets perdus et trouvés",
+    "supervisor": "Bouchaour Nadjet",
+    "target": "licence3_isil licence3_si",
+    "description": "Conception et réalisation d'une application web de gestion et recherche des objets perdus et trouvés."
+  },
+  {
+    "code": "projet-248",
+    "title": "Plateforme de gestion d'un hôtel",
+    "supervisor": "Seghiri Ramla",
+    "target": "licence3_isil licence3_si",
+    "description": "Conception et réalisation d'une plateforme web de gestion hôtelière (chambres, réservations, clients et facturation)."
+  }
+]

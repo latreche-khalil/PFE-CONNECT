@@ -10,7 +10,11 @@ from sqlalchemy.orm import Session, joinedload
 from app.core.database import get_db
 from app.core.security import get_current_user, require_roles
 from app.domain.enums import UserRole
-from app.models.entities import AuditLog, Department, Professor, Student, User
+from app.models.entities import AuditLog, Department, Faculty, Professor, Student, User
+from app.modules.academic_config.service import (
+    bootstrap_department_defaults,
+    ensure_default_university_and_faculty,
+)
 
 router = APIRouter(prefix="/users", tags=["Utilisateurs & Départements"])
 
@@ -18,8 +22,8 @@ router = APIRouter(prefix="/users", tags=["Utilisateurs & Départements"])
 class DepartmentCreate(BaseModel):
     name: str = Field(min_length=3, max_length=160)
     code: str = Field(min_length=2, max_length=24)
-    faculty_id: int = 1
-    faculty_name: str = "Faculté d'Informatique et des Mathématiques"
+    faculty_id: Optional[int] = None
+    faculty_name: str = Field(default="Faculté Générale", min_length=2, max_length=180)
 
 
 class AdminCapacityUpdate(BaseModel):
@@ -57,20 +61,31 @@ def create_department(
 ) -> dict:
     if db.query(Department).filter((Department.name == payload.name) | (Department.code == payload.code)).first():
         raise HTTPException(status_code=409, detail="Un département avec ce nom ou code existe déjà.")
-    dept = Department(**payload.model_dump())
+    fac = None
+    if payload.faculty_id is not None:
+        fac = db.query(Faculty).filter(Faculty.id == payload.faculty_id).first()
+    if not fac:
+        _, fac = ensure_default_university_and_faculty(db, faculty_name=payload.faculty_name)
+    dept = Department(
+        name=payload.name.strip(),
+        code=payload.code.strip().upper(),
+        faculty_id=fac.id,
+        faculty_name=fac.name,
+    )
     db.add(dept)
     db.flush()
+    bootstrap_department_defaults(db, dept, is_cs_reference=(dept.code == "INFO"))
     db.add(
         AuditLog(
             user_id=admin.id,
             action="DEPARTMENT_CREATED",
             entity_type="Department",
             entity_id=dept.id,
-            details={"name": dept.name, "code": dept.code},
+            details={"name": dept.name, "code": dept.code, "faculty_id": fac.id},
         )
     )
     db.commit()
-    return {"id": dept.id, "name": dept.name, "code": dept.code}
+    return {"id": dept.id, "name": dept.name, "code": dept.code, "faculty_id": fac.id, "faculty_name": fac.name}
 
 
 @router.get("/students")

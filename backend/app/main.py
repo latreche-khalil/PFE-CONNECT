@@ -2,6 +2,10 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+import logging
+import os
+import threading
+import time
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -16,6 +20,7 @@ from app.core.config import get_settings
 from app.core.database import Base, SessionLocal, engine
 from app.core.logging_middleware import request_timing_middleware, setup_logging
 from app.models import entities  # noqa: F401
+from app.modules.academic_config.router import router as academic_config_router
 from app.modules.analytics.router import router as analytics_router
 from app.modules.authentication.router import router as auth_router
 from app.modules.defense_scheduling.router import router as scheduling_router
@@ -26,7 +31,9 @@ from app.modules.notifications.router import router as notifications_router
 from app.modules.optimization.router import router as optimization_router
 from app.modules.professors.router import router as professors_router
 from app.modules.project_catalog.router import router as topics_router
+from app.modules.project_catalog.service import warmup_open_topics_embedding_cache
 from app.modules.projects.router import router as projects_router
+from app.modules.public_matching.router import router as public_matching_router
 from app.modules.reporting.router import router as reporting_router
 from app.modules.students.router import router as students_router
 from app.modules.supervision_requests.router import router as requests_router
@@ -40,11 +47,34 @@ register_audit_log_hooks()
 settings = get_settings()
 
 
+logger = logging.getLogger("pfe_connect.startup")
+
+
+def _background_warmup_embeddings() -> None:
+    """Non-blocking startup warmup thread for neural topic embeddings."""
+    t0 = time.perf_counter()
+    db = SessionLocal()
+    try:
+        warmed = warmup_open_topics_embedding_cache(db)
+        elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 1)
+        logger.info("Embedding warmup completed: %d open topics cached in %.1f ms", warmed, elapsed_ms)
+    except Exception as exc:
+        logger.warning("Embedding warmup skipped due to error: %s", exc)
+    finally:
+        db.close()
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     # Ensure schema exists in local dev environments (Alembic migrations are preferred in prod)
     Base.metadata.create_all(bind=engine)
     ensure_audit_log_schema_and_triggers(engine)
+    if settings.neural_embeddings_enabled and not os.environ.get("PYTEST_CURRENT_TEST"):
+        threading.Thread(
+            target=_background_warmup_embeddings,
+            daemon=True,
+            name="pfe-embedding-warmup",
+        ).start()
     yield
 
 
@@ -78,6 +108,7 @@ app.include_router(projects_router, prefix=API_PREFIX)
 app.include_router(workspace_router, prefix=API_PREFIX)
 app.include_router(topics_router, prefix=API_PREFIX)
 app.include_router(matching_router, prefix=API_PREFIX)
+app.include_router(public_matching_router, prefix=API_PREFIX)
 app.include_router(requests_router, prefix=API_PREFIX)
 app.include_router(scheduling_router, prefix=API_PREFIX)
 app.include_router(jury_router, prefix=API_PREFIX)
@@ -87,6 +118,7 @@ app.include_router(notifications_router, prefix=API_PREFIX)
 app.include_router(analytics_router, prefix=API_PREFIX)
 app.include_router(reporting_router, prefix=API_PREFIX)
 app.include_router(documents_router, prefix=API_PREFIX)
+app.include_router(academic_config_router, prefix=API_PREFIX)
 
 
 @app.get("/health", tags=["Santé Système"])
@@ -108,4 +140,6 @@ def health_check() -> dict:
         "database_connected": db_ok,
         "database_dialect": "sqlite" if settings.is_sqlite else "postgresql",
         "semantic_backend": semantic_provider.active_backend,
+        "embedding_cache_size": semantic_provider.cache_size,
+        "embedding_warmup_ready": semantic_provider.warmup_completed,
     }

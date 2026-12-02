@@ -31,11 +31,12 @@ services:
       SECRET_KEY: docker-dev-secret-change-in-production
       DEMO_MODE: "true"
       CORS_ORIGINS: http://localhost:5174,http://127.0.0.1:5174,http://localhost:5173
-      ENABLE_SENTENCE_TRANSFORMERS: "false"
+      ENABLE_NEURAL_EMBEDDINGS: "false"
+      EMBEDDING_MODEL_NAME: sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
     ports:
       - "8001:8001"
     command: >
-      sh -c "alembic upgrade head && python -m scripts.seed && python -m scripts.import_catalog_pseudonyms && python -m scripts.populate_50_professors_120_topics && python -m scripts.expand_rich_dataset && uvicorn app.main:app --host 0.0.0.0 --port 8001"
+      sh -c "alembic upgrade head && python -m scripts.seed && python -m scripts.import_real_pfe_catalog && python -m scripts.purge_demo_data && python -m scripts.seed_department_docs && uvicorn app.main:app --host 0.0.0.0 --port 8001"
 
   frontend:
     build:

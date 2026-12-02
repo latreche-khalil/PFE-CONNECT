@@ -19,7 +19,8 @@ from app.domain.enums import (
     ProjectVisibility,
     UserRole,
 )
-from app.models.entities import AuditLog, Notification, Professor, Project, ProjectMilestone, ProjectTeam, Student, TeamMember, User
+from app.models.entities import AuditLog, Notification, Professor, Project, ProjectMilestone, Student, TeamMember, User
+from app.modules.academic_config.service import load_department_taxonomy, sync_project_taxonomies
 from app.modules.teams.router import get_student_active_project, student_can_access_project
 
 router = APIRouter(prefix="/projects", tags=["Projets PFE"])
@@ -170,10 +171,22 @@ def _serialize_project(p: Project) -> dict:
 @router.post("/analyze")
 def analyze_project_description(
     payload: AnalyzeProjectRequest,
-    _user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ) -> dict:
-    """Analyze a project title/description (FR or EN) using the independent AI analyzer."""
-    result = analyzer.analyze(payload.title, payload.description, user_domain=payload.domain)
+    """Analyze a project title/description (FR or EN) using DB department taxonomy when available."""
+    dept_id = current_user.department_id
+    if dept_id is None and current_user.student_profile:
+        dept_id = current_user.student_profile.department_id
+    elif dept_id is None and current_user.professor_profile:
+        dept_id = current_user.professor_profile.department_id
+    db_taxonomy = load_department_taxonomy(db, dept_id)
+    result = analyzer.analyze(
+        payload.title,
+        payload.description,
+        user_domain=payload.domain,
+        db_taxonomy=db_taxonomy,
+    )
     return result.to_dict()
 
 
@@ -211,7 +224,13 @@ def create_project(
         resolved_member_names = [m.student.user.full_name for m in all_members]
 
     # Run AI analysis to populate any unspecified domain/skills while honoring student edits
-    analysis = analyzer.analyze(payload.title, payload.description, user_domain=payload.domain)
+    db_taxonomy = load_department_taxonomy(db, st.department_id)
+    analysis = analyzer.analyze(
+        payload.title,
+        payload.description,
+        user_domain=payload.domain,
+        db_taxonomy=db_taxonomy,
+    )
     domain = payload.domain.strip() if payload.domain and payload.domain.strip() else analysis.main_domain
     subdomain = payload.subdomain if payload.subdomain is not None else analysis.subdomain
     skills = (
@@ -232,6 +251,9 @@ def create_project(
 
     proj = Project(
         student_id=st.id,
+        department_id=st.department_id,
+        level_id=st.level_id,
+        program_id=st.program_id,
         team_id=team_id,
         title=payload.title.strip(),
         description=payload.description.strip(),
@@ -247,6 +269,8 @@ def create_project(
         defense_eligible=False,
     )
     db.add(proj)
+    db.flush()
+    sync_project_taxonomies(db, proj)
     db.commit()
     proj = (
         db.query(Project)

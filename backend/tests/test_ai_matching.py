@@ -145,3 +145,26 @@ def test_evaluation_metrics_functions():
     assert "combined" in report
     assert "tfidf_only" in report
     assert "structured_skills_only" in report
+
+
+def test_e5_prefix_calibration_and_offline_fallback():
+    from app.ai.embeddings import SemanticSimilarityProvider
+
+    p_e5 = SemanticSimilarityProvider(enable_st=False, model_name="intfloat/multilingual-e5-small")
+    assert p_e5._is_e5_model is True
+    assert p_e5._format_text("التعلم الآلي", "query") == "query: التعلم الآلي"
+    assert p_e5._format_text("Machine Learning topic", "passage") == "passage: Machine Learning topic"
+    assert p_e5._format_text("query: already prefixed", "query") == "query: already prefixed"
+
+    # Verify E5 upper-band cosine calibration [0.72, 0.90] -> [0.0, 1.0]
+    assert p_e5._calibrate_neural_score(0.70) == 0.0
+    assert abs(p_e5._calibrate_neural_score(0.81) - 0.5) < 1e-6
+    assert p_e5._calibrate_neural_score(0.92) == 1.0
+
+    # Verify graceful TF-IDF fallback when neural backend is disabled
+    sims, backend = p_e5.compute_similarities(
+        "network security intrusion detection",
+        ["Intrusion detection and network security", "Restaurant delivery website"],
+    )
+    assert backend == "tfidf_multilingual_fallback"
+    assert sims[0] > sims[1]

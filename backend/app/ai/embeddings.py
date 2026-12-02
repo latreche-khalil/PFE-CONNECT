@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import threading
 from typing import Dict, List, Optional, Tuple
 
 import numpy as np
@@ -72,18 +73,29 @@ _CONCEPT_BRIDGES: List[Tuple[str, str]] = [
 ]
 
 
-def _expand_bilingual_concepts(text: str) -> str:
-    """Append canonical cross-lingual anchors found in text so FR queries match EN profiles & vice versa."""
+def _expand_bilingual_concepts(
+    text: str,
+    concept_bridges: Optional[List[Tuple[str, str]]] = None,
+) -> str:
+    """Bidirectionally append canonical cross-lingual anchors from DB + fallback bridges."""
     norm = normalize_text(text)
     if not norm:
         return norm
     padded = f" {norm} "
+    active_bridges = concept_bridges if concept_bridges else _CONCEPT_BRIDGES
     additions: List[str] = []
-    seen = set()
-    for phrase, anchor in _CONCEPT_BRIDGES:
-        if f" {phrase} " in padded and anchor not in seen:
-            seen.add(anchor)
-            additions.append(anchor)
+    seen: set[str] = set()
+    for raw_src, raw_tgt in active_bridges:
+        src = normalize_text(raw_src)
+        tgt = normalize_text(raw_tgt)
+        if not src or not tgt:
+            continue
+        if f" {src} " in padded and tgt not in seen:
+            seen.add(tgt)
+            additions.append(tgt)
+        if f" {tgt} " in padded and src not in seen:
+            seen.add(src)
+            additions.append(src)
     if not additions:
         return norm
     return f"{norm} {' '.join(additions)}"
@@ -94,76 +106,186 @@ def compute_content_hash(text: str) -> str:
 
 
 class SemanticSimilarityProvider:
-    """Singleton-friendly semantic similarity engine with automatic fallback."""
+    """Singleton-friendly multilingual semantic similarity engine with automatic fallback.
+
+    Tier 1: FastEmbed ONNX (`intfloat/multilingual-e5-small`, ~100 languages incl. AR/FR/EN, CPU-light)
+    Tier 2: SentenceTransformers (PyTorch, if installed)
+    Tier 3: Deterministic DB-bridged multilingual TF-IDF fallback (zero heavy deps, always available)
+    """
 
     def __init__(self, enable_st: Optional[bool] = None, model_name: Optional[str] = None) -> None:
         settings = get_settings()
-        self.enable_st = settings.enable_sentence_transformers if enable_st is None else enable_st
+        self.enable_st = settings.neural_embeddings_enabled if enable_st is None else enable_st
         self.model_name = model_name or settings.embedding_model_name
+        self._fastembed_model = None
         self._st_model = None
-        self._st_load_attempted = False
+        self._backend_kind: Optional[str] = None  # "fastembed" | "sentence_transformers" | None
+        self._load_attempted = False
+        self._warmup_completed = False
+        self._lock = threading.Lock()
         self._memory_cache: Dict[str, np.ndarray] = {}
 
-    def _try_load_st_model(self):
+    @property
+    def _is_e5_model(self) -> bool:
+        return "e5" in self.model_name.lower()
+
+    def _format_text(self, text: str, role: str) -> str:
+        """Apply asymmetric E5 prefixes (`query:` / `passage:`) when using an E5 encoder."""
+        cleaned = (text or "").strip()
+        if not self._is_e5_model:
+            return cleaned
+        prefix = "query: " if role == "query" else "passage: "
+        if cleaned.lower().startswith(prefix):
+            return cleaned
+        return f"{prefix}{cleaned}"
+
+    def _calibrate_neural_score(self, raw_cosine: float) -> float:
+        """Calibrate cosine similarity into [0.0, 1.0].
+
+        Multilingual E5 raw cosine scores naturally concentrate in [0.72, 0.90]; rescaling
+        that band preserves strict rank order while preventing unrelated items from scoring 0.74.
+        """
+        if self._is_e5_model:
+            low, high = 0.72, 0.90
+            return float(max(0.0, min(1.0, (raw_cosine - low) / (high - low))))
+        return float(max(0.0, min(1.0, raw_cosine)))
+
+    def _try_load_neural_model(self) -> Optional[str]:
         if not self.enable_st:
             return None
-        if self._st_load_attempted:
-            return self._st_model
-        self._st_load_attempted = True
-        try:
-            from sentence_transformers import SentenceTransformer
+        if self._load_attempted:
+            return self._backend_kind
+        with self._lock:
+            if self._load_attempted:
+                return self._backend_kind
+            self._load_attempted = True
 
-            logger.info("Loading SentenceTransformer model: %s", self.model_name)
-            self._st_model = SentenceTransformer(self.model_name, device="cpu")
-        except Exception as exc:
-            logger.warning(
-                "SentenceTransformers unavailable (%s); falling back to multilingual TF-IDF.",
-                exc,
-            )
-            self._st_model = None
-        return self._st_model
+            # Tier 1: Lightweight ONNX runtime via fastembed (preferred on CPU & modest RAM)
+            try:
+                from fastembed import TextEmbedding
+
+                logger.info("Loading FastEmbed ONNX model: %s", self.model_name)
+                self._fastembed_model = TextEmbedding(model_name=self.model_name)
+                self._backend_kind = "fastembed"
+                return self._backend_kind
+            except Exception as exc:
+                logger.info("FastEmbed unavailable (%s); trying SentenceTransformers.", exc)
+                self._fastembed_model = None
+
+            # Tier 2: PyTorch SentenceTransformers fallback
+            try:
+                from sentence_transformers import SentenceTransformer
+
+                logger.info("Loading SentenceTransformer model: %s", self.model_name)
+                self._st_model = SentenceTransformer(self.model_name, device="cpu")
+                self._backend_kind = "sentence_transformers"
+                return self._backend_kind
+            except Exception as exc:
+                logger.warning(
+                    "Neural embedding backends unavailable (%s); falling back to multilingual TF-IDF.",
+                    exc,
+                )
+                self._st_model = None
+                self._backend_kind = None
+                return None
 
     @property
     def active_backend(self) -> str:
-        model = self._try_load_st_model()
-        return f"sentence_transformers:{self.model_name}" if model is not None else "tfidf_multilingual_fallback"
+        kind = self._try_load_neural_model()
+        if kind == "fastembed":
+            return f"fastembed:{self.model_name}"
+        if kind == "sentence_transformers":
+            return f"sentence_transformers:{self.model_name}"
+        return "tfidf_multilingual_fallback"
 
-    def _encode_st_cached(self, text: str) -> Optional[np.ndarray]:
-        model = self._try_load_st_model()
-        if model is None:
+    def _encode_batch_cached(self, texts: List[str], *, role: str) -> Optional[List[np.ndarray]]:
+        kind = self._try_load_neural_model()
+        if kind is None:
             return None
-        key = f"{self.model_name}:{compute_content_hash(text)}"
-        if key not in self._memory_cache:
-            vec = model.encode([text], normalize_embeddings=True)[0]
-            self._memory_cache[key] = np.asarray(vec, dtype=np.float32)
-        return self._memory_cache[key]
+
+        keys: List[str] = []
+        missing_indices: List[int] = []
+        missing_inputs: List[str] = []
+        for idx, raw in enumerate(texts):
+            formatted = self._format_text(raw, role)
+            key = f"{kind}:{self.model_name}:{role}:{hashlib.sha256(formatted.encode('utf-8')).hexdigest()}"
+            keys.append(key)
+            if key not in self._memory_cache:
+                missing_indices.append(idx)
+                missing_inputs.append(formatted)
+
+        if missing_inputs:
+            with self._lock:
+                still_missing_idx: List[int] = []
+                still_missing_inputs: List[str] = []
+                for idx, formatted in zip(missing_indices, missing_inputs):
+                    if keys[idx] not in self._memory_cache:
+                        still_missing_idx.append(idx)
+                        still_missing_inputs.append(formatted)
+                if still_missing_inputs:
+                    if kind == "fastembed" and self._fastembed_model is not None:
+                        raw_vecs = list(self._fastembed_model.embed(still_missing_inputs, batch_size=32))
+                    elif kind == "sentence_transformers" and self._st_model is not None:
+                        raw_vecs = list(
+                            self._st_model.encode(still_missing_inputs, batch_size=32, normalize_embeddings=True)
+                        )
+                    else:
+                        return None
+
+                    for idx, vec in zip(still_missing_idx, raw_vecs):
+                        arr = np.asarray(vec, dtype=np.float32)
+                        norm = float(np.linalg.norm(arr))
+                        if norm > 0:
+                            arr = arr / norm
+                        self._memory_cache[keys[idx]] = arr
+
+        return [self._memory_cache[k] for k in keys]
+
+    def warmup_passages(self, texts: List[str]) -> int:
+        """Pre-encode and cache candidate passage vectors in background so first live query is instant."""
+        if not self.enable_st or not texts:
+            return 0
+        vecs = self._encode_batch_cached(texts, role="passage")
+        if vecs is not None:
+            self._warmup_completed = True
+            return len(vecs)
+        return 0
+
+    @property
+    def cache_size(self) -> int:
+        return len(self._memory_cache)
+
+    @property
+    def warmup_completed(self) -> bool:
+        return self._warmup_completed
 
     def compute_similarities(
         self,
         query_text: str,
         candidate_texts: List[str],
         force_tfidf: bool = False,
+        concept_bridges: Optional[List[Tuple[str, str]]] = None,
     ) -> Tuple[List[float], str]:
         """Compute semantic similarity in [0.0, 1.0] between query_text and each candidate."""
         if not candidate_texts:
             return [], self.active_backend
 
-        if not force_tfidf and self.enable_st and self._try_load_st_model() is not None:
-            q_vec = self._encode_st_cached(query_text)
-            c_vecs = [self._encode_st_cached(c) for c in candidate_texts]
-            if q_vec is not None and all(v is not None for v in c_vecs):
-                scores = [
-                    float(max(0.0, min(1.0, float(np.dot(q_vec, c_vec)))))
-                    for c_vec in c_vecs
-                ]
-                return scores, f"sentence_transformers:{self.model_name}"
+        if not force_tfidf and self.enable_st and self._try_load_neural_model() is not None:
+            q_vecs = self._encode_batch_cached([query_text], role="query")
+            c_vecs = self._encode_batch_cached(candidate_texts, role="passage")
+            if q_vecs and c_vecs and len(c_vecs) == len(candidate_texts):
+                q_vec = q_vecs[0]
+                c_mat = np.vstack(c_vecs)
+                raw_dots = c_mat @ q_vec
+                scores = [self._calibrate_neural_score(float(val)) for val in raw_dots]
+                return scores, self.active_backend
 
         # Strengthened deterministic bilingual TF-IDF combining:
-        # 1) FR<->EN canonical concept expansion
+        # 1) Bidirectional FR<->EN canonical concept expansion (DB-driven when supplied)
         # 2) Stop-word filtered word (1, 2)-gram TF-IDF (72%)
         # 3) Morphological char_wb (3, 5)-gram TF-IDF (28%)
-        norm_query = _expand_bilingual_concepts(query_text)
-        norm_candidates = [_expand_bilingual_concepts(c) for c in candidate_texts]
+        norm_query = _expand_bilingual_concepts(query_text, concept_bridges=concept_bridges)
+        norm_candidates = [_expand_bilingual_concepts(c, concept_bridges=concept_bridges) for c in candidate_texts]
         corpus = [norm_query] + norm_candidates
 
         try:

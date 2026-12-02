@@ -114,3 +114,9 @@ def auth_rate_limit(request: Request) -> None:
     settings = get_settings()
     client_ip = request.client.host if request.client else "unknown"
     rate_limiter.check(f"auth:{client_ip}", settings.auth_rate_limit_per_minute, 60)
+
+
+def public_matching_rate_limit(request: Request) -> None:
+    settings = get_settings()
+    client_ip = request.client.host if request.client else "unknown"
+    rate_limiter.check(f"public_match:{client_ip}", settings.public_matching_rate_limit_per_minute, 60)

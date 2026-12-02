@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useEffect, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Eye, EyeOff, GraduationCap, UserPlus, Users } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { extractErrorMessage } from '../api/client';
 import { t } from '../i18n/fr';
 import { AlertBanner, Badge, Button, Card } from '../components/ui';
+import { mergePublicContext, readPublicContext } from '../utils/publicContext';
 
 const LMD_TRACKS = [
   'Licence 3 — SI (Systèmes d’Information)',
@@ -37,6 +38,32 @@ const ALL_DOMAINS = [
 
 export const RegisterPage: React.FC = () => {
   const { registerStudent, registerProfessor } = useAuth();
+  const [searchParams] = useSearchParams();
+  const initialGuestCtx = readPublicContext();
+  const urlTopicCode = (searchParams.get('topic') || '').trim();
+  const pendingTopicCode = urlTopicCode || initialGuestCtx.pendingTopicCode || '';
+  const pendingTopicTitle = initialGuestCtx.pendingTopicTitle || '';
+
+  const resolveInitialTrack = (): string => {
+    const lvl = (initialGuestCtx.academicLevel || '').toLowerCase();
+    const dom = (initialGuestCtx.academicDomain || '').toLowerCase();
+    if (lvl.includes('licence') || lvl.includes('l3')) {
+      return dom.includes('logiciel') || dom.includes('web') ? LMD_TRACKS[1] : LMD_TRACKS[0];
+    }
+    if (dom.includes('sécur') || dom.includes('secur') || dom.includes('cyber')) return LMD_TRACKS[3];
+    if (dom.includes('réseau') || dom.includes('reseau')) return LMD_TRACKS[4];
+    if (dom.includes('donnée') || dom.includes('donnee') || dom.includes('data')) return LMD_TRACKS[5];
+    if (dom.includes('logiciel')) return LMD_TRACKS[6];
+    if (dom.includes('information')) return LMD_TRACKS[7];
+    return LMD_TRACKS[2];
+  };
+
+  useEffect(() => {
+    if (urlTopicCode) {
+      mergePublicContext({ pendingTopicCode: urlTopicCode });
+    }
+  }, [urlTopicCode]);
+
   const [role, setRole] = useState<'STUDENT' | 'PROFESSOR'>('STUDENT');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -48,12 +75,19 @@ export const RegisterPage: React.FC = () => {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const passwordInputRef = useRef<HTMLInputElement | null>(null);
+  const confirmPasswordInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Student fields
+  // Student fields (pre-filled from public matching context when available)
   const [studentNumber, setStudentNumber] = useState('');
-  const [specialization, setSpecialization] = useState(LMD_TRACKS[2]);
-  const [studentSkills, setStudentSkills] = useState('');
-  const [studentResearch, setStudentResearch] = useState('');
+  const [specialization, setSpecialization] = useState(resolveInitialTrack);
+  const [studentSkills, setStudentSkills] = useState((initialGuestCtx.skills || []).join(', '));
+  const [studentResearch, setStudentResearch] = useState(
+    (initialGuestCtx.researchInterests || []).join(', ')
+  );
+  const hasCarriedContext = Boolean(
+    pendingTopicCode || (initialGuestCtx.skills && initialGuestCtx.skills.length > 0)
+  );
 
   // Professor fields
   const [academicGrade, setAcademicGrade] = useState('Maître de Conférences A');
@@ -82,11 +116,14 @@ export const RegisterPage: React.FC = () => {
     e.preventDefault();
     setError(null);
 
-    if (password.length < 6) {
+    const rawPassword = (passwordInputRef.current?.value ?? password).trim();
+    const rawConfirm = (confirmPasswordInputRef.current?.value ?? confirmPassword).trim();
+
+    if (rawPassword.length < 6) {
       setError('Le mot de passe doit contenir au moins 6 caractères.');
       return;
     }
-    if (password !== confirmPassword) {
+    if (rawPassword !== rawConfirm) {
       setError('Les deux mots de passe ne correspondent pas.');
       return;
     }
@@ -100,7 +137,7 @@ export const RegisterPage: React.FC = () => {
         await registerStudent({
           full_name: fullName,
           email,
-          password,
+          password: rawPassword,
           student_number: studentNumber,
           academic_year: academicYear,
           specialization,
@@ -116,7 +153,7 @@ export const RegisterPage: React.FC = () => {
         await registerProfessor({
           full_name: fullName,
           email,
-          password,
+          password: rawPassword,
           academic_grade: academicGrade,
           academic_specialization: profSpec,
           domains: selectedDomains,
@@ -200,6 +237,25 @@ export const RegisterPage: React.FC = () => {
             </button>
           </div>
 
+          {hasCarriedContext && role === 'STUDENT' && (
+            <div className="mb-4 rounded border border-blue-200 bg-blue-50/70 px-3.5 py-2.5 text-xs text-slate-700">
+              <div className="font-semibold text-[#1E3A5F]">
+                Continuité depuis votre exploration PFE
+              </div>
+              <p className="mt-0.5 text-[11px] text-slate-600">
+                {pendingTopicCode ? (
+                  <>
+                    Sujet sélectionné : <strong>{pendingTopicCode}</strong>
+                    {pendingTopicTitle ? ` — ${pendingTopicTitle}` : ''}. Il s&apos;ouvrira
+                    automatiquement dans votre espace étudiant dès l&apos;inscription.
+                  </>
+                ) : (
+                  <>Vos compétences et préférences de matching ont été pré-remplies automatiquement.</>
+                )}
+              </p>
+            </div>
+          )}
+
           {error && (
             <div className="mb-4">
               <AlertBanner type="error" message={error} onDismiss={() => setError(null)} />
@@ -237,11 +293,17 @@ export const RegisterPage: React.FC = () => {
                 <label className="label-field">Mot de passe * (6 caractères min.)</label>
                 <div className="relative">
                   <input
+                    ref={passwordInputRef}
+                    name="new-password"
+                    autoComplete="new-password"
                     type={showPassword ? 'text' : 'password'}
                     required
                     minLength={6}
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      if (error) setError(null);
+                    }}
                     placeholder="••••••••"
                     className="input-field pr-10"
                   />
@@ -259,11 +321,17 @@ export const RegisterPage: React.FC = () => {
                 <label className="label-field">Confirmer le mot de passe *</label>
                 <div className="relative">
                   <input
+                    ref={confirmPasswordInputRef}
+                    name="confirm-password"
+                    autoComplete="new-password"
                     type={showConfirmPassword ? 'text' : 'password'}
                     required
                     minLength={6}
                     value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    onChange={(e) => {
+                      setConfirmPassword(e.target.value);
+                      if (error) setError(null);
+                    }}
                     placeholder="••••••••"
                     className="input-field pr-10"
                   />
@@ -284,6 +352,19 @@ export const RegisterPage: React.FC = () => {
                     )}
                   </button>
                 </div>
+                {confirmPassword.length > 0 && (
+                  <p
+                    className={`mt-1 text-[11px] font-medium ${
+                      password.trim() === confirmPassword.trim()
+                        ? 'text-emerald-700'
+                        : 'text-rose-600'
+                    }`}
+                  >
+                    {password.trim() === confirmPassword.trim()
+                      ? '✓ Les deux mots de passe correspondent.'
+                      : 'Les deux mots de passe ne correspondent pas encore.'}
+                  </p>
+                )}
               </div>
             </div>
 

@@ -109,6 +109,7 @@ def ensure_audit_log_schema_and_triggers(engine: Engine) -> None:
 
     cols = {c["name"] for c in inspector.get_columns("audit_logs")}
     is_sqlite = engine.dialect.name == "sqlite"
+    is_postgres = engine.dialect.name == "postgresql"
 
     with engine.begin() as conn:
         if "previous_hash" not in cols:
@@ -125,6 +126,9 @@ def ensure_audit_log_schema_and_triggers(engine: Engine) -> None:
             if is_sqlite:
                 conn.execute(text("DROP TRIGGER IF EXISTS trg_audit_logs_no_update"))
                 conn.execute(text("DROP TRIGGER IF EXISTS trg_audit_logs_no_delete"))
+            elif is_postgres:
+                conn.execute(text("DROP TRIGGER IF EXISTS trg_audit_logs_no_update ON audit_logs"))
+                conn.execute(text("DROP TRIGGER IF EXISTS trg_audit_logs_no_delete ON audit_logs"))
 
             rows = conn.execute(
                 text(
@@ -186,6 +190,39 @@ def ensure_audit_log_schema_and_triggers(engine: Engine) -> None:
                     BEGIN
                         SELECT RAISE(ABORT, 'audit_logs is append-only: DELETE forbidden');
                     END;
+                    """
+                )
+            )
+        elif is_postgres:
+            conn.execute(
+                text(
+                    """
+                    CREATE OR REPLACE FUNCTION fn_audit_logs_append_only()
+                    RETURNS trigger AS $$
+                    BEGIN
+                        RAISE EXCEPTION 'audit_logs is append-only: % forbidden', TG_OP;
+                    END;
+                    $$ LANGUAGE plpgsql;
+                    """
+                )
+            )
+            conn.execute(text("DROP TRIGGER IF EXISTS trg_audit_logs_no_update ON audit_logs"))
+            conn.execute(
+                text(
+                    """
+                    CREATE TRIGGER trg_audit_logs_no_update
+                    BEFORE UPDATE ON audit_logs
+                    FOR EACH ROW EXECUTE FUNCTION fn_audit_logs_append_only();
+                    """
+                )
+            )
+            conn.execute(text("DROP TRIGGER IF EXISTS trg_audit_logs_no_delete ON audit_logs"))
+            conn.execute(
+                text(
+                    """
+                    CREATE TRIGGER trg_audit_logs_no_delete
+                    BEFORE DELETE ON audit_logs
+                    FOR EACH ROW EXECUTE FUNCTION fn_audit_logs_append_only();
                     """
                 )
             )

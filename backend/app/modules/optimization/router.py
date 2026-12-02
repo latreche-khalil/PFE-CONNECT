@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import List
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 from sqlalchemy import update
 from sqlalchemy.orm import Session, joinedload
@@ -18,7 +18,6 @@ from app.models.entities import (
     Notification,
     OptimizationJob,
     Professor,
-    ProfessorInterest,
     Project,
     Student,
     SupervisionRequest,

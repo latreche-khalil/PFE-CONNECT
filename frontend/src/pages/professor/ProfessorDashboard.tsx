@@ -37,7 +37,12 @@ import {
 import { DepartmentDocumentsCard } from '../../components/DepartmentDocumentsCard';
 import { t } from '../../i18n/fr';
 import { cleanDisplayName } from '../../utils/format';
-import { ProfessorProfile, ProjectTopicItem, SupervisionRequestItem } from '../../types';
+import {
+  ProfessorProfile,
+  ProjectTopicItem,
+  SupervisionRequestItem,
+  TopicMetadataSuggestion,
+} from '../../types';
 
 export const ProfessorDashboard: React.FC = () => {
   const navigate = useNavigate();
@@ -84,14 +89,25 @@ export const ProfessorDashboard: React.FC = () => {
   const [processingDecision, setProcessingDecision] = useState(false);
 
   // Publish topic form
+  const [topicCode, setTopicCode] = useState('');
   const [topicTitle, setTopicTitle] = useState('');
   const [topicDesc, setTopicDesc] = useState('');
+  const [topicProblem, setTopicProblem] = useState('');
   const [topicDomain, setTopicDomain] = useState('Intelligence Artificielle');
+  const [topicSecondaryDomains, setTopicSecondaryDomains] = useState('');
   const [topicSkills, setTopicSkills] = useState('');
+  const [topicPrefSkills, setTopicPrefSkills] = useState('');
   const [topicTech, setTopicTech] = useState('');
+  const [topicKeywords, setTopicKeywords] = useState('');
   const [topicObj, setTopicObj] = useState('');
+  const [topicDeliverables, setTopicDeliverables] = useState('');
   const [topicDifficulty, setTopicDifficulty] = useState('Intermédiaire');
+  const [topicProfile, setTopicProfile] = useState('');
+  const [topicMinTeam, setTopicMinTeam] = useState(1);
+  const [topicMaxTeam, setTopicMaxTeam] = useState(2);
   const [topicCapacity, setTopicCapacity] = useState(1);
+  const [showAdvancedTopicFields, setShowAdvancedTopicFields] = useState(false);
+  const [suggestingTopic, setSuggestingTopic] = useState(false);
   const [creatingTopic, setCreatingTopic] = useState(false);
 
   // Bidirectional interest modal
@@ -191,8 +207,50 @@ export const ProfessorDashboard: React.FC = () => {
     }
   };
 
+  const handleSuggestTopicMetadata = async () => {
+    if (topicTitle.trim().length < 5 || topicDesc.trim().length < 10) {
+      setBanner({
+        type: 'info',
+        message: 'Saisissez d’abord un titre (5+ car.) et une description (10+ car.) pour lancer la suggestion IA.',
+      });
+      return;
+    }
+    setSuggestingTopic(true);
+    try {
+      const res = await api.post<TopicMetadataSuggestion>('/topics/suggest-metadata', {
+        title: topicTitle.trim(),
+        description: topicDesc.trim(),
+        problem_statement: topicProblem.trim(),
+      });
+      const sug = res.data;
+      if (sug.domain) setTopicDomain(sug.domain);
+      if (sug.required_skills.length > 0) setTopicSkills(sug.required_skills.join(', '));
+      if (sug.required_technologies.length > 0) setTopicTech(sug.required_technologies.join(', '));
+      if (sug.keywords.length > 0) setTopicKeywords(sug.keywords.join(', '));
+      if (sug.expected_deliverables.length > 0) {
+        setTopicDeliverables(sug.expected_deliverables.join(', '));
+      }
+      setShowAdvancedTopicFields(true);
+      setBanner({
+        type: 'success',
+        message: 'Métadonnées suggérées automatiquement par l’IA locale. Vous pouvez les ajuster avant publication.',
+      });
+    } catch (err) {
+      setBanner({ type: 'error', message: extractErrorMessage(err) });
+    } finally {
+      setSuggestingTopic(false);
+    }
+  };
+
   const handleCreateTopic = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (Number(topicMaxTeam) < Number(topicMinTeam)) {
+      setBanner({
+        type: 'error',
+        message: 'La taille maximale de l’équipe doit être supérieure ou égale à la taille minimale.',
+      });
+      return;
+    }
     setCreatingTopic(true);
     const csv = (v: string) =>
       v
@@ -201,21 +259,39 @@ export const ProfessorDashboard: React.FC = () => {
         .filter(Boolean);
     try {
       await api.post('/topics', {
+        code: topicCode.trim() || undefined,
         title: topicTitle,
         description: topicDesc,
+        problem_statement: topicProblem,
         domain: topicDomain,
+        secondary_domains: csv(topicSecondaryDomains),
         required_skills: csv(topicSkills),
+        preferred_skills: csv(topicPrefSkills),
         required_technologies: csv(topicTech),
+        keywords: csv(topicKeywords),
         expected_objectives: topicObj,
+        expected_deliverables: csv(topicDeliverables),
         difficulty_level: topicDifficulty,
+        preferred_student_profile: topicProfile,
+        min_team_size: Number(topicMinTeam),
+        max_team_size: Number(topicMaxTeam),
         available_capacity: Number(topicCapacity),
       });
       setBanner({ type: 'success', message: 'Nouveau sujet PFE publié dans le catalogue.' });
+      setTopicCode('');
       setTopicTitle('');
       setTopicDesc('');
+      setTopicProblem('');
+      setTopicSecondaryDomains('');
       setTopicSkills('');
+      setTopicPrefSkills('');
       setTopicTech('');
+      setTopicKeywords('');
       setTopicObj('');
+      setTopicDeliverables('');
+      setTopicProfile('');
+      setTopicMinTeam(1);
+      setTopicMaxTeam(2);
       await loadAll(true);
     } catch (err) {
       setBanner({ type: 'error', message: extractErrorMessage(err) });
@@ -966,17 +1042,44 @@ export const ProfessorDashboard: React.FC = () => {
               <PhaseDeadlineBanner calendar={pfeCalendar} phaseKey="topic_publication" />
               <div className="grid gap-6 lg:grid-cols-12">
               <div className="lg:col-span-6">
-                <Card title="Publier un nouveau sujet PFE">
+                <Card
+                  title="Publier un nouveau sujet PFE"
+                  actions={
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      disabled={suggestingTopic}
+                      onClick={handleSuggestTopicMetadata}
+                    >
+                      <Sparkles className="h-3.5 w-3.5" />
+                      {suggestingTopic ? 'Analyse IA...' : 'Suggérer par IA'}
+                    </Button>
+                  }
+                >
                   <form onSubmit={handleCreateTopic} className="space-y-3.5">
-                    <div>
-                      <label className="label-field">Titre du sujet *</label>
-                      <input
-                        required
-                        minLength={5}
-                        value={topicTitle}
-                        onChange={(e) => setTopicTitle(e.target.value)}
-                        className="input-field"
-                      />
+                    <div className="grid gap-3 sm:grid-cols-3">
+                      <div className="sm:col-span-2">
+                        <label className="label-field">Titre du sujet *</label>
+                        <input
+                          required
+                          minLength={5}
+                          value={topicTitle}
+                          onChange={(e) => setTopicTitle(e.target.value)}
+                          placeholder="Ex: Optimisation hybride par métaheuristiques et ML"
+                          className="input-field"
+                        />
+                      </div>
+                      <div>
+                        <label className="label-field">Code sujet (optionnel)</label>
+                        <input
+                          value={topicCode}
+                          onChange={(e) => setTopicCode(e.target.value)}
+                          placeholder="PFE-2026-111"
+                          maxLength={48}
+                          className="input-field"
+                        />
+                      </div>
                     </div>
                     <div>
                       <label className="label-field">Description *</label>
@@ -986,12 +1089,13 @@ export const ProfessorDashboard: React.FC = () => {
                         rows={3}
                         value={topicDesc}
                         onChange={(e) => setTopicDesc(e.target.value)}
+                        placeholder="Décrivez le contexte et le périmètre du projet. L'IA peut pré-remplir les compétences et mots-clés."
                         className="input-field"
                       />
                     </div>
                     <div className="grid gap-3 sm:grid-cols-2">
                       <div>
-                        <label className="label-field">Domaine</label>
+                        <label className="label-field">Domaine principal *</label>
                         <input
                           required
                           value={topicDomain}
@@ -1007,6 +1111,7 @@ export const ProfessorDashboard: React.FC = () => {
                           className="input-field"
                         >
                           <option value="Intermédiaire">Intermédiaire</option>
+                          <option value="Master 2">Master 2</option>
                           <option value="Avancé">Avancé</option>
                           <option value="Recherche">Recherche</option>
                         </select>
@@ -1018,7 +1123,7 @@ export const ProfessorDashboard: React.FC = () => {
                         <input
                           value={topicSkills}
                           onChange={(e) => setTopicSkills(e.target.value)}
-                          placeholder="Deep Learning, Computer Vision"
+                          placeholder="Auto-détectées si vide"
                           className="input-field"
                         />
                       </div>
@@ -1033,16 +1138,34 @@ export const ProfessorDashboard: React.FC = () => {
                       </div>
                     </div>
                     <div className="grid gap-3 sm:grid-cols-3">
-                      <div className="sm:col-span-2">
-                        <label className="label-field">Objectifs attendus</label>
+                      <div>
+                        <label className="label-field">Équipe min</label>
                         <input
-                          value={topicObj}
-                          onChange={(e) => setTopicObj(e.target.value)}
+                          type="number"
+                          min={1}
+                          max={6}
+                          value={topicMinTeam}
+                          onChange={(e) => {
+                            const nextMin = Number(e.target.value);
+                            setTopicMinTeam(nextMin);
+                            if (topicMaxTeam < nextMin) setTopicMaxTeam(nextMin);
+                          }}
                           className="input-field"
                         />
                       </div>
                       <div>
-                        <label className="label-field">Capacité étudiants</label>
+                        <label className="label-field">Équipe max</label>
+                        <input
+                          type="number"
+                          min={topicMinTeam}
+                          max={6}
+                          value={topicMaxTeam}
+                          onChange={(e) => setTopicMaxTeam(Number(e.target.value))}
+                          className="input-field"
+                        />
+                      </div>
+                      <div>
+                        <label className="label-field">Capacité sujets</label>
                         <input
                           type="number"
                           min={1}
@@ -1053,6 +1176,92 @@ export const ProfessorDashboard: React.FC = () => {
                         />
                       </div>
                     </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setShowAdvancedTopicFields((v) => !v)}
+                      className="flex items-center gap-1.5 text-xs font-semibold text-[#0D6EFD] hover:underline"
+                    >
+                      {showAdvancedTopicFields ? (
+                        <ChevronDown className="h-3.5 w-3.5" />
+                      ) : (
+                        <ChevronRight className="h-3.5 w-3.5" />
+                      )}
+                      Champs structurés avancés (problématique, bonus, livrables, multi-domaines)
+                    </button>
+
+                    {showAdvancedTopicFields && (
+                      <div className="space-y-3 rounded border border-[#D8DEE6] bg-[#F8FAFC] p-3">
+                        <div>
+                          <label className="label-field">Problématique scientifique</label>
+                          <textarea
+                            rows={2}
+                            value={topicProblem}
+                            onChange={(e) => setTopicProblem(e.target.value)}
+                            placeholder="Ex: Étudier comment les techniques hybrides améliorent la convergence..."
+                            className="input-field bg-white"
+                          />
+                        </div>
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <div>
+                            <label className="label-field">Domaines secondaires (virgules)</label>
+                            <input
+                              value={topicSecondaryDomains}
+                              onChange={(e) => setTopicSecondaryDomains(e.target.value)}
+                              placeholder="Cybersécurité, Cloud Computing"
+                              className="input-field bg-white"
+                            />
+                          </div>
+                          <div>
+                            <label className="label-field">Profil / Filière cible</label>
+                            <input
+                              value={topicProfile}
+                              onChange={(e) => setTopicProfile(e.target.value)}
+                              placeholder="Destiné à : master2_ia"
+                              className="input-field bg-white"
+                            />
+                          </div>
+                        </div>
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <div>
+                            <label className="label-field">Compétences appréciées / bonus</label>
+                            <input
+                              value={topicPrefSkills}
+                              onChange={(e) => setTopicPrefSkills(e.target.value)}
+                              placeholder="Docker, Quantum Computing"
+                              className="input-field bg-white"
+                            />
+                          </div>
+                          <div>
+                            <label className="label-field">Mots-clés (virgules)</label>
+                            <input
+                              value={topicKeywords}
+                              onChange={(e) => setTopicKeywords(e.target.value)}
+                              placeholder="Metaheuristics, Hybrid Optimization"
+                              className="input-field bg-white"
+                            />
+                          </div>
+                        </div>
+                        <div>
+                          <label className="label-field">Livrables attendus (virgules)</label>
+                          <input
+                            value={topicDeliverables}
+                            onChange={(e) => setTopicDeliverables(e.target.value)}
+                            placeholder="État de l'art, Prototype, Évaluation expérimentale, Mémoire"
+                            className="input-field bg-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="label-field">Objectifs attendus</label>
+                          <input
+                            value={topicObj}
+                            onChange={(e) => setTopicObj(e.target.value)}
+                            className="input-field bg-white"
+                          />
+                        </div>
+                      </div>
+                    )}
+
                     <Button type="submit" disabled={creatingTopic}>
                       {creatingTopic ? 'Publication...' : 'Publier dans le catalogue'}
                     </Button>
@@ -1069,22 +1278,59 @@ export const ProfessorDashboard: React.FC = () => {
                     />
                   ) : (
                     <div className="space-y-3">
-                      {topics.map((tp) => (
-                        <div key={tp.id} className="rounded border border-slate-200 bg-[#F8FAFC] p-3.5">
-                          <div className="flex items-start justify-between gap-2">
-                            <h4 className="text-sm font-bold text-[#2C4B7C]">{tp.title}</h4>
-                            <Badge variant="teal">{tp.domain}</Badge>
+                      {topics.map((tp) => {
+                        const extraDomains = (tp.domains || []).filter(
+                          (d) => d.toLowerCase() !== tp.domain.toLowerCase()
+                        );
+                        const teamLabel =
+                          tp.min_team_size !== undefined && tp.max_team_size !== undefined
+                            ? tp.min_team_size === tp.max_team_size
+                              ? `${tp.min_team_size} étudiant${tp.min_team_size > 1 ? 's' : ''}`
+                              : `${tp.min_team_size}–${tp.max_team_size} étudiants`
+                            : null;
+                        return (
+                          <div key={tp.id} className="rounded border border-slate-200 bg-[#F8FAFC] p-3.5">
+                            <div className="flex flex-wrap items-start justify-between gap-2">
+                              <div className="min-w-0 flex-1">
+                                <div className="mb-1 flex flex-wrap items-center gap-1.5">
+                                  {tp.code && <Badge variant="navy">{tp.code}</Badge>}
+                                  <Badge variant="teal">{tp.domain}</Badge>
+                                  {extraDomains.map((d) => (
+                                    <Badge key={d} variant="neutral">
+                                      {d}
+                                    </Badge>
+                                  ))}
+                                  {teamLabel && <Badge variant="neutral">Équipe : {teamLabel}</Badge>}
+                                </div>
+                                <h4 className="text-sm font-bold text-[#2C4B7C]">{tp.title}</h4>
+                              </div>
+                            </div>
+                            {tp.problem_statement && tp.problem_statement !== tp.description && (
+                              <p className="mt-1.5 text-[11px] font-medium text-[#374A67]">
+                                Problématique : {tp.problem_statement}
+                              </p>
+                            )}
+                            <p className="mt-1 text-xs text-slate-600">{tp.description}</p>
+                            <div className="mt-2 flex flex-wrap gap-1">
+                              {[...tp.required_skills, ...tp.required_technologies].map((s) => (
+                                <Badge key={s} variant="neutral">
+                                  {s}
+                                </Badge>
+                              ))}
+                              {(tp.preferred_skills || []).map((s) => (
+                                <Badge key={`pref-${s}`} variant="teal">
+                                  + {s}
+                                </Badge>
+                              ))}
+                            </div>
+                            {(tp.expected_deliverables || []).length > 0 && (
+                              <div className="mt-2 text-[11px] text-slate-500">
+                                <strong>Livrables :</strong> {(tp.expected_deliverables || []).join(' · ')}
+                              </div>
+                            )}
                           </div>
-                          <p className="mt-1 text-xs text-slate-600">{tp.description}</p>
-                          <div className="mt-2 flex flex-wrap gap-1">
-                            {[...tp.required_skills, ...tp.required_technologies].map((s) => (
-                              <Badge key={s} variant="neutral">
-                                {s}
-                              </Badge>
-                            ))}
-                          </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                 </Card>
