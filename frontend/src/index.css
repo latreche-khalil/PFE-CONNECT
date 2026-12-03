@@ -2,6 +2,154 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Smooth placeholder transitions */
+input::placeholder,
+textarea::placeholder {
+  transition: opacity 0.3s ease-in-out;
+}
+
+input:focus::placeholder,
+textarea:focus::placeholder {
+  opacity: 0;
+}
+
+/* Smooth focus transitions for all inputs */
+input,
+textarea,
+select {
+  transition: all 0.2s ease-in-out;
+}
+
+/* Smooth button hover effects */
+button {
+  transition: all 0.2s ease-in-out;
+}
+
+button:active {
+  transform: scale(0.98);
+}
+
+/* Smooth link hover effects */
+a {
+  transition: all 0.2s ease-in-out;
+}
+
+/* Card hover effects */
+.hover\:shadow-md,
+.hover\:shadow-lg {
+  transition: box-shadow 0.3s ease-in-out, transform 0.2s ease-in-out;
+}
+
+.hover\:shadow-md:hover,
+.hover\:shadow-lg:hover {
+  transform: translateY(-2px);
+}
+
+/* Badge animations */
+.inline-flex {
+  transition: all 0.2s ease-in-out;
+}
+
+/* Table row hover effects */
+tr {
+  transition: background-color 0.2s ease-in-out;
+}
+
+/* Modal backdrop animation */
+.fixed.inset-0 {
+  animation: fadeIn 0.2s ease-in-out;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Page load animation */
+@keyframes slideInUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+main {
+  animation: slideInUp 0.4s ease-out;
+}
+
+/* Smooth scroll behavior */
+html {
+  scroll-behavior: smooth;
+}
+
+/* Button ripple effect */
+button:not(:disabled):active::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 255, 255, 0.3);
+  border-radius: inherit;
+  animation: ripple 0.6s ease-out;
+  pointer-events: none;
+}
+
+@keyframes ripple {
+  from {
+    opacity: 1;
+    transform: scale(0);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+
+/* Focus visible for accessibility */
+*:focus-visible {
+  outline: 2px solid #0D6EFD;
+  outline-offset: 2px;
+  transition: outline-offset 0.2s ease-in-out;
+}
+
+/* Smooth image loading */
+img {
+  transition: opacity 0.3s ease-in-out;
+}
+
+img:not([src]) {
+  opacity: 0;
+}
+
+/* Loading skeleton animation */
+@keyframes shimmer {
+  0% {
+    background-position: -1000px 0;
+  }
+  100% {
+    background-position: 1000px 0;
+  }
+}
+
+.skeleton {
+  animation: shimmer 2s infinite;
+  background: linear-gradient(
+    90deg,
+    #f0f0f0 0%,
+    #e0e0e0 20%,
+    #f0f0f0 40%,
+    #f0f0f0 100%
+  );
+  background-size: 1000px 100%;
+}
+
 @layer base {
   body {
     background-color: #F4F7FA;
@@ -10,36 +158,73 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
+  
+  /* Custom scrollbar */
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  
+  ::-webkit-scrollbar-track {
+    background: #f1f1f1;
+  }
+  
+  ::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 5px;
+    transition: background 0.2s ease-in-out;
+  }
+  
+  ::-webkit-scrollbar-thumb:hover {
+    background: #94a3b8;
+  }
+  
+  /* Selection color */
+  ::selection {
+    background-color: #DBEAFE;
+    color: #1E3A5F;
+  }
+  
+  ::-moz-selection {
+    background-color: #DBEAFE;
+    color: #1E3A5F;
+  }
 }
 
 .input-field {
-  @apply w-full rounded-[4px] border border-[#CBD5E1] bg-white px-3.5 py-2 text-sm text-[#223247] shadow-[inset_0_1px_2px_rgba(15,23,42,0.03)] placeholder:text-slate-400 transition-colors focus:border-[#0D6EFD] focus:outline-none focus:ring-2 focus:ring-[#0D6EFD]/20;
+  @apply w-full rounded-[4px] border border-[#CBD5E1] bg-white px-3.5 py-2 text-sm text-[#223247] shadow-[inset_0_1px_2px_rgba(15,23,42,0.03)] placeholder:text-slate-400 transition-all duration-200 focus:border-[#0D6EFD] focus:outline-none focus:ring-2 focus:ring-[#0D6EFD]/20 focus:shadow-[0_0_0_3px_rgba(13,110,253,0.1)];
 }
 
 .label-field {
-  @apply mb-1.5 block text-xs font-semibold text-[#374A67];
+  @apply mb-1.5 block text-xs font-semibold text-[#374A67] transition-colors duration-200;
 }
 
 .univ-header {
   background-color: #374A67;
+  transition: box-shadow 0.3s ease-in-out;
+}
+
+.univ-header:hover {
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
 }
 
 .univ-table-head {
   background-color: #3B4C66;
+  transition: background-color 0.2s ease-in-out;
 }
 
 .univ-pill {
-  @apply inline-flex items-center rounded-full bg-[#EFF6FF] border border-[#BFDBFE] px-2.5 py-0.5 text-[11px] font-semibold text-[#1D4ED8];
+  @apply inline-flex items-center rounded-full bg-[#EFF6FF] border border-[#BFDBFE] px-2.5 py-0.5 text-[11px] font-semibold text-[#1D4ED8] transition-all duration-200 hover:bg-[#DBEAFE] hover:border-[#93C5FD] hover:scale-105;
 }
 
 .univ-notice-box {
-  @apply rounded-[6px] border border-[#D8DEE6] bg-white p-5 shadow-[0_2px_8px_rgba(34,50,71,0.06)];
+  @apply rounded-[6px] border border-[#D8DEE6] bg-white p-5 shadow-[0_2px_8px_rgba(34,50,71,0.06)] transition-all duration-300 hover:shadow-[0_4px_12px_rgba(34,50,71,0.1)];
 }
 
 @keyframes modalFadeIn {
   from {
     opacity: 0;
-    transform: translateY(6px) scale(0.985);
+    transform: translateY(-10px) scale(0.95);
   }
   to {
     opacity: 1;
@@ -50,11 +235,64 @@
 @keyframes toastSlideUp {
   from {
     opacity: 0;
-    transform: translateY(12px);
+    transform: translateY(100%);
   }
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@keyframes slideInRight {
+  from {
+    opacity: 0;
+    transform: translateX(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes bounce {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+/* Badge pulse effect */
+@keyframes pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.8;
+  }
+}
+
+/* Loading spinner */
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Gradient animation for headers */
+@keyframes gradientShift {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
   }
 }
 
