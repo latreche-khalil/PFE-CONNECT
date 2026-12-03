@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import {
   Bar,
   BarChart,
@@ -20,7 +19,6 @@ import {
   Calendar,
   CheckCircle2,
   Download,
-  ExternalLink,
   FileSpreadsheet,
   FolderKanban,
   Lock,
@@ -60,7 +58,6 @@ import { AdminAnalytics, CampaignPhasesState, ProjectItem, ScheduleResponse } fr
 const CHART_COLORS = ['#374A67', '#0D6EFD', '#2BA6E0', '#1E6E43', '#D97706', '#2C4B7C', '#64748B'];
 
 export const AdminDashboard: React.FC = () => {
-  const navigate = useNavigate();
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState('analytics');
   const [loading, setLoading] = useState(true);
@@ -124,6 +121,7 @@ export const AdminDashboard: React.FC = () => {
   const [confirmingAlloc, setConfirmingAlloc] = useState(false);
   const [evalReport, setEvalReport] = useState<any | null>(null);
   const [evalLoading, setEvalLoading] = useState(false);
+  const [showEvalBenchmark, setShowEvalBenchmark] = useState(false);
   const [rubricLevel, setRubricLevel] = useState<'M2' | 'L3'>('M2');
   const [rubricCriteria, setRubricCriteria] = useState<{ key: string; label: string; weight: number }[]>([]);
   const [allEvaluations, setAllEvaluations] = useState<any[]>([]);
@@ -1537,13 +1535,6 @@ export const AdminDashboard: React.FC = () => {
                           </td>
                           <td className="p-2.5">
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <Button
-                                size="sm"
-                                variant="secondary"
-                                onClick={() => navigate(`/projects/${p.id}`)}
-                              >
-                                <ExternalLink className="h-3 w-3" /> Workspace
-                              </Button>
                               {p.supervisor_id && p.status !== 'ARCHIVED' ? (
                                 <Button
                                   size="sm"
@@ -1588,7 +1579,8 @@ export const AdminDashboard: React.FC = () => {
                 )}
               </Card>
 
-              {/* Official Team / Group Management by Department Head */}
+              {/* Official Team / Group Management by Department Head (hidden when empty & team phase closed) */}
+              {(campaignPhases.team_formation_open || adminTeams.length > 0) && (
               <Card title={`Groupes PFE (${adminTeams.length})`}>
                 {adminTeams.length === 0 ? (
                   <EmptyState
@@ -1701,6 +1693,7 @@ export const AdminDashboard: React.FC = () => {
                   </>
                 )}
               </Card>
+              )}
 
               <Card title={`Historique des demandes d'encadrement (${requests.length})`}>
                 <div className="overflow-x-auto">
@@ -2368,14 +2361,29 @@ export const AdminDashboard: React.FC = () => {
                 </Card>
 
                 <Card
-                  title="Évaluation du moteur IA"
+                  title="Évaluation du moteur IA (Avancé)"
                   actions={
-                    <Button size="sm" variant="secondary" disabled={evalLoading} onClick={handleRunEval}>
-                      {evalLoading ? 'Calcul...' : 'Évaluer'}
-                    </Button>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setShowEvalBenchmark((v) => !v)}
+                      >
+                        {showEvalBenchmark ? 'Masquer' : 'Afficher métriques'}
+                      </Button>
+                      {showEvalBenchmark && (
+                        <Button size="sm" variant="secondary" disabled={evalLoading} onClick={handleRunEval}>
+                          {evalLoading ? 'Calcul...' : 'Évaluer'}
+                        </Button>
+                      )}
+                    </div>
                   }
                 >
-                  {evalReport ? (
+                  {!showEvalBenchmark ? (
+                    <p className="text-xs text-slate-500">
+                      Métriques internes (Precision@3, Recall@3, NDCG@3) masquées pour alléger l&apos;interface.
+                    </p>
+                  ) : evalReport ? (
                     <div className="space-y-3">
                       <div className="flex flex-wrap gap-1.5 text-[11px]">
                         <Badge variant="navy">

@@ -38,6 +38,7 @@ import { DepartmentDocumentsCard } from '../../components/DepartmentDocumentsCar
 import { t } from '../../i18n/fr';
 import { cleanDisplayName } from '../../utils/format';
 import {
+  CampaignPhasesState,
   ProfessorProfile,
   ProjectTopicItem,
   SupervisionRequestItem,
@@ -60,6 +61,7 @@ export const ProfessorDashboard: React.FC = () => {
   const [juryAssignments, setJuryAssignments] = useState<any[]>([]);
   const [rubric, setRubric] = useState<{ key: string; label: string; weight: number }[]>([]);
   const [pfeCalendar, setPfeCalendar] = useState<PfeCalendarData | null>(null);
+  const [campaignPhases, setCampaignPhases] = useState<CampaignPhasesState | null>(null);
 
   // Supervisor revision feedback modal
   const [expandedMilestones, setExpandedMilestones] = useState<Record<number, boolean>>({});
@@ -133,7 +135,7 @@ export const ProfessorDashboard: React.FC = () => {
   const loadAll = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
     try {
-      const [profRes, reqRes, supRes, topRes, pubRes, avRes, juryRes, rubRes, calRes] = await Promise.all([
+      const [profRes, reqRes, supRes, topRes, pubRes, avRes, juryRes, rubRes, calRes, phasesRes] = await Promise.all([
         api.get<ProfessorProfile>('/professors/me'),
         api.get<SupervisionRequestItem[]>('/supervision-requests'),
         api.get('/professors/me/supervised-projects'),
@@ -143,8 +145,10 @@ export const ProfessorDashboard: React.FC = () => {
         api.get('/evaluations/my-jury-assignments'),
         api.get('/evaluations/rubric'),
         api.get<PfeCalendarData>('/analytics/calendar'),
+        api.get<CampaignPhasesState>('/analytics/phases').catch(() => ({ data: null })),
       ]);
       setPfeCalendar(calRes.data);
+      if (phasesRes?.data) setCampaignPhases(phasesRes.data);
       const p = profRes.data;
       setProfile(p);
       setEditSpec(p.academic_specialization);
@@ -521,13 +525,19 @@ export const ProfessorDashboard: React.FC = () => {
     return true;
   });
 
+  const topicSelectionClosed = campaignPhases ? !campaignPhases.topic_selection_open : false;
+
   const navItems: NavItem[] = [
     { id: 'overview', label: 'Accueil', icon: <LayoutDashboard className="h-4 w-4" /> },
-    { id: 'requests', label: "Demandes", icon: <Inbox className="h-4 w-4" />, badge: pendingRequests.length },
-    { id: 'supervised', label: 'Encadrement (7 étapes)', icon: <FolderCheck className="h-4 w-4" />, badge: supervised.length },
+    { id: 'requests', label: 'Demandes', icon: <Inbox className="h-4 w-4" />, badge: pendingRequests.length },
+    { id: 'supervised', label: 'Mes Encadrements', icon: <FolderCheck className="h-4 w-4" />, badge: supervised.length },
     { id: 'juries', label: 'Mes Jurys & Notes', icon: <Check className="h-4 w-4" />, badge: juryAssignments.length },
-    { id: 'topics', label: 'Mes sujets', icon: <BookPlus className="h-4 w-4" /> },
-    { id: 'discover', label: 'Idées étudiantes', icon: <Compass className="h-4 w-4" /> },
+    ...(!topicSelectionClosed
+      ? [
+          { id: 'topics', label: 'Mes sujets', icon: <BookPlus className="h-4 w-4" /> },
+          { id: 'discover', label: 'Idées étudiantes', icon: <Compass className="h-4 w-4" /> },
+        ]
+      : []),
     { id: 'profile', label: 'Profil', icon: <SlidersHorizontal className="h-4 w-4" /> },
   ];
 
@@ -583,9 +593,15 @@ export const ProfessorDashboard: React.FC = () => {
                 </Card>
 
                 <Card>
-                  <div className="text-xs font-medium uppercase text-slate-500">Sujets publiés</div>
-                  <div className="mt-2 text-2xl font-bold text-[#2C4B7C]">{topics.length}</div>
-                  <div className="mt-1 text-xs text-slate-500">Dans le catalogue PFE</div>
+                  <div className="text-xs font-medium uppercase text-slate-500">
+                    {topicSelectionClosed ? 'Soutenances / Jurys' : 'Sujets publiés'}
+                  </div>
+                  <div className="mt-2 text-2xl font-bold text-[#2C4B7C]">
+                    {topicSelectionClosed ? juryAssignments.length : topics.length}
+                  </div>
+                  <div className="mt-1 text-xs text-slate-500">
+                    {topicSelectionClosed ? 'Jurys assignés à évaluer' : 'Dans le catalogue PFE'}
+                  </div>
                 </Card>
 
                 <Card>
@@ -799,9 +815,6 @@ export const ProfessorDashboard: React.FC = () => {
                         </div>
 
                         <div className="flex flex-wrap gap-2">
-                          <Button size="sm" onClick={() => navigate(`/projects/${p.id}`)}>
-                            <ExternalLink className="h-3.5 w-3.5" /> Workspace
-                          </Button>
                           <Button
                             size="sm"
                             variant="secondary"

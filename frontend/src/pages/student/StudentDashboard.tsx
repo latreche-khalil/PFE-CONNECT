@@ -1,12 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import {
   BookOpen,
   Calendar,
   CheckCircle2,
   ClipboardList,
   Compass,
-  ExternalLink,
   Eye,
   FolderPlus,
   LayoutDashboard,
@@ -58,7 +57,6 @@ import {
 } from '../../types';
 
 export const StudentDashboard: React.FC = () => {
-  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { user, refreshNotifications } = useAuth();
   const [activeTab, setActiveTab] = useState('overview');
@@ -757,18 +755,24 @@ export const StudentDashboard: React.FC = () => {
 
   const navItems: NavItem[] = [
     { id: 'overview', label: 'Accueil', icon: <LayoutDashboard className="h-4 w-4" /> },
-    {
-      id: 'team',
-      label: teamPhaseClosed ? 'Mon Groupe (Clôturé)' : 'Mon Groupe',
-      icon: <UserPlus className="h-4 w-4" />,
-      badge: teamPhaseClosed ? 0 : pendingTeamInvitesCount,
-    },
-    { id: 'explore', label: topicPhaseClosed ? 'Catalogue (Lecture)' : 'Sujets Proposés', icon: <Compass className="h-4 w-4" /> },
+    ...(!teamPhaseClosed
+      ? [
+          {
+            id: 'team',
+            label: 'Mon Groupe',
+            icon: <UserPlus className="h-4 w-4" />,
+            badge: pendingTeamInvitesCount,
+          },
+        ]
+      : []),
+    ...(!topicPhaseClosed
+      ? [{ id: 'explore', label: 'Sujets Proposés', icon: <Compass className="h-4 w-4" /> }]
+      : []),
     { id: 'professors', label: 'Enseignants', icon: <Users className="h-4 w-4" /> },
-    { id: 'projects', label: 'Mes Projets', icon: <FolderPlus className="h-4 w-4" />, badge: projects.length },
+    { id: 'projects', label: 'Mon Projet', icon: <FolderPlus className="h-4 w-4" />, badge: projects.length },
     { id: 'find-supervisor', label: 'Matching IA', icon: <Sparkles className="h-4 w-4" /> },
     { id: 'requests', label: 'Mes Demandes', icon: <ClipboardList className="h-4 w-4" />, badge: pendingCount },
-    { id: 'supervisor', label: 'Mon Suivi', icon: <UserCheck className="h-4 w-4" /> },
+    { id: 'supervisor', label: 'Soutenance & Suivi', icon: <UserCheck className="h-4 w-4" /> },
     { id: 'profile', label: 'Mon Profil', icon: <SlidersHorizontal className="h-4 w-4" /> },
   ];
 
@@ -978,13 +982,27 @@ export const StudentDashboard: React.FC = () => {
                   </div>
                 </Card>
                 <Card>
-                  <div className="text-xs font-medium uppercase text-slate-500">Sujets Proposés</div>
-                  <div className="mt-2 text-2xl font-bold text-[#2C4B7C]">{topics.length}</div>
-                  <div className="mt-1 text-xs text-slate-500">Ouverts dans le catalogue</div>
+                  <div className="text-xs font-medium uppercase text-slate-500">
+                    {topicPhaseClosed ? 'Soutenance PFE' : 'Sujets Proposés'}
+                  </div>
+                  <div className="mt-2 text-2xl font-bold text-[#2C4B7C]">
+                    {topicPhaseClosed
+                      ? defenseSchedule
+                        ? `${defenseSchedule.date}`
+                        : 'En attente'
+                      : topics.length}
+                  </div>
+                  <div className="mt-1 text-xs text-slate-500">
+                    {topicPhaseClosed
+                      ? defenseSchedule
+                        ? `${defenseSchedule.start_time} · ${defenseSchedule.room_name}`
+                        : 'Planification à venir'
+                      : 'Ouverts dans le catalogue'}
+                  </div>
                 </Card>
               </div>
 
-              {pendingTeamInvitesCount > 0 && (
+              {!teamPhaseClosed && pendingTeamInvitesCount > 0 && (
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-[4px] border border-[#B6D4FE] border-l-4 border-l-[#0D6EFD] bg-[#EFF6FF] px-4 py-3 text-xs text-[#1E3A5F]">
                   <div className="flex items-center gap-2">
                     <UserPlus className="h-4 w-4 text-[#0D6EFD]" />
@@ -998,79 +1016,123 @@ export const StudentDashboard: React.FC = () => {
                 </div>
               )}
 
-              <Card title="Parcours PFE">
-                <div className="grid gap-4 md:grid-cols-4">
-                  <div className="rounded border border-slate-200 bg-[#F8FAFC] p-4">
-                    <div className="flex items-center justify-between">
-                      <Badge variant={teamState?.in_team ? 'green' : 'teal'}>Étape 1</Badge>
-                      {teamState?.in_team && <CheckCircle2 className="h-4 w-4 text-emerald-700" />}
-                    </div>
-                    <h4 className="mt-2 text-sm font-semibold text-[#2C4B7C]">Mon groupe</h4>
-                    <p className="mt-1 text-xs text-slate-600">
-                      {teamState?.in_team
-                        ? `${teamState.team.name} (${teamState.team.current_size}/${teamState.team.max_size})`
-                        : 'Créez un binôme ou trinôme.'}
-                    </p>
-                    <Button size="sm" variant="secondary" className="mt-3" onClick={() => setActiveTab('team')}>
-                      {teamState?.in_team ? 'Voir' : 'Créer / Rejoindre'}
-                    </Button>
-                  </div>
+              {!(teamPhaseClosed && topicPhaseClosed) ? (
+                <>
+                  <Card title="Parcours PFE">
+                    <div className="grid gap-4 md:grid-cols-4">
+                      <div className="rounded border border-slate-200 bg-[#F8FAFC] p-4">
+                        <div className="flex items-center justify-between">
+                          <Badge variant={teamState?.in_team ? 'green' : 'teal'}>Étape 1</Badge>
+                          {teamState?.in_team && <CheckCircle2 className="h-4 w-4 text-emerald-700" />}
+                        </div>
+                        <h4 className="mt-2 text-sm font-semibold text-[#2C4B7C]">Mon groupe</h4>
+                        <p className="mt-1 text-xs text-slate-600">
+                          {teamState?.in_team
+                            ? `${teamState.team.name} (${teamState.team.current_size}/${teamState.team.max_size})`
+                            : 'Créez un binôme ou trinôme.'}
+                        </p>
+                        <Button size="sm" variant="secondary" className="mt-3" onClick={() => setActiveTab('team')}>
+                          {teamState?.in_team ? 'Voir' : 'Créer / Rejoindre'}
+                        </Button>
+                      </div>
 
-                  <div className="rounded border border-slate-200 bg-[#F8FAFC] p-4">
-                    <div className="flex items-center justify-between">
-                      <Badge variant={projects.length > 0 ? 'green' : 'teal'}>Étape 2</Badge>
-                      {projects.length > 0 && <CheckCircle2 className="h-4 w-4 text-emerald-700" />}
-                    </div>
-                    <h4 className="mt-2 text-sm font-semibold text-[#2C4B7C]">Mon sujet PFE</h4>
-                    <p className="mt-1 text-xs text-slate-600">
-                      Choisissez un sujet ou proposez votre idée.
-                    </p>
-                    <Button size="sm" className="mt-3" onClick={() => setActiveTab('projects')}>
-                      {projects.length > 0 ? 'Voir mon projet' : 'Déposer'}
-                    </Button>
-                  </div>
+                      <div className="rounded border border-slate-200 bg-[#F8FAFC] p-4">
+                        <div className="flex items-center justify-between">
+                          <Badge variant={projects.length > 0 ? 'green' : 'teal'}>Étape 2</Badge>
+                          {projects.length > 0 && <CheckCircle2 className="h-4 w-4 text-emerald-700" />}
+                        </div>
+                        <h4 className="mt-2 text-sm font-semibold text-[#2C4B7C]">Mon sujet PFE</h4>
+                        <p className="mt-1 text-xs text-slate-600">
+                          Choisissez un sujet ou proposez votre idée.
+                        </p>
+                        <Button size="sm" className="mt-3" onClick={() => setActiveTab('projects')}>
+                          {projects.length > 0 ? 'Voir mon projet' : 'Déposer'}
+                        </Button>
+                      </div>
 
-                  <div className="rounded border border-slate-200 bg-[#F8FAFC] p-4">
-                    <div className="flex items-center justify-between">
-                      <Badge variant={requests.length > 0 ? 'green' : 'teal'}>Étape 3</Badge>
-                      {requests.length > 0 && <CheckCircle2 className="h-4 w-4 text-emerald-700" />}
-                    </div>
-                    <h4 className="mt-2 text-sm font-semibold text-[#2C4B7C]">Encadrant IA</h4>
-                    <p className="mt-1 text-xs text-slate-600">
-                      Comparez les enseignants compatibles.
-                    </p>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      className="mt-3"
-                      onClick={() => setActiveTab('find-supervisor')}
-                    >
-                      Matching IA
-                    </Button>
-                  </div>
+                      <div className="rounded border border-slate-200 bg-[#F8FAFC] p-4">
+                        <div className="flex items-center justify-between">
+                          <Badge variant={requests.length > 0 ? 'green' : 'teal'}>Étape 3</Badge>
+                          {requests.length > 0 && <CheckCircle2 className="h-4 w-4 text-emerald-700" />}
+                        </div>
+                        <h4 className="mt-2 text-sm font-semibold text-[#2C4B7C]">Encadrant IA</h4>
+                        <p className="mt-1 text-xs text-slate-600">
+                          Comparez les enseignants compatibles.
+                        </p>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          className="mt-3"
+                          onClick={() => setActiveTab('find-supervisor')}
+                        >
+                          Matching IA
+                        </Button>
+                      </div>
 
-                  <div className="rounded border border-slate-200 bg-[#F8FAFC] p-4">
-                    <div className="flex items-center justify-between">
-                      <Badge variant={supervisedProject ? 'green' : 'neutral'}>Étape 4</Badge>
-                      {supervisedProject && <CheckCircle2 className="h-4 w-4 text-emerald-700" />}
+                      <div className="rounded border border-slate-200 bg-[#F8FAFC] p-4">
+                        <div className="flex items-center justify-between">
+                          <Badge variant={supervisedProject ? 'green' : 'neutral'}>Étape 4</Badge>
+                          {supervisedProject && <CheckCircle2 className="h-4 w-4 text-emerald-700" />}
+                        </div>
+                        <h4 className="mt-2 text-sm font-semibold text-[#2C4B7C]">Suivi &amp; Soutenance</h4>
+                        <p className="mt-1 text-xs text-slate-600">
+                          Suivez vos 7 étapes et votre note finale.
+                        </p>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          className="mt-3"
+                          onClick={() => setActiveTab('supervisor')}
+                        >
+                          Mon suivi
+                        </Button>
+                      </div>
                     </div>
-                    <h4 className="mt-2 text-sm font-semibold text-[#2C4B7C]">Suivi &amp; Soutenance</h4>
-                    <p className="mt-1 text-xs text-slate-600">
-                      Suivez vos 7 étapes et votre note finale.
-                    </p>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      className="mt-3"
-                      onClick={() => setActiveTab('supervisor')}
-                    >
-                      Mon suivi
-                    </Button>
-                  </div>
-                </div>
-              </Card>
+                  </Card>
+                  <CampaignCalendarCard calendar={pfeCalendar} />
+                </>
+              ) : (
+                <Card title="Actions actives">
+                  <div className="grid gap-4 md:grid-cols-3">
+                    <div className="rounded border border-slate-200 bg-[#F8FAFC] p-4">
+                      <Badge variant={projects.length > 0 ? 'green' : 'amber'}>1. Mon Projet</Badge>
+                      <h4 className="mt-2 text-sm font-semibold text-[#2C4B7C]">
+                        {projects[0]?.title || 'Projet validé par le département'}
+                      </h4>
+                      <p className="mt-1 text-xs text-slate-600">
+                        {projects[0]?.team_member_names?.length
+                          ? `Membres : ${projects[0].team_member_names.join(', ')}`
+                          : 'Consultez les détails de votre sujet et groupe.'}
+                      </p>
+                      <Button size="sm" variant="secondary" className="mt-3" onClick={() => setActiveTab('projects')}>
+                        Voir mon projet
+                      </Button>
+                    </div>
 
-              <CampaignCalendarCard calendar={pfeCalendar} />
+                    <div className="rounded border border-slate-200 bg-[#F8FAFC] p-4">
+                      <Badge variant={supervisedProject ? 'green' : 'teal'}>2. Encadrant IA</Badge>
+                      <h4 className="mt-2 text-sm font-semibold text-[#2C4B7C]">Choisir mon encadrant</h4>
+                      <p className="mt-1 text-xs text-slate-600">
+                        Comparez les enseignants les plus compatibles avec votre sujet.
+                      </p>
+                      <Button size="sm" className="mt-3" onClick={() => setActiveTab('find-supervisor')}>
+                        Matching IA
+                      </Button>
+                    </div>
+
+                    <div className="rounded border border-slate-200 bg-[#F8FAFC] p-4">
+                      <Badge variant={defenseSchedule ? 'green' : 'neutral'}>3. Soutenance &amp; Note</Badge>
+                      <h4 className="mt-2 text-sm font-semibold text-[#2C4B7C]">Planning &amp; Résultat</h4>
+                      <p className="mt-1 text-xs text-slate-600">
+                        Consultez la date, la salle, le jury et votre note finale publiée.
+                      </p>
+                      <Button size="sm" variant="secondary" className="mt-3" onClick={() => setActiveTab('supervisor')}>
+                        Soutenance &amp; Suivi
+                      </Button>
+                    </div>
+                  </div>
+                </Card>
+              )}
               <DepartmentDocumentsCard />
             </div>
           )}
@@ -1799,13 +1861,6 @@ export const StudentDashboard: React.FC = () => {
                               {p.supervisor_name ? `Encadrant : ${p.supervisor_name}` : 'Sans encadrant'}
                             </span>
                             <div className="flex flex-wrap gap-1.5">
-                              <Button
-                                size="sm"
-                                variant="secondary"
-                                onClick={() => navigate(`/projects/${p.id}`)}
-                              >
-                                <ExternalLink className="h-3.5 w-3.5" /> Workspace
-                              </Button>
                               {!p.supervisor_id && (
                                 <Button
                                   size="sm"
@@ -2748,14 +2803,7 @@ export const StudentDashboard: React.FC = () => {
                 />
               ) : (
                 <>
-                  <Card
-                    title="Mon encadrant académique"
-                    actions={
-                      <Button size="sm" onClick={() => navigate(`/projects/${supervisedProject.id}`)}>
-                        <ExternalLink className="h-3.5 w-3.5" /> Ouvrir le Project Workspace unifié
-                      </Button>
-                    }
-                  >
+                  <Card title="Mon encadrant académique">
                     <div className="grid gap-4 sm:grid-cols-2">
                       <div>
                         <div className="text-lg font-bold text-[#2C4B7C]">
