@@ -7,11 +7,12 @@ venv/
 *.egg-info/
 .pytest_cache/
 
-# Databases & local uploads
-*.db
+# Databases (EXCEPT the main pfe_connect.db which we keep for demos)
 *.db-wal
 *.db-shm
 *.sqlite3
+# backend/*.db  # Commented out to allow pfe_connect.db in git
+backend/backups/*.db
 backend/uploads/
 
 # Office lock files & temp Vite build files

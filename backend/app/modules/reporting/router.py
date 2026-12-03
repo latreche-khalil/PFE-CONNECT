@@ -1319,25 +1319,43 @@ def download_import_template_xlsx(
             ],
             [
                 [
-                    "PFE-2026-01",
-                    "Diagnostic médical assisté par Vision par Ordinateur",
-                    "Classification et segmentation d'images radiologiques avec IA explicable pour l'aide au diagnostic.",
-                    "Hazmoune Samira",
-                    "Amine Bouzidi, Ines Benali",
+                    "PFE-2027-IA-001",
+                    "Système de détection précoce des maladies cardiaques par Deep Learning",
+                    "Application d'algorithmes de Deep Learning (CNN, LSTM) pour l'analyse de données médicales multi-sources (ECG, imagerie, données cliniques) afin de prédire les risques cardiovasculaires. Développement d'une interface web interactive pour les professionnels de santé.",
+                    "Dr. Amina Mansouri",
+                    "Yasmine Amrani, Sofiane Boukhari",
                     "Intelligence Artificielle",
                     "Master 2",
                 ],
                 [
-                    "PFE-2026-02",
-                    "Portail web de suivi pédagogique pour département universitaire",
-                    "Application web React/FastAPI de suivi des projets et planification académique.",
-                    "Dr. Tariq Benali",
-                    "Yacine Khelifi",
+                    "PFE-2027-GL-001",
+                    "Plateforme collaborative de gestion de projets agiles",
+                    "Conception et développement d'une plateforme web complète de gestion de projets avec méthodologie Scrum/Kanban. Fonctionnalités : backlog, sprints, burndown charts, collaboration temps réel, intégration Git. Architecture microservices avec React et FastAPI.",
+                    "Dr. Samira Ouali",
+                    "Rania Hamdi, Mehdi Khelifi, Amina Zouaoui",
                     "Génie Logiciel",
+                    "Master 2",
+                ],
+                [
+                    "PFE-2027-SI-001",
+                    "Application mobile de gestion de bibliothèque universitaire",
+                    "Application mobile hybride (React Native) permettant la recherche de livres, réservations, prolongations, notifications push et gestion du compte lecteur. Intégration avec le système de gestion existant via API REST sécurisée.",
+                    "Dr. Nabil Khelifi",
+                    "Omar Benali",
+                    "Systèmes d'Information",
                     "Licence 3",
                 ],
+                [
+                    "PFE-2027-CS-001",
+                    "Système de détection d'intrusions réseau basé sur l'Intelligence Artificielle",
+                    "Développement d'un IDS (Intrusion Detection System) utilisant le Machine Learning pour identifier les anomalies et attaques réseau en temps réel. Analyse de trafic, détection de patterns malveillants, alertes automatisées et tableau de bord de monitoring.",
+                    "Dr. Yacine Messaoudi",
+                    "Karim Ferhat, Sara Belaid",
+                    "Cybersécurité",
+                    "Master 2",
+                ],
             ],
-            [16, 40, 50, 24, 34, 26, 14],
+            [18, 45, 70, 26, 38, 28, 14],
         ),
     }
     if kind not in specs:
@@ -1347,20 +1365,100 @@ def download_import_template_xlsx(
         )
 
     fname, headers, sample_rows, widths = specs[kind]
+    
+    from openpyxl import Workbook
+    from openpyxl.styles import Alignment, Font, PatternFill, Border, Side
+    from openpyxl.utils import get_column_letter
+    
     wb = Workbook()
     ws = wb.active
-    ws.title = kind.capitalize()
+    
+    # Determine title based on kind
+    titles = {
+        "students": "MODÈLE D'IMPORT - ÉTUDIANTS (L3 / M2)",
+        "professors": "MODÈLE D'IMPORT - ENSEIGNANTS",
+        "topics": "MODÈLE D'IMPORT - SUJETS PFE",
+        "rooms": "MODÈLE D'IMPORT - SALLES DE SOUTENANCE",
+        "groups_topics": "MODÈLE D'IMPORT - GROUPES, PROJETS & ENCADRANTS",
+    }
+    
+    subtitles = {
+        "students": "Format : Un étudiant par ligne  |  Mot de passe par défaut : Student123!  |  Encodage : UTF-8",
+        "professors": "Format : Un enseignant par ligne  |  Mot de passe par défaut : Prof123!  |  Capacités configurables",
+        "topics": "Format : Un sujet PFE par ligne  |  Domaines académiques requis  |  Compétences techniques séparées par virgules",
+        "rooms": "Format : Une salle par ligne  |  Capacité en nombre d'étudiants  |  Localisation précise requise",
+        "groups_topics": f"Format : Un projet par ligne  |  Étudiants séparés par virgules (1-4 max)  |  {len(sample_rows)} exemples fournis",
+    }
+    
+    ws.title = "Import PFE"
+    
+    n_cols = len(headers)
+    last_col = get_column_letter(n_cols)
+    
+    # Color scheme (matching the official export reports)
+    navy_fill = PatternFill("solid", fgColor="2C4B7C")
+    sub_fill = PatternFill("solid", fgColor="EFF6FF")
     head_fill = PatternFill("solid", fgColor="374A67")
+    zebra_fill = PatternFill("solid", fgColor="F8FAFC")
+    white_fill = PatternFill("solid", fgColor="FFFFFF")
+    
+    thin_side = Side(style="thin", color="CBD5E1")
+    border = Border(left=thin_side, right=thin_side, top=thin_side, bottom=thin_side)
+    
+    # Row 1: Title banner (merged across all columns)
+    ws.merge_cells(f"A1:{last_col}1")
+    c1 = ws["A1"]
+    c1.value = titles.get(kind, "MODÈLE D'IMPORT")
+    c1.font = Font(name="Calibri", size=14, bold=True, color="FFFFFF")
+    c1.fill = navy_fill
+    c1.alignment = Alignment(horizontal="center", vertical="center")
+    ws.row_dimensions[1].height = 32
+    
+    # Row 2: Subtitle/Instructions (merged across all columns)
+    ws.merge_cells(f"A2:{last_col}2")
+    c2 = ws["A2"]
+    c2.value = subtitles.get(kind, "Modèle d'import pour PFE CONNECT")
+    c2.font = Font(name="Calibri", size=10, italic=True, color="1E3A5F")
+    c2.fill = sub_fill
+    c2.alignment = Alignment(horizontal="center", vertical="center")
+    ws.row_dimensions[2].height = 24
+    
+    # Row 3: Column headers
+    ws.row_dimensions[3].height = 28
     for idx, h in enumerate(headers, 1):
-        cell = ws.cell(row=1, column=idx, value=h)
-        cell.font = Font(name="Calibri", size=10, bold=True, color="FFFFFF")
+        cell = ws.cell(row=3, column=idx, value=h)
+        cell.font = Font(name="Calibri", size=11, bold=True, color="FFFFFF")
         cell.fill = head_fill
-        cell.alignment = Alignment(horizontal="center", vertical="center")
+        cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+        cell.border = border
         ws.column_dimensions[get_column_letter(idx)].width = widths[idx - 1]
-    ws.row_dimensions[1].height = 24
-    for r_idx, row_vals in enumerate(sample_rows, 2):
+    
+    # Data rows with zebra striping (starting from row 4)
+    for r_idx, row_vals in enumerate(sample_rows, 4):
+        # Alternate row colors
+        row_fill = zebra_fill if r_idx % 2 == 0 else white_fill
+        
         for c_idx, v in enumerate(row_vals, 1):
-            ws.cell(row=r_idx, column=c_idx, value=v)
+            cell = ws.cell(row=r_idx, column=c_idx, value=v)
+            cell.font = Font(name="Calibri", size=10, color="1F2937")
+            cell.alignment = Alignment(horizontal="left", vertical="top", wrap_text=True)
+            cell.fill = row_fill
+            cell.border = border
+        
+        # Adjust row height for groups_topics
+        if kind == "groups_topics":
+            ws.row_dimensions[r_idx].height = 65
+        elif kind in ("topics", "professors"):
+            ws.row_dimensions[r_idx].height = 35
+        else:
+            ws.row_dimensions[r_idx].height = 25
+    
+    # Freeze panes at row 4 (after title, subtitle, and headers)
+    ws.freeze_panes = "A4"
+    
+    # Add auto-filter to headers
+    last_data_row = 3 + len(sample_rows)
+    ws.auto_filter.ref = f"A3:{last_col}{last_data_row}"
 
     buf = io.BytesIO()
     wb.save(buf)
