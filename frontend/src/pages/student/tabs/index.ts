@@ -1,0 +1,9 @@
+export { OverviewTab } from './OverviewTab';
+export { TeamTab } from './TeamTab';
+export { ProjectsTab } from './ProjectsTab';
+export { ExploreTab } from './ExploreTab';
+export { ProfessorsTab } from './ProfessorsTab';
+export { MatchingTab } from './MatchingTab';
+export { RequestsTab } from './RequestsTab';
+export { SupervisorTab } from './SupervisorTab';
+export { ProfileTab } from './ProfileTab';

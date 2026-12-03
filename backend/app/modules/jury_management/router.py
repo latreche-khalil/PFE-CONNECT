@@ -12,8 +12,18 @@ from app.core.calendar_rules import assert_phase_open
 from app.core.database import SessionLocal, get_db
 from app.core.jobs import FastAPIJobRunner
 from app.core.security import get_current_user, require_roles
-from app.domain.enums import JobStatus, UserRole
-from app.models.entities import AuditLog, OptimizationJob, SystemConfiguration, User
+from app.domain.enums import JobStatus, ProjectStatus, UserRole
+from app.models.entities import (
+    AuditLog,
+    DefenseSlot,
+    JuryAssignment,
+    OptimizationJob,
+    Professor,
+    Project,
+    Room,
+    SystemConfiguration,
+    User,
+)
 from app.modules.jury_management.service import (
     execute_jury_optimization_task,
     get_persisted_schedule,
@@ -46,6 +56,17 @@ class RunJuryOptimizationRequest(BaseModel):
     time_limit_seconds: Optional[int] = Field(default=None, ge=1, le=120)
     persist: bool = True
     run_async: bool = False
+
+
+class ManualDefenseMemberInput(BaseModel):
+    professor_id: int
+    role: str = Field(min_length=3, max_length=32)
+
+
+class ManualDefenseScheduleUpdate(BaseModel):
+    room_id: int
+    defense_slot_id: int
+    jury_members: List[ManualDefenseMemberInput] = Field(min_length=1, max_length=4)
 
 
 @router.get("/config")
@@ -103,6 +124,107 @@ def read_current_schedule(
     db: Session = Depends(get_db),
     _user: User = Depends(get_current_user),
 ) -> dict:
+    return get_persisted_schedule(db)
+
+
+@router.put("/projects/{project_id}")
+def manually_update_project_defense(
+    project_id: int,
+    payload: ManualDefenseScheduleUpdate,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_roles(UserRole.ADMIN)),
+) -> dict:
+    """Manually adjust room, slot, or jury members for a single project with hard-constraint checks."""
+    assert_phase_open(db, "defense_scheduling")
+    proj = db.query(Project).filter(Project.id == project_id).first()
+    if not proj:
+        raise HTTPException(status_code=404, detail="Projet introuvable.")
+    room = db.query(Room).filter(Room.id == payload.room_id, Room.is_active.is_(True)).first()
+    if not room:
+        raise HTTPException(status_code=404, detail="Salle active introuvable.")
+    slot = db.query(DefenseSlot).filter(DefenseSlot.id == payload.defense_slot_id).first()
+    if not slot:
+        raise HTTPException(status_code=404, detail="Créneau de soutenance introuvable.")
+
+    prof_ids = [m.professor_id for m in payload.jury_members]
+    roles = [m.role.strip().upper() for m in payload.jury_members]
+    if len(set(prof_ids)) != len(prof_ids):
+        raise HTTPException(status_code=400, detail="Un enseignant ne peut pas occuper deux rôles dans le même jury.")
+    if len(set(roles)) != len(roles):
+        raise HTTPException(status_code=400, detail="Chaque rôle de jury doit être unique pour ce projet.")
+
+    cfg = load_jury_config(db)
+    if cfg.exclude_supervisor and proj.supervisor_id and proj.supervisor_id in prof_ids:
+        raise HTTPException(
+            status_code=400,
+            detail="L'encadrant du projet ne peut pas siéger dans son propre jury (exclusion active).",
+        )
+
+    profs = db.query(Professor).filter(Professor.id.in_(prof_ids)).all()
+    if len(profs) != len(set(prof_ids)):
+        raise HTTPException(status_code=404, detail="Un ou plusieurs enseignants du jury sont introuvables.")
+
+    room_conflict = (
+        db.query(JuryAssignment)
+        .filter(
+            JuryAssignment.defense_slot_id == slot.id,
+            JuryAssignment.room_id == room.id,
+            JuryAssignment.project_id != project_id,
+        )
+        .first()
+    )
+    if room_conflict:
+        raise HTTPException(
+            status_code=409,
+            detail=f"La salle « {room.name} » est déjà occupée sur ce créneau par un autre projet.",
+        )
+
+    prof_conflict = (
+        db.query(JuryAssignment)
+        .filter(
+            JuryAssignment.defense_slot_id == slot.id,
+            JuryAssignment.professor_id.in_(prof_ids),
+            JuryAssignment.project_id != project_id,
+        )
+        .first()
+    )
+    if prof_conflict:
+        raise HTTPException(
+            status_code=409,
+            detail="Un enseignant sélectionné participe déjà à un autre jury sur ce même créneau.",
+        )
+
+    db.query(JuryAssignment).filter(JuryAssignment.project_id == project_id).delete(synchronize_session=False)
+    for member in payload.jury_members:
+        db.add(
+            JuryAssignment(
+                project_id=project_id,
+                professor_id=member.professor_id,
+                role=member.role.strip().upper(),
+                room_id=room.id,
+                defense_slot_id=slot.id,
+                compatibility_score=100.0,
+                explanation=["Affectation ajustée manuellement par le responsable du département"],
+            )
+        )
+    if proj.status != ProjectStatus.DEFENDED.value:
+        proj.status = ProjectStatus.SCHEDULED.value
+    proj.defense_eligible = True
+
+    db.add(
+        AuditLog(
+            user_id=admin.id,
+            action="JURY_SCHEDULE_MANUALLY_UPDATED",
+            entity_type="Project",
+            entity_id=project_id,
+            details={
+                "room_id": room.id,
+                "defense_slot_id": slot.id,
+                "jury_members": [{"professor_id": m.professor_id, "role": m.role.upper()} for m in payload.jury_members],
+            },
+        )
+    )
+    db.commit()
     return get_persisted_schedule(db)
 
 

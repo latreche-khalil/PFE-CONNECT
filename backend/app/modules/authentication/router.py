@@ -85,6 +85,11 @@ class TokenResponse(BaseModel):
     user: UserProfileResponse
 
 
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(min_length=4, max_length=128)
+    new_password: str = Field(min_length=6, max_length=128)
+
+
 def _serialize_user(user: User) -> UserProfileResponse:
     settings = get_settings()
     student_id = user.student_profile.id if user.student_profile else None
@@ -347,3 +352,27 @@ def register_professor(payload: RegisterProfessorRequest, db: Session = Depends(
 @router.get("/me", response_model=UserProfileResponse)
 def get_me(current_user: User = Depends(get_current_user)) -> UserProfileResponse:
     return _serialize_user(current_user)
+
+
+@router.post("/change-password")
+def change_password(
+    payload: ChangePasswordRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict:
+    """Allow any authenticated user (Admin, Professor, Student) to change their own password."""
+    if not verify_password(payload.current_password, current_user.password_hash):
+        raise HTTPException(status_code=400, detail="Mot de passe actuel incorrect.")
+    if payload.current_password == payload.new_password:
+        raise HTTPException(status_code=400, detail="Le nouveau mot de passe doit être différent de l'ancien.")
+    current_user.password_hash = hash_password(payload.new_password)
+    db.add(
+        AuditLog(
+            user_id=current_user.id,
+            action="PASSWORD_CHANGED",
+            entity_type="User",
+            entity_id=current_user.id,
+        )
+    )
+    db.commit()
+    return {"status": "updated"}

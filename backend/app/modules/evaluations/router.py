@@ -851,6 +851,23 @@ def admin_record_defense_grade(
     }
 
 
+def _apply_result_approval(db: Session, proj: Project, result: DefenseResult, admin: User) -> None:
+    result.status = "APPROVED"
+    result.approved_by_user_id = admin.id
+    result.approved_at = datetime.now(timezone.utc)
+    proj.status = ProjectStatus.DEFENDED.value
+    _notify_students_result_published(db, proj, result)
+    db.add(
+        AuditLog(
+            user_id=admin.id,
+            action="DEFENSE_RESULT_APPROVED",
+            entity_type="DefenseResult",
+            entity_id=result.id,
+            details={"project_id": proj.id, "final_score": result.final_score, "mention": result.mention},
+        )
+    )
+
+
 @router.post("/projects/{project_id}/approve")
 def approve_final_defense_result(
     project_id: int,
@@ -874,21 +891,7 @@ def approve_final_defense_result(
     if not proj:
         raise HTTPException(status_code=404, detail="Projet introuvable.")
 
-    result.status = "APPROVED"
-    result.approved_by_user_id = admin.id
-    result.approved_at = datetime.now(timezone.utc)
-    proj.status = ProjectStatus.DEFENDED.value
-
-    _notify_students_result_published(db, proj, result)
-    db.add(
-        AuditLog(
-            user_id=admin.id,
-            action="DEFENSE_RESULT_APPROVED",
-            entity_type="DefenseResult",
-            entity_id=result.id,
-            details={"project_id": project_id, "final_score": result.final_score, "mention": result.mention},
-        )
-    )
+    _apply_result_approval(db, proj, result, admin)
     db.commit()
     return {
         "project_id": project_id,
@@ -896,3 +899,38 @@ def approve_final_defense_result(
         "mention": result.mention,
         "status": result.status,
     }
+
+
+@router.post("/approve-all")
+def approve_all_ready_defense_results(
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_roles(UserRole.ADMIN)),
+) -> dict:
+    """Batch-approve all graded defense results that are DRAFT or PRESIDENT_VERIFIED."""
+    pending_results = db.query(DefenseResult).filter(DefenseResult.status != "APPROVED").all()
+    if not pending_results:
+        return {"approved_count": 0}
+    proj_ids = [r.project_id for r in pending_results]
+    projs = {
+        p.id: p
+        for p in db.query(Project)
+        .options(joinedload(Project.student).joinedload(Student.user))
+        .filter(Project.id.in_(proj_ids))
+        .all()
+    }
+    approved_count = 0
+    for res in pending_results:
+        proj = projs.get(res.project_id)
+        if proj:
+            _apply_result_approval(db, proj, res, admin)
+            approved_count += 1
+    db.add(
+        AuditLog(
+            user_id=admin.id,
+            action="BULK_DEFENSE_RESULTS_APPROVED",
+            entity_type="DefenseResult",
+            details={"approved_count": approved_count},
+        )
+    )
+    db.commit()
+    return {"approved_count": approved_count}

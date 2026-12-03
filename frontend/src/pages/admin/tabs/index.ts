@@ -1,0 +1,9 @@
+export { AnalyticsTab } from './AnalyticsTab';
+export { PeopleTab } from './PeopleTab';
+export { ProjectsTab } from './ProjectsTab';
+export { JuryTab } from './JuryTab';
+export { AllocationTab } from './AllocationTab';
+export { EvaluationsTab } from './EvaluationsTab';
+export { ReportsTab } from './ReportsTab';
+export { SettingsTab } from './SettingsTab';
+export { PermissionsTab } from './PermissionsTab';
