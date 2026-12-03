@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import csv
 import io
+import re
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
@@ -10,25 +11,32 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session, joinedload
 
+from app.ai.analyzer import ProjectAnalyzer
 from app.core.database import get_db
 from app.core.security import hash_password, require_roles
-from app.domain.enums import ProjectVisibility, TopicStatus, UserRole
+from app.domain.enums import ProjectStatus, ProjectType, ProjectVisibility, TopicStatus, UserRole
 from app.models.entities import (
+    AcademicLevel,
     AuditLog,
+    AvailabilitySlot,
     DefenseResult,
+    DefenseSlot,
     Department,
     JuryAssignment,
     Professor,
     Project,
+    ProjectTeam,
     ProjectTopic,
     Room,
     Student,
     TeamMember,
     User,
 )
+from app.modules.academic_config.service import load_department_taxonomy, sync_project_taxonomies
 from app.modules.jury_management.service import get_persisted_schedule
 
 router = APIRouter(prefix="/reporting", tags=["Rapports, Exports & Intégration CSV"])
+_import_analyzer = ProjectAnalyzer()
 
 
 class CsvImportPayload(BaseModel):
@@ -1018,10 +1026,45 @@ def download_import_template_csv(
         writer.writerow(["name", "capacity", "location"])
         writer.writerow(["Salle C5", "35", "Bloc Informatique"])
         fname = "modele_import_salles_pfe.csv"
+    elif kind == "groups_topics":
+        writer.writerow(
+            [
+                "project_code",
+                "project_title",
+                "project_description",
+                "supervisor",
+                "students",
+                "domain",
+                "level",
+            ]
+        )
+        writer.writerow(
+            [
+                "PFE-2026-01",
+                "Diagnostic médical assisté par Vision par Ordinateur",
+                "Classification et segmentation d'images radiologiques avec IA explicable pour l'aide au diagnostic.",
+                "Hazmoune Samira",
+                "Amine Bouzidi, Ines Benali",
+                "Intelligence Artificielle",
+                "Master 2",
+            ]
+        )
+        writer.writerow(
+            [
+                "PFE-2026-02",
+                "Portail web de suivi pédagogique pour département universitaire",
+                "Application web React/FastAPI de suivi des projets et planification académique.",
+                "Dr. Tariq Benali",
+                "Yacine Khelifi",
+                "Génie Logiciel",
+                "Licence 3",
+            ]
+        )
+        fname = "modele_import_groupes_projets_pfe.csv"
     else:
         raise HTTPException(
             status_code=404,
-            detail="Modèle introuvable (utilisez 'topics', 'students', 'professors' ou 'rooms').",
+            detail="Modèle introuvable (utilisez 'topics', 'students', 'professors', 'rooms' ou 'groups_topics').",
         )
     output.seek(0)
     return StreamingResponse(
@@ -1126,11 +1169,44 @@ def download_import_template_xlsx(
             ],
             [26, 14, 28],
         ),
+        "groups_topics": (
+            "modele_import_groupes_projets.xlsx",
+            [
+                "project_code",
+                "project_title",
+                "project_description",
+                "supervisor",
+                "students",
+                "domain",
+                "level",
+            ],
+            [
+                [
+                    "PFE-2026-01",
+                    "Diagnostic médical assisté par Vision par Ordinateur",
+                    "Classification et segmentation d'images radiologiques avec IA explicable pour l'aide au diagnostic.",
+                    "Hazmoune Samira",
+                    "Amine Bouzidi, Ines Benali",
+                    "Intelligence Artificielle",
+                    "Master 2",
+                ],
+                [
+                    "PFE-2026-02",
+                    "Portail web de suivi pédagogique pour département universitaire",
+                    "Application web React/FastAPI de suivi des projets et planification académique.",
+                    "Dr. Tariq Benali",
+                    "Yacine Khelifi",
+                    "Génie Logiciel",
+                    "Licence 3",
+                ],
+            ],
+            [16, 40, 50, 24, 34, 26, 14],
+        ),
     }
     if kind not in specs:
         raise HTTPException(
             status_code=404,
-            detail="Modèle introuvable (utilisez 'students', 'professors', 'topics' ou 'rooms').",
+            detail="Modèle introuvable (utilisez 'students', 'professors', 'topics', 'rooms' ou 'groups_topics').",
         )
 
     fname, headers, sample_rows, widths = specs[kind]
@@ -1199,6 +1275,47 @@ def _parse_uploaded_tabular_file(filename: str, content: bytes) -> List[dict]:
     )
 
 
+def _slug_identifier(text: str, fallback: str = "user") -> str:
+    slug = re.sub(r"[^a-z0-9]+", ".", (text or "").lower()).strip(".")
+    return slug or fallback
+
+
+def _normalize_person_name(name: str) -> str:
+    cleaned = re.sub(r"^(dr|pr|prof)\.?\s+", "", (name or "").strip().lower())
+    return " ".join(cleaned.split())
+
+
+def _split_student_names(raw: str) -> List[str]:
+    if not raw:
+        return []
+    parts = [p.strip() for p in re.split(r"[,/&|،+\n]+", raw) if p.strip()]
+    seen: set[str] = set()
+    out: List[str] = []
+    for p in parts:
+        key = " ".join(p.lower().split())
+        if key and key not in seen:
+            seen.add(key)
+            out.append(p[:120])
+        if len(out) >= 4:
+            break
+    return out
+
+
+def _normalize_import_level(raw_level: str, raw_spec: str) -> tuple[str, str, str]:
+    combined = f"{raw_level} {raw_spec}".lower()
+    if "l3" in combined or "licence" in combined or "ليسانس" in combined:
+        return (
+            "L3",
+            "Licence 3 - 2026/2027",
+            raw_spec.strip()[:120] or "Licence 3 — Systèmes d'Information (SI)",
+        )
+    return (
+        "M2",
+        "Master 2 - 2026/2027",
+        raw_spec.strip()[:120] or "Master 2 — Intelligence Artificielle (IA)",
+    )
+
+
 def _pick(row: dict, *keys: str) -> str:
     for k in keys:
         val = row.get(k)
@@ -1220,7 +1337,7 @@ async def preview_tabular_import(
     _admin: User = Depends(require_roles(UserRole.ADMIN)),
 ) -> dict:
     """Parse an uploaded .xlsx or .csv file and preview VALID, DUPLICATE, and ERROR rows before import."""
-    if kind not in ("students", "professors", "topics", "rooms"):
+    if kind not in ("students", "professors", "topics", "rooms", "groups_topics"):
         raise HTTPException(status_code=400, detail="Type d'import invalide.")
 
     raw_bytes = await file.read()
@@ -1386,6 +1503,150 @@ async def preview_tabular_import(
                 valid_count += 1
             preview_rows.append({"row_number": idx, "status": status, "message": msg, "normalized": norm})
 
+    elif kind == "groups_topics":
+        existing_project_titles = {t[0].strip().lower() for t in db.query(Project.title).all()}
+        active_student_ids = {p[0] for p in db.query(Project.student_id).all()}
+        for tm in db.query(TeamMember.student_id, Project.id).join(Project, Project.team_id == TeamMember.team_id).all():
+            active_student_ids.add(tm[0])
+        students_by_email = {
+            u.email.lower(): st
+            for st, u in db.query(Student, User).join(User, Student.user_id == User.id).all()
+        }
+        seen_titles: set[str] = set()
+        seen_emails: set[str] = set()
+
+        for idx, r in enumerate(rows, start=2):
+            project_code = _pick(
+                r, "project_code", "code", "numero_projet", "num_projet", "id_projet", "رقم_المشروع"
+            )
+            raw_title = _pick(
+                r,
+                "project_title",
+                "title",
+                "titre",
+                "sujet",
+                "projet",
+                "اسم_المشروع",
+                "عنوان_المشروع",
+            )
+            stored_title = (
+                f"[{project_code}] {raw_title}"[:220]
+                if project_code and f"[{project_code.lower()}]" not in raw_title.lower()
+                else raw_title[:220]
+            )
+            domain = _pick(r, "domain", "domaine", "المجال") or "Informatique"
+            desc = _pick(
+                r, "project_description", "description", "resume", "وصف_المشروع", "الوصف"
+            ) or (f"{raw_title} ({domain})" if raw_title else "")
+            skills = _split_list(_pick(r, "skills", "technical_skills", "keywords", "competences"))
+
+            raw_level = _pick(r, "level", "niveau", "academic_year", "annee", "المستوى")
+            raw_spec = _pick(r, "specialization", "specialite", "parcours", "التخصص")
+            level_code, acad_year, spec = _normalize_import_level(raw_level, raw_spec)
+
+            sup_raw = _pick(
+                r,
+                "supervisor",
+                "supervisor_name",
+                "encadrant",
+                "nom_encadrant",
+                "professeur",
+                "professor_name",
+                "المشرف",
+                "الاستاذ",
+                "الأستاذ",
+            )
+            sup_email = _pick(r, "supervisor_email", "email_encadrant", "encadrant_email", "professor_email").lower()
+            if "@" in sup_raw and not sup_email:
+                sup_email = sup_raw.lower()
+                sup_name = ""
+            else:
+                sup_name = sup_raw
+
+            # Support unified `students` column (comma/slash/pipe separated) OR legacy student1/student2 columns
+            unified_students = _split_student_names(
+                _pick(
+                    r,
+                    "students",
+                    "student_names",
+                    "etudiants",
+                    "membres",
+                    "equipe",
+                    "الطلاب",
+                    "اسماء_الطلاب",
+                    "أسماء_الطلاب",
+                )
+            )
+            student_entries: List[dict] = []
+            if unified_students:
+                for s_idx, s_name in enumerate(unified_students, start=1):
+                    auto_num = f"{_slug_identifier(project_code, f'CSV{idx:03d}').upper()}-E{s_idx}"[:40]
+                    auto_email = f"{_slug_identifier(s_name)}.{idx}.{s_idx}@univ-pfe.dz"[:160]
+                    student_entries.append({"name": s_name, "email": auto_email, "number": auto_num})
+            else:
+                s1_name = _pick(r, "student1_name", "etudiant1_nom", "etudiant_nom", "etudiant", "student_name", "full_name", "nom")
+                s1_num_raw = _pick(r, "student1_number", "etudiant1_matricule", "student_number", "matricule")
+                s1_email_raw = _pick(r, "student1_email", "etudiant1_email", "student_email", "email").lower()
+                if s1_name:
+                    s1_num = s1_num_raw or f"CSV{idx:04d}"
+                    s1_email = s1_email_raw or f"{_slug_identifier(s1_name)}.{s1_num.lower()}@univ-pfe.dz"
+                    student_entries.append({"name": s1_name[:120], "email": s1_email[:160], "number": s1_num[:40]})
+                s2_name = _pick(r, "student2_name", "etudiant2_nom", "coequipier_nom", "coequipier")
+                s2_num_raw = _pick(r, "student2_number", "etudiant2_matricule", "coequipier_matricule")
+                s2_email_raw = _pick(r, "student2_email", "etudiant2_email", "coequipier_email").lower()
+                if s2_name:
+                    s2_num = s2_num_raw or f"CSV{idx:04d}B"
+                    s2_email = s2_email_raw or f"{_slug_identifier(s2_name)}.{s2_num.lower()}@univ-pfe.dz"
+                    student_entries.append({"name": s2_name[:120], "email": s2_email[:160], "number": s2_num[:40]})
+
+            norm = {
+                "project_code": project_code[:40],
+                "project_title": stored_title,
+                "raw_title": raw_title[:200],
+                "project_description": desc,
+                "supervisor": sup_name[:120] or sup_email[:120],
+                "supervisor_name": sup_name[:120],
+                "supervisor_email": sup_email[:160],
+                "students": ", ".join(s["name"] for s in student_entries),
+                "student_entries": student_entries,
+                "domain": domain[:120],
+                "level": level_code,
+                "academic_year": acad_year[:40],
+                "specialization": spec[:120],
+                "skills": skills,
+            }
+
+            dup_student = any(
+                (st := students_by_email.get(s["email"])) is not None and st.id in active_student_ids
+                for s in student_entries
+            )
+            file_student_emails = [s["email"] for s in student_entries]
+            has_dup_in_file_students = len(set(file_student_emails)) != len(file_student_emails) or any(
+                em in seen_emails for em in file_student_emails
+            )
+
+            if not student_entries or len(raw_title) < 4 or len(desc) < 5:
+                status, msg = "ERROR", "Étudiants, titre du projet et description requis"
+                err_count += 1
+            elif stored_title.lower() in existing_project_titles or dup_student:
+                status, msg = "DUPLICATE", "Projet ou étudiant déjà existant dans la base"
+                dup_count += 1
+            elif stored_title.lower() in seen_titles or has_dup_in_file_students:
+                status, msg = "DUPLICATE", "Doublon dans le fichier"
+                dup_count += 1
+            else:
+                has_sup = bool(sup_email or sup_name)
+                status, msg = (
+                    "VALID",
+                    f"Prêt ({level_code} · avec encadrant · éligible soutenance & jury)"
+                    if has_sup
+                    else f"Prêt ({level_code} · en attente d'encadrant)",
+                )
+                seen_titles.add(stored_title.lower())
+                seen_emails.update(file_student_emails)
+                valid_count += 1
+            preview_rows.append({"row_number": idx, "status": status, "message": msg, "normalized": norm})
+
     return {
         "kind": kind,
         "filename": file.filename or "import.xlsx",
@@ -1405,10 +1666,35 @@ def confirm_tabular_import(
     admin: User = Depends(require_roles(UserRole.ADMIN)),
 ) -> dict:
     """Confirm and persist validated rows from the Excel/CSV preview step."""
-    if kind not in ("students", "professors", "topics", "rooms"):
+    if kind not in ("students", "professors", "topics", "rooms", "groups_topics"):
         raise HTTPException(status_code=400, detail="Type d'import invalide.")
     if not payload.rows:
         raise HTTPException(status_code=400, detail="Aucune ligne valide à importer.")
+
+    def _ensure_student(
+        full_name: str, email: str, student_number: str, academic_year: str, specialization: str, skills: List[str], pw_hash: str
+    ) -> Optional[Student]:
+        existing_u = db.query(User).filter(User.email == email).first()
+        if existing_u:
+            return db.query(Student).filter(Student.user_id == existing_u.id).first()
+        if db.query(Student).filter(Student.student_number == student_number).first():
+            return None
+        u = User(full_name=full_name[:120], email=email[:160], password_hash=pw_hash, role=UserRole.STUDENT.value)
+        db.add(u)
+        db.flush()
+        st = Student(
+            user_id=u.id,
+            student_number=student_number[:40],
+            department_id=dept.id,
+            academic_year=academic_year[:40],
+            specialization=specialization[:120],
+            technical_skills=skills,
+            research_interests=[],
+            profile_visibility=ProjectVisibility.PUBLIC.value,
+        )
+        db.add(st)
+        db.flush()
+        return st
 
     dept = db.query(Department).first()
     imported = 0
@@ -1534,6 +1820,194 @@ def confirm_tabular_import(
                     is_active=True,
                 )
             )
+            imported += 1
+
+    elif kind == "groups_topics":
+        if not dept:
+            raise HTTPException(status_code=400, detail="Département introuvable.")
+        pw_hash = hash_password("Student123!")
+        prof_pw_hash = hash_password("Prof123!")
+        all_profs = db.query(Professor).options(joinedload(Professor.user)).all()
+        profs_by_email = {p.user.email.lower(): p for p in all_profs}
+        profs_by_name = {_normalize_person_name(p.user.full_name): p for p in all_profs}
+        existing_slots = db.query(DefenseSlot).all()
+        db_taxonomy = load_department_taxonomy(db, dept.id)
+
+        def _ensure_professor(sup_name: str, sup_email: str, dom_name: str, skills_list: List[str]) -> Optional[Professor]:
+            if not sup_email and not sup_name:
+                return None
+            if sup_email and sup_email in profs_by_email:
+                return profs_by_email[sup_email]
+            norm_n = _normalize_person_name(sup_name)
+            if norm_n and norm_n in profs_by_name:
+                return profs_by_name[norm_n]
+            target_email = sup_email if ("@" in sup_email) else f"{_slug_identifier(sup_name, 'prof')}@univ-pfe.dz"
+            if target_email in profs_by_email:
+                return profs_by_email[target_email]
+            display_name = (sup_name or target_email.split("@")[0].replace(".", " ").title())[:120]
+            u_p = db.query(User).filter(User.email == target_email).first()
+            if not u_p:
+                u_p = User(
+                    full_name=display_name,
+                    email=target_email[:160],
+                    password_hash=prof_pw_hash,
+                    role=UserRole.PROFESSOR.value,
+                )
+                db.add(u_p)
+                db.flush()
+            prof_obj = db.query(Professor).filter(Professor.user_id == u_p.id).first()
+            if not prof_obj:
+                prof_obj = Professor(
+                    user_id=u_p.id,
+                    department_id=dept.id,
+                    academic_grade="Maître de Conférences",
+                    academic_specialization=dom_name[:180],
+                    domains=[dom_name[:120]],
+                    technical_skills=list(dict.fromkeys(skills_list)),
+                    programming_languages=[],
+                    frameworks=[],
+                    research_interests=[],
+                    previous_experience="",
+                    supervision_history=[],
+                    maximum_supervision_capacity=8,
+                    maximum_jury_capacity=8,
+                    current_supervision_count=0,
+                    availability=True,
+                    is_jury_eligible=True,
+                )
+                db.add(prof_obj)
+                db.flush()
+                for sl in existing_slots:
+                    db.add(
+                        AvailabilitySlot(
+                            professor_id=prof_obj.id,
+                            date=sl.date,
+                            start_time=sl.start_time,
+                            end_time=sl.end_time,
+                            is_available=True,
+                        )
+                    )
+            profs_by_email[target_email] = prof_obj
+            if norm_n:
+                profs_by_name[norm_n] = prof_obj
+            return prof_obj
+
+        levels_by_code = {lv.code.upper(): lv.id for lv in db.query(AcademicLevel).all()}
+
+        for r in payload.rows:
+            title = (r.get("project_title") or "").strip()[:220]
+            domain_raw = (r.get("domain") or "").strip()
+            desc = (r.get("project_description") or "").strip() or (f"{title} ({domain_raw or 'Informatique'})")
+            skills_raw = r.get("skills") or []
+            acad_year = (r.get("academic_year") or "Master 2 - 2026/2027").strip()
+            spec = (r.get("specialization") or "Master 2 — Intelligence Artificielle (IA)").strip()
+            level_code = (r.get("level") or ("L3" if "licence" in acad_year.lower() else "M2")).upper()
+            resolved_level_id = levels_by_code.get(level_code)
+
+            sup_name = (r.get("supervisor_name") or "").strip()
+            sup_email = (r.get("supervisor_email") or "").strip().lower()
+            if not sup_name and not sup_email and r.get("supervisor"):
+                raw_s = str(r.get("supervisor")).strip()
+                if "@" in raw_s:
+                    sup_email = raw_s.lower()
+                else:
+                    sup_name = raw_s
+
+            student_entries = r.get("student_entries") or []
+            if not student_entries:
+                for key_n, key_e, key_num in [
+                    ("student1_name", "student1_email", "student1_number"),
+                    ("student2_name", "student2_email", "student2_number"),
+                ]:
+                    sn = (r.get(key_n) or "").strip()
+                    if sn:
+                        student_entries.append(
+                            {
+                                "name": sn,
+                                "email": (r.get(key_e) or "").strip().lower(),
+                                "number": (r.get(key_num) or "").strip(),
+                            }
+                        )
+
+            if not student_entries or len(title) < 4 or len(desc) < 5:
+                skipped += 1
+                continue
+            if db.query(Project).filter(Project.title == title).first():
+                skipped += 1
+                continue
+
+            created_students: List[Student] = []
+            for entry in student_entries[:4]:
+                st_obj = _ensure_student(
+                    entry["name"],
+                    entry["email"],
+                    entry["number"],
+                    acad_year,
+                    spec,
+                    skills_raw,
+                    pw_hash,
+                )
+                if (
+                    st_obj
+                    and not db.query(Project).filter(Project.student_id == st_obj.id).first()
+                    and not db.query(TeamMember).filter(TeamMember.student_id == st_obj.id).first()
+                ):
+                    if resolved_level_id and st_obj.level_id is None:
+                        st_obj.level_id = resolved_level_id
+                    created_students.append(st_obj)
+
+            if not created_students:
+                skipped += 1
+                continue
+
+            leader = created_students[0]
+            team_id = None
+            proj_type = ProjectType.INDIVIDUAL.value
+            if len(created_students) > 1:
+                team_label = " & ".join(entry["name"].split()[0] for entry in student_entries[:2])
+                team = ProjectTeam(
+                    name=f"Groupe {team_label}"[:120],
+                    leader_student_id=leader.id,
+                    max_size=len(created_students),
+                )
+                db.add(team)
+                db.flush()
+                for s_idx, st_row in enumerate(created_students):
+                    db.add(TeamMember(team_id=team.id, student_id=st_row.id, role="LEADER" if s_idx == 0 else "MEMBER"))
+                team_id = team.id
+                proj_type = ProjectType.TEAM.value
+
+            analysis = _import_analyzer.analyze(title, desc, user_domain=domain_raw or None, db_taxonomy=db_taxonomy)
+            resolved_domain = (domain_raw or analysis.main_domain)[:120]
+            sup = _ensure_professor(sup_name, sup_email, resolved_domain, skills_raw or analysis.technical_skills)
+            if sup:
+                sup.current_supervision_count += 1
+                if sup.current_supervision_count > sup.maximum_supervision_capacity:
+                    sup.maximum_supervision_capacity = sup.current_supervision_count
+                sup.is_jury_eligible = True
+
+            proj = Project(
+                student_id=leader.id,
+                department_id=dept.id,
+                level_id=resolved_level_id,
+                team_id=team_id,
+                supervisor_id=sup.id if sup else None,
+                title=title,
+                description=desc,
+                domain=resolved_domain,
+                subdomain=analysis.subdomain,
+                extracted_skills=list(dict.fromkeys(skills_raw or analysis.technical_skills)),
+                preferred_technologies=list(dict.fromkeys(analysis.programming_languages + analysis.frameworks)),
+                research_interests=list(dict.fromkeys(analysis.research_areas)),
+                project_type=proj_type,
+                team_member_names=[entry["name"] for entry in student_entries[: len(created_students)]],
+                status=ProjectStatus.SUPERVISED.value if sup else ProjectStatus.SUBMITTED.value,
+                visibility=ProjectVisibility.PUBLIC.value,
+                defense_eligible=bool(sup),
+            )
+            db.add(proj)
+            db.flush()
+            sync_project_taxonomies(db, proj)
             imported += 1
 
     db.add(

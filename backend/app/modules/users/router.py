@@ -4,11 +4,11 @@ from __future__ import annotations
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.database import get_db
-from app.core.security import get_current_user, require_roles
+from app.core.security import get_current_user, hash_password, require_roles
 from app.domain.enums import UserRole
 from app.models.entities import AuditLog, Department, Faculty, Professor, Student, User
 from app.modules.academic_config.service import (
@@ -31,6 +31,12 @@ class AdminCapacityUpdate(BaseModel):
     maximum_jury_capacity: int = Field(ge=0, le=30)
     availability: bool = True
     is_jury_eligible: bool = True
+
+
+class AdminUserCreate(BaseModel):
+    full_name: str = Field(min_length=3, max_length=120)
+    email: EmailStr
+    password: str = Field(min_length=6, max_length=128)
 
 
 @router.get("/departments")
@@ -217,3 +223,96 @@ def update_professor_capacity_admin(
     )
     db.commit()
     return {"id": prof.id, "updated": True}
+
+
+@router.get("/admins")
+def list_admin_users(
+    db: Session = Depends(get_db),
+    _admin: User = Depends(require_roles(UserRole.ADMIN)),
+) -> list:
+    """List all Admin / Head-of-Department accounts."""
+    admins = (
+        db.query(User)
+        .filter(User.role == UserRole.ADMIN.value)
+        .order_by(User.created_at.asc(), User.id.asc())
+        .all()
+    )
+    return [
+        {
+            "id": u.id,
+            "full_name": u.full_name,
+            "email": u.email,
+            "is_active": u.is_active,
+            "created_at": u.created_at.isoformat(),
+        }
+        for u in admins
+    ]
+
+
+@router.post("/admins", status_code=201)
+def create_admin_user(
+    payload: AdminUserCreate,
+    db: Session = Depends(get_db),
+    current_admin: User = Depends(require_roles(UserRole.ADMIN)),
+) -> dict:
+    """Create a new Admin / Department Coordinator account."""
+    email_norm = payload.email.lower().strip()
+    if db.query(User).filter(User.email == email_norm).first():
+        raise HTTPException(status_code=409, detail="Un compte avec cette adresse e-mail existe déjà.")
+
+    new_admin = User(
+        full_name=payload.full_name.strip(),
+        email=email_norm,
+        password_hash=hash_password(payload.password),
+        role=UserRole.ADMIN.value,
+        is_active=True,
+    )
+    db.add(new_admin)
+    db.flush()
+    db.add(
+        AuditLog(
+            user_id=current_admin.id,
+            action="ADMIN_ACCOUNT_CREATED",
+            entity_type="User",
+            entity_id=new_admin.id,
+            details={"email": new_admin.email, "full_name": new_admin.full_name},
+        )
+    )
+    db.commit()
+    return {
+        "id": new_admin.id,
+        "full_name": new_admin.full_name,
+        "email": new_admin.email,
+        "is_active": new_admin.is_active,
+        "created_at": new_admin.created_at.isoformat(),
+    }
+
+
+@router.patch("/admins/{admin_user_id}/toggle-active")
+def toggle_admin_user_active(
+    admin_user_id: int,
+    db: Session = Depends(get_db),
+    current_admin: User = Depends(require_roles(UserRole.ADMIN)),
+) -> dict:
+    """Activate or deactivate another Admin account without breaking audit trail integrity."""
+    if admin_user_id == current_admin.id:
+        raise HTTPException(status_code=400, detail="Vous ne pouvez pas désactiver votre propre compte administrateur.")
+    target = db.query(User).filter(User.id == admin_user_id, User.role == UserRole.ADMIN.value).first()
+    if not target:
+        raise HTTPException(status_code=404, detail="Compte administrateur introuvable.")
+    if target.is_active:
+        active_admins = db.query(User).filter(User.role == UserRole.ADMIN.value, User.is_active.is_(True)).count()
+        if active_admins <= 1:
+            raise HTTPException(status_code=400, detail="Au moins un compte administrateur actif doit être conservé.")
+    target.is_active = not target.is_active
+    db.add(
+        AuditLog(
+            user_id=current_admin.id,
+            action="ADMIN_ACCOUNT_STATUS_CHANGED",
+            entity_type="User",
+            entity_id=target.id,
+            details={"email": target.email, "is_active": target.is_active},
+        )
+    )
+    db.commit()
+    return {"id": target.id, "is_active": target.is_active}

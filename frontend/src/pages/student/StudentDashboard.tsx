@@ -47,6 +47,7 @@ import { DepartmentDocumentsCard } from '../../components/DepartmentDocumentsCar
 import { t } from '../../i18n/fr';
 import { clearPendingPublicTopic, readPublicContext } from '../../utils/publicContext';
 import {
+  CampaignPhasesState,
   MatchingResponse,
   ProfessorProfile,
   ProjectAnalysis,
@@ -73,6 +74,7 @@ export const StudentDashboard: React.FC = () => {
   const [availableStudents, setAvailableStudents] = useState<any[]>([]);
   const [studentProfile, setStudentProfile] = useState<any | null>(null);
   const [pfeCalendar, setPfeCalendar] = useState<PfeCalendarData | null>(null);
+  const [campaignPhases, setCampaignPhases] = useState<CampaignPhasesState | null>(null);
 
   // Student Profile edit state
   const [editFullName, setEditFullName] = useState('');
@@ -180,7 +182,7 @@ export const StudentDashboard: React.FC = () => {
   const loadAll = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
     try {
-      const [projRes, topRes, reqRes, intRes, profRes, teamRes, availRes, meRes, calRes] = await Promise.all([
+      const [projRes, topRes, reqRes, intRes, profRes, teamRes, availRes, meRes, calRes, phasesRes] = await Promise.all([
         api.get<ProjectItem[]>('/projects'),
         api.get<ProjectTopicItem[]>('/topics'),
         api.get<SupervisionRequestItem[]>('/supervision-requests'),
@@ -190,6 +192,7 @@ export const StudentDashboard: React.FC = () => {
         api.get('/teams/available-students'),
         api.get('/students/me'),
         api.get<PfeCalendarData>('/analytics/calendar'),
+        api.get<CampaignPhasesState>('/analytics/phases').catch(() => ({ data: null })),
       ]);
       setProjects(projRes.data);
       setTopics(topRes.data);
@@ -200,6 +203,7 @@ export const StudentDashboard: React.FC = () => {
       setAvailableStudents(availRes.data);
       setStudentProfile(meRes.data);
       setPfeCalendar(calRes.data);
+      if (phasesRes?.data) setCampaignPhases(phasesRes.data);
       setEditFullName((meRes.data.full_name || '').replace(' [Fictif]', ''));
       setEditSpec(meRes.data.specialization || '');
       setEditSkills((meRes.data.technical_skills || []).join(', '));
@@ -748,15 +752,18 @@ export const StudentDashboard: React.FC = () => {
       .includes(q);
   });
 
+  const teamPhaseClosed = campaignPhases ? !campaignPhases.team_formation_open : false;
+  const topicPhaseClosed = campaignPhases ? !campaignPhases.topic_selection_open : false;
+
   const navItems: NavItem[] = [
     { id: 'overview', label: 'Accueil', icon: <LayoutDashboard className="h-4 w-4" /> },
     {
       id: 'team',
-      label: 'Mon Groupe',
+      label: teamPhaseClosed ? 'Mon Groupe (Clôturé)' : 'Mon Groupe',
       icon: <UserPlus className="h-4 w-4" />,
-      badge: pendingTeamInvitesCount,
+      badge: teamPhaseClosed ? 0 : pendingTeamInvitesCount,
     },
-    { id: 'explore', label: 'Sujets Proposés', icon: <Compass className="h-4 w-4" /> },
+    { id: 'explore', label: topicPhaseClosed ? 'Catalogue (Lecture)' : 'Sujets Proposés', icon: <Compass className="h-4 w-4" /> },
     { id: 'professors', label: 'Enseignants', icon: <Users className="h-4 w-4" /> },
     { id: 'projects', label: 'Mes Projets', icon: <FolderPlus className="h-4 w-4" />, badge: projects.length },
     { id: 'find-supervisor', label: 'Matching IA', icon: <Sparkles className="h-4 w-4" /> },
@@ -930,6 +937,26 @@ export const StudentDashboard: React.FC = () => {
           {/* TAB 1: OVERVIEW */}
           {activeTab === 'overview' && (
             <div className="space-y-5">
+              {(teamPhaseClosed || topicPhaseClosed) && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-[4px] border border-[#B6D4FE] border-l-4 border-l-[#0D6EFD] bg-[#EFF6FF] px-4 py-3 text-xs text-[#1E3A5F]">
+                  <div className="flex items-center gap-2">
+                    <Lock className="h-4 w-4 text-[#0D6EFD] shrink-0" />
+                    <span>
+                      <strong>Phase active :</strong> Formation des groupes &amp; choix des sujets{' '}
+                      <strong>clôturés</strong>. Passez directement à la sélection de votre{' '}
+                      <strong>encadrant (Matching IA)</strong> et au suivi des soutenances.
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Button size="sm" onClick={() => setActiveTab('find-supervisor')}>
+                      <Sparkles className="h-3.5 w-3.5" /> Choisir mon encadrant
+                    </Button>
+                    <Button size="sm" variant="secondary" onClick={() => setActiveTab('supervisor')}>
+                      Suivi &amp; Soutenance
+                    </Button>
+                  </div>
+                </div>
+              )}
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <Card>
                   <div className="text-xs font-medium uppercase text-slate-500">Mes Projets PFE</div>
@@ -1052,6 +1079,14 @@ export const StudentDashboard: React.FC = () => {
           {activeTab === 'team' && (
             <div className="mx-auto max-w-5xl space-y-5">
               <PhaseDeadlineBanner calendar={pfeCalendar} phaseKey="team_formation" />
+              {teamPhaseClosed && (
+                <div className="flex items-center gap-2 rounded-[4px] border border-amber-300 border-l-4 border-l-amber-600 bg-amber-50/80 px-4 py-3 text-xs text-amber-950">
+                  <Lock className="h-4 w-4 text-amber-700 shrink-0" />
+                  <span>
+                    <strong>Phase clôturée :</strong> la constitution et la modification des groupes PFE sont terminées selon le calendrier du département. Consultation uniquement.
+                  </span>
+                </div>
+              )}
               {/* Incoming Invitations */}
               {(teamState?.incoming_invitations || []).length > 0 && (
                 <Card
@@ -1140,6 +1175,17 @@ export const StudentDashboard: React.FC = () => {
                 <div className="grid gap-6 lg:grid-cols-12">
                   <div className="lg:col-span-7">
                     <Card title="Créer un groupe (1 à 4 étudiants)">
+                      {teamPhaseClosed ? (
+                        <div className="space-y-2 rounded-[4px] border border-amber-200 bg-amber-50/60 p-4 text-xs text-amber-950">
+                          <div className="flex items-center gap-2 font-bold">
+                            <Lock className="h-4 w-4 text-amber-700" />
+                            Création de groupe clôturée
+                          </div>
+                          <p>
+                            La période de formation des groupes est terminée. Contactez l&apos;administration du département si votre groupe n&apos;apparaît pas encore.
+                          </p>
+                        </div>
+                      ) : (
                       <form onSubmit={handleCreateTeam} className="space-y-4">
                         <div>
                           <label className="label-field">Nom du groupe *</label>
@@ -1171,6 +1217,7 @@ export const StudentDashboard: React.FC = () => {
                           {creatingTeam ? 'Création...' : 'Créer'}
                         </Button>
                       </form>
+                      )}
                     </Card>
                   </div>
 
@@ -1287,8 +1334,9 @@ export const StudentDashboard: React.FC = () => {
                     </table>
                   </div>
 
-                  {/* Invite Another Registered Student (Leader only, when team not full) */}
-                  {teamState.team.leader_student_id === teamState.my_student_id &&
+                  {/* Invite Another Registered Student (Leader only, when team not full and phase open) */}
+                  {!teamPhaseClosed &&
+                    teamState.team.leader_student_id === teamState.my_student_id &&
                     !teamState.team.is_full && (
                       <Card title={`Inviter un camarade · ${teamState.my_specialization || ''}`}>
                         <div className="mb-4 grid gap-3 sm:grid-cols-2">
@@ -1487,6 +1535,16 @@ export const StudentDashboard: React.FC = () => {
                           Gérer mon groupe
                         </Button>
                       </div>
+                    </div>
+                  ) : topicPhaseClosed ? (
+                    <div className="space-y-3 rounded-[4px] border border-amber-300 border-l-4 border-l-amber-600 bg-amber-50/70 p-4 text-xs text-amber-950">
+                      <div className="flex items-center gap-2 font-bold text-sm">
+                        <Lock className="h-4 w-4 text-amber-700" />
+                        Phase de dépôt / choix de sujet clôturée
+                      </div>
+                      <p>
+                        La période de sélection des sujets est terminée. Si votre groupe et son sujet ont déjà été validés par l&apos;administration, ils apparaîtront ci-contre dès leur importation.
+                      </p>
                     </div>
                   ) : (
                   <form onSubmit={handleCreateProject} className="space-y-4">
@@ -1774,17 +1832,23 @@ export const StudentDashboard: React.FC = () => {
           {/* TAB 3: EXPLORE PROFESSOR TOPICS — OFFICIAL UNIVERSITY PORTAL TABLE STYLE */}
           {activeTab === 'explore' && (
             <div className="space-y-5">
-              {hasActiveProject && (
+              {(hasActiveProject || topicPhaseClosed) && (
                 <div className="mx-auto max-w-5xl flex flex-wrap items-center justify-between gap-2 rounded-[4px] border border-amber-300 border-l-4 border-l-amber-600 bg-amber-50/80 px-4 py-2.5 text-xs text-amber-950">
                   <div className="flex items-center gap-2">
                     <Lock className="h-4 w-4 text-amber-700" />
                     <span>
-                      Vous avez déjà un projet PFE actif (
-                      <strong>« {teamState?.active_project_title || projects[0]?.title} »</strong>) : le catalogue est en consultation uniquement.
+                      {topicPhaseClosed
+                        ? 'Phase de choix de sujet clôturée par le département : le catalogue est en consultation uniquement.'
+                        : (
+                          <>
+                            Vous avez déjà un projet PFE actif (
+                            <strong>« {teamState?.active_project_title || projects[0]?.title} »</strong>) : le catalogue est en consultation uniquement.
+                          </>
+                        )}
                     </span>
                   </div>
-                  <Button size="sm" variant="secondary" onClick={() => setActiveTab('projects')}>
-                    Voir notre projet
+                  <Button size="sm" variant="secondary" onClick={() => setActiveTab('find-supervisor')}>
+                    Matching Encadrant IA
                   </Button>
                 </div>
               )}
@@ -2029,7 +2093,7 @@ export const StudentDashboard: React.FC = () => {
                                   <Button
                                     size="sm"
                                     variant="secondary"
-                                    disabled={hasActiveProject}
+                                    disabled={hasActiveProject || topicPhaseClosed}
                                     onClick={() => {
                                       setBaseTopic(tp);
                                       setRequestBaseProfDirectly(tp.professor_remaining_capacity > 0);
@@ -2052,7 +2116,7 @@ export const StudentDashboard: React.FC = () => {
                                   </Button>
                                   <Button
                                     size="sm"
-                                    disabled={hasActiveProject || tp.professor_remaining_capacity <= 0}
+                                    disabled={hasActiveProject || topicPhaseClosed || tp.professor_remaining_capacity <= 0}
                                     onClick={() => {
                                       setApplyTopicTarget(tp);
                                       setApplyTopicMessage(
@@ -2061,7 +2125,9 @@ export const StudentDashboard: React.FC = () => {
                                     }}
                                   >
                                     <Send className="h-3.5 w-3.5" />
-                                    {hasActiveProject
+                                    {topicPhaseClosed
+                                      ? 'Phase clôturée'
+                                      : hasActiveProject
                                       ? 'Projet déjà actif'
                                       : tp.professor_remaining_capacity > 0
                                       ? 'Demander ce sujet'

@@ -31,6 +31,7 @@ import {
   Modal,
   ScoreBar,
   ToastNotification,
+  UniversityLogo,
   statusBadgeVariant,
 } from '../components/ui';
 import { t } from '../i18n/fr';
@@ -396,7 +397,8 @@ export const ProjectWorkspacePage: React.FC = () => {
             >
               <ArrowLeft className="h-3.5 w-3.5" /> Retour au tableau de bord
             </button>
-            <div className="hidden sm:block">
+            <div className="hidden sm:flex items-center gap-2.5">
+              <UniversityLogo size="sm" variant="circle" />
               <div className="text-sm font-bold tracking-wide text-white">
                 {t.appName} — Espace Projet
               </div>

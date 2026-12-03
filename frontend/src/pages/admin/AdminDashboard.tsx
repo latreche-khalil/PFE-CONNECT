@@ -23,6 +23,7 @@ import {
   ExternalLink,
   FileSpreadsheet,
   FolderKanban,
+  Lock,
   Play,
   Plus,
   Settings,
@@ -42,6 +43,7 @@ import {
   Card,
   DashboardSkeleton,
   EmptyState,
+  Modal,
   ToastNotification,
   statusBadgeVariant,
 } from '../../components/ui';
@@ -53,7 +55,7 @@ import {
 } from '../../components/DepartmentDocumentsCard';
 import { t } from '../../i18n/fr';
 import { cleanDisplayName } from '../../utils/format';
-import { AdminAnalytics, ProjectItem, ScheduleResponse } from '../../types';
+import { AdminAnalytics, CampaignPhasesState, ProjectItem, ScheduleResponse } from '../../types';
 
 const CHART_COLORS = ['#374A67', '#0D6EFD', '#2BA6E0', '#1E6E43', '#D97706', '#2C4B7C', '#64748B'];
 
@@ -67,6 +69,11 @@ export const AdminDashboard: React.FC = () => {
   const [analytics, setAnalytics] = useState<AdminAnalytics | null>(null);
   const [students, setStudents] = useState<any[]>([]);
   const [professors, setProfessors] = useState<any[]>([]);
+  const [adminUsers, setAdminUsers] = useState<any[]>([]);
+  const [newAdminName, setNewAdminName] = useState('');
+  const [newAdminEmail, setNewAdminEmail] = useState('');
+  const [newAdminPassword, setNewAdminPassword] = useState('');
+  const [creatingAdminUser, setCreatingAdminUser] = useState(false);
   const [projects, setProjects] = useState<ProjectItem[]>([]);
   const [requests, setRequests] = useState<any[]>([]);
   const [rooms, setRooms] = useState<any[]>([]);
@@ -153,9 +160,53 @@ export const AdminDashboard: React.FC = () => {
   const [enforceDeadlines, setEnforceDeadlines] = useState(false);
   const [savingCalendar, setSavingCalendar] = useState(false);
 
+  // Active Workflow Phase Toggles
+  const [campaignPhases, setCampaignPhases] = useState<CampaignPhasesState>({
+    team_formation_open: true,
+    topic_selection_open: true,
+    supervisor_selection_open: true,
+    defense_scheduling_open: true,
+    grading_open: true,
+  });
+  const [savingPhases, setSavingPhases] = useState(false);
+
+  // Batch Defense Slot Generator
+  const [batchStartDate, setBatchStartDate] = useState('2027-06-15');
+  const [batchEndDate, setBatchEndDate] = useState('2027-06-19');
+  const [batchDailyStart, setBatchDailyStart] = useState('09:00');
+  const [batchDailyEnd, setBatchDailyEnd] = useState('16:00');
+  const [batchDuration, setBatchDuration] = useState(45);
+  const [batchBreak, setBatchBreak] = useState(15);
+  const [generatingSlots, setGeneratingSlots] = useState(false);
+
+  // Hybrid PV Defense Grade Entry (Admin / Jury Secretary)
+  const [pvGradeModalTarget, setPvGradeModalTarget] = useState<{
+    project_id: number;
+    project_title: string;
+    current_score: number | null;
+  } | null>(null);
+  const [pvScore, setPvScore] = useState('14.5');
+  const [pvComments, setPvComments] = useState('');
+  const [pvReason, setPvReason] = useState('Saisie officielle du procès-verbal de soutenance');
+  const [pvAutoApprove, setPvAutoApprove] = useState(true);
+  const [savingPvGrade, setSavingPvGrade] = useState(false);
+
+  // Admin manual pre-assigned project + group creation modal
+  const [showAdminProjectModal, setShowAdminProjectModal] = useState(false);
+  const [adminProjStudent1, setAdminProjStudent1] = useState<number>(0);
+  const [adminProjStudent2, setAdminProjStudent2] = useState<number>(0);
+  const [adminProjTitle, setAdminProjTitle] = useState('');
+  const [adminProjDesc, setAdminProjDesc] = useState('');
+  const [adminProjDomain, setAdminProjDomain] = useState('');
+  const [adminProjSkills, setAdminProjSkills] = useState('');
+  const [adminProjSupervisorId, setAdminProjSupervisorId] = useState<number>(0);
+  const [creatingAdminProject, setCreatingAdminProject] = useState(false);
+
   // Documents & Data Hub sub-tab, Excel/CSV Import Preview, and Institutional Library
   const [reportsSubTab, setReportsSubTab] = useState<'exports' | 'import' | 'documents'>('exports');
-  const [importKind, setImportKind] = useState<'students' | 'professors' | 'topics' | 'rooms'>('students');
+  const [importKind, setImportKind] = useState<
+    'students' | 'professors' | 'topics' | 'rooms' | 'groups_topics'
+  >('groups_topics');
   const [importPreview, setImportPreview] = useState<{
     kind: string;
     filename: string;
@@ -202,6 +253,8 @@ export const AdminDashboard: React.FC = () => {
         teamsRes,
         calRes,
         docsRes,
+        phasesRes,
+        adminsRes,
       ] = await Promise.all([
         api.get<AdminAnalytics>('/analytics/admin-dashboard'),
         api.get('/users/students'),
@@ -223,7 +276,11 @@ export const AdminDashboard: React.FC = () => {
         api.get('/teams/admin/all'),
         api.get('/analytics/calendar'),
         api.get<DepartmentDocItem[]>('/documents'),
+        api.get<CampaignPhasesState>('/analytics/phases'),
+        api.get('/users/admins'),
       ]);
+      setAdminUsers(adminsRes.data || []);
+      if (phasesRes.data) setCampaignPhases(phasesRes.data);
       setRubricCriteria(rubRes.data?.criteria || []);
       setAllEvaluations(evAllRes.data || []);
       setAdminTeams(teamsRes.data || []);
@@ -383,6 +440,136 @@ export const AdminDashboard: React.FC = () => {
         label: newSlotLabel,
       });
       setBanner({ type: 'success', message: 'Créneau de soutenance ajouté.' });
+      await loadAll(true);
+    } catch (err) {
+      setBanner({ type: 'error', message: extractErrorMessage(err) });
+    }
+  };
+
+  const handleBatchGenerateSlots = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setGeneratingSlots(true);
+    try {
+      const res = await api.post('/scheduling/slots/generate', {
+        start_date: batchStartDate,
+        end_date: batchEndDate,
+        daily_start_time: `${batchDailyStart}:00`,
+        daily_end_time: `${batchDailyEnd}:00`,
+        slot_duration_minutes: Number(batchDuration),
+        break_minutes: Number(batchBreak),
+      });
+      setBanner({
+        type: 'success',
+        message: `${res.data.created_count} créneau(x) généré(s) automatiquement (${res.data.skipped_count} déjà existant(s)).`,
+      });
+      await loadAll(true);
+    } catch (err) {
+      setBanner({ type: 'error', message: extractErrorMessage(err) });
+    } finally {
+      setGeneratingSlots(false);
+    }
+  };
+
+  const handleSavePhases = async (nextPhases: CampaignPhasesState) => {
+    setSavingPhases(true);
+    try {
+      const res = await api.put<CampaignPhasesState>('/analytics/phases', {
+        team_formation_open: nextPhases.team_formation_open,
+        topic_selection_open: nextPhases.topic_selection_open,
+        supervisor_selection_open: nextPhases.supervisor_selection_open,
+        defense_scheduling_open: nextPhases.defense_scheduling_open,
+        grading_open: nextPhases.grading_open,
+      });
+      setCampaignPhases(res.data);
+      setBanner({
+        type: 'success',
+        message: 'Phases actives mises à jour et appliquées immédiatement à la plateforme.',
+      });
+    } catch (err) {
+      setBanner({ type: 'error', message: extractErrorMessage(err) });
+    } finally {
+      setSavingPhases(false);
+    }
+  };
+
+  const handleSavePvGrade = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pvGradeModalTarget) return;
+    setSavingPvGrade(true);
+    try {
+      const res = await api.post(`/evaluations/projects/${pvGradeModalTarget.project_id}/admin-record`, {
+        direct_final_score: Number(pvScore),
+        comments: pvComments.trim(),
+        reason: pvReason.trim(),
+        auto_approve: pvAutoApprove,
+      });
+      setBanner({
+        type: 'success',
+        message: `Note PV enregistrée pour « ${pvGradeModalTarget.project_title} » : ${res.data.final_score.toFixed(2)}/20 (${res.data.mention}).`,
+      });
+      setPvGradeModalTarget(null);
+      await loadAll(true);
+    } catch (err) {
+      setBanner({ type: 'error', message: extractErrorMessage(err) });
+    } finally {
+      setSavingPvGrade(false);
+    }
+  };
+
+  const handleOpenGroupsTopicsImport = () => {
+    setImportKind('groups_topics');
+    setImportPreview(null);
+    setReportsSubTab('import');
+    setActiveTab('reports');
+  };
+
+  const handleCreateAdminProject = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!adminProjStudent1) {
+      setBanner({ type: 'error', message: 'Veuillez sélectionner au moins un étudiant disponible.' });
+      return;
+    }
+    const studentIds =
+      adminProjStudent2 && adminProjStudent2 !== adminProjStudent1
+        ? [adminProjStudent1, adminProjStudent2]
+        : [adminProjStudent1];
+    setCreatingAdminProject(true);
+    try {
+      await api.post('/projects/admin', {
+        student_ids: studentIds,
+        title: adminProjTitle.trim(),
+        description: adminProjDesc.trim(),
+        domain: adminProjDomain.trim() || null,
+        extracted_skills: adminProjSkills
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean),
+        supervisor_id: adminProjSupervisorId > 0 ? adminProjSupervisorId : null,
+      });
+      setShowAdminProjectModal(false);
+      setAdminProjTitle('');
+      setAdminProjDesc('');
+      setAdminProjDomain('');
+      setAdminProjSkills('');
+      setAdminProjStudent1(0);
+      setAdminProjStudent2(0);
+      setAdminProjSupervisorId(0);
+      setBanner({ type: 'success', message: 'Projet & groupe enregistrés avec succès.' });
+      await loadAll(true);
+    } catch (err) {
+      setBanner({ type: 'error', message: extractErrorMessage(err) });
+    } finally {
+      setCreatingAdminProject(false);
+    }
+  };
+
+  const handleMarkAllSupervisedEligible = async () => {
+    try {
+      const res = await api.post('/projects/admin/mark-supervised-defense-eligible');
+      setBanner({
+        type: 'success',
+        message: `${res.data.updated_count} projet(s) encadré(s) marqué(s) éligible(s) pour la planification des soutenances.`,
+      });
       await loadAll(true);
     } catch (err) {
       setBanner({ type: 'error', message: extractErrorMessage(err) });
@@ -807,6 +994,37 @@ export const AdminDashboard: React.FC = () => {
     }
   };
 
+  const handleCreateAdminUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCreatingAdminUser(true);
+    try {
+      await api.post('/users/admins', {
+        full_name: newAdminName.trim(),
+        email: newAdminEmail.trim(),
+        password: newAdminPassword,
+      });
+      setNewAdminName('');
+      setNewAdminEmail('');
+      setNewAdminPassword('');
+      setBanner({ type: 'success', message: 'Nouveau compte administrateur créé avec succès.' });
+      await loadAll(true);
+    } catch (err) {
+      setBanner({ type: 'error', message: extractErrorMessage(err) });
+    } finally {
+      setCreatingAdminUser(false);
+    }
+  };
+
+  const handleToggleAdminActive = async (adminId: number) => {
+    try {
+      await api.patch(`/users/admins/${adminId}/toggle-active`);
+      setBanner({ type: 'info', message: 'Statut du compte administrateur mis à jour.' });
+      await loadAll(true);
+    } catch (err) {
+      setBanner({ type: 'error', message: extractErrorMessage(err) });
+    }
+  };
+
   const navGroups: NavGroup[] = [
     {
       section: 'PILOTAGE',
@@ -940,6 +1158,28 @@ export const AdminDashboard: React.FC = () => {
           {/* TAB 1: REAL DB ANALYTICS DASHBOARD */}
           {activeTab === 'analytics' && (
             <div className="space-y-5">
+              {!campaignPhases.team_formation_open && !campaignPhases.topic_selection_open && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-[5px] border border-[#B6D4FE] border-l-4 border-l-[#0D6EFD] bg-[#EFF6FF] px-4 py-3 text-xs text-[#1E3A5F]">
+                  <div className="flex items-center gap-2">
+                    <Lock className="h-4 w-4 text-[#0D6EFD] shrink-0" />
+                    <span>
+                      <strong>Mode Campagne Actif :</strong> Formation des groupes &amp; choix des sujets{' '}
+                      <strong>clôturés</strong> · <strong>Encadrement, Soutenances &amp; Notes actifs</strong>.
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    <Button size="sm" variant="secondary" onClick={() => setActiveTab('allocation')}>
+                      Affecter Encadrants
+                    </Button>
+                    <Button size="sm" variant="secondary" onClick={() => setActiveTab('jury')}>
+                      Créneaux &amp; Jurys
+                    </Button>
+                    <Button size="sm" onClick={() => setActiveTab('evaluations')}>
+                      Saisir Notes PV
+                    </Button>
+                  </div>
+                </div>
+              )}
               <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-5">
                 {[
                   { label: 'Étudiants inscrits', value: analytics.kpis.total_students, color: 'text-[#2C4B7C]', border: 'border-t-[#374A67]' },
@@ -1077,6 +1317,88 @@ export const AdminDashboard: React.FC = () => {
                 </Button>
               </div>
 
+              <Card title={`Administrateurs du département (${adminUsers.length})`}>
+                <div className="grid gap-5 lg:grid-cols-12">
+                  <div className="lg:col-span-7 overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead>
+                        <tr className="univ-table-head text-white">
+                          <th className="p-2.5">Administrateur</th>
+                          <th className="p-2.5">E-mail</th>
+                          <th className="p-2.5">Statut</th>
+                          <th className="p-2.5 text-right">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200">
+                        {adminUsers.map((au) => (
+                          <tr key={au.id} className="hover:bg-[#F8FAFC]">
+                            <td className="p-2.5 font-semibold text-[#2C4B7C]">
+                              {au.full_name}
+                              {au.id === user?.id && (
+                                <span className="ml-1.5 text-[10px] font-bold text-[#0D6EFD]">(Vous)</span>
+                              )}
+                            </td>
+                            <td className="p-2.5 font-mono text-[11px] text-slate-600">{au.email}</td>
+                            <td className="p-2.5">
+                              <Badge variant={au.is_active ? 'green' : 'red'}>
+                                {au.is_active ? 'Actif' : 'Désactivé'}
+                              </Badge>
+                            </td>
+                            <td className="p-2.5 text-right">
+                              {au.id !== user?.id ? (
+                                <Button
+                                  size="sm"
+                                  variant="secondary"
+                                  onClick={() => handleToggleAdminActive(au.id)}
+                                >
+                                  {au.is_active ? 'Désactiver' : 'Réactiver'}
+                                </Button>
+                              ) : (
+                                <span className="text-[11px] text-slate-400">Session active</span>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <form onSubmit={handleCreateAdminUser} className="lg:col-span-5 space-y-3 rounded-[5px] border border-[#D8DEE6] bg-[#F8FAFC] p-3.5">
+                    <div className="text-xs font-bold text-[#2C4B7C]">
+                      + Ajouter un administrateur / responsable
+                    </div>
+                    <input
+                      required
+                      minLength={3}
+                      value={newAdminName}
+                      onChange={(e) => setNewAdminName(e.target.value)}
+                      placeholder="Nom complet (ex. Chef Département)"
+                      className="input-field text-xs"
+                    />
+                    <input
+                      type="email"
+                      required
+                      value={newAdminEmail}
+                      onChange={(e) => setNewAdminEmail(e.target.value)}
+                      placeholder="E-mail officiel (ex. chef.dept@univ-skikda.dz)"
+                      className="input-field text-xs"
+                    />
+                    <input
+                      type="password"
+                      required
+                      minLength={6}
+                      value={newAdminPassword}
+                      onChange={(e) => setNewAdminPassword(e.target.value)}
+                      placeholder="Mot de passe initial (min. 6 car.)"
+                      className="input-field text-xs"
+                    />
+                    <Button type="submit" size="sm" disabled={creatingAdminUser} className="w-full">
+                      <Plus className="h-3.5 w-3.5" />
+                      {creatingAdminUser ? 'Création...' : 'Créer le compte administrateur'}
+                    </Button>
+                  </form>
+                </div>
+              </Card>
+
               <Card title={`Enseignants du département (${filteredProfs.length})`}>
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
@@ -1165,18 +1487,26 @@ export const AdminDashboard: React.FC = () => {
               <Card
                 title={`Projets PFE (${projects.length})`}
                 actions={
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() =>
-                      handleDownloadCsv(
-                        '/reporting/all-projects-complete.xlsx?level=ALL',
-                        'etat_projets_pfe_complet_L3_M2.xlsx'
-                      )
-                    }
-                  >
-                    <Download className="h-3.5 w-3.5" /> Exporter Excel
-                  </Button>
+                  <div className="flex flex-wrap gap-2">
+                    <Button size="sm" variant="secondary" onClick={handleOpenGroupsTopicsImport}>
+                      <Upload className="h-3.5 w-3.5" /> Importer Excel (Groupes &amp; Sujets)
+                    </Button>
+                    <Button size="sm" onClick={() => setShowAdminProjectModal(true)}>
+                      <Plus className="h-3.5 w-3.5" /> Ajouter Projet &amp; Groupe
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() =>
+                        handleDownloadCsv(
+                          '/reporting/all-projects-complete.xlsx?level=ALL',
+                          'etat_projets_pfe_complet_L3_M2.xlsx'
+                        )
+                      }
+                    >
+                      <Download className="h-3.5 w-3.5" /> Exporter Excel
+                    </Button>
+                  </div>
                 }
               >
                 <div className="overflow-x-auto">
@@ -1428,6 +1758,9 @@ export const AdminDashboard: React.FC = () => {
                 title="Planification des soutenances"
                 actions={
                   <div className="flex flex-wrap gap-2">
+                    <Button variant="secondary" size="sm" onClick={handleOpenGroupsTopicsImport}>
+                      <Upload className="h-3.5 w-3.5" /> Importer CSV (Étudiant + Projet + Encadrant)
+                    </Button>
                     <Button variant="secondary" size="sm" onClick={handleSaveJuryConfig}>
                       Enregistrer
                     </Button>
@@ -1447,6 +1780,34 @@ export const AdminDashboard: React.FC = () => {
                   </div>
                 }
               >
+                {(() => {
+                  const eligibleCount = projects.filter((p) => p.defense_eligible).length;
+                  const supervisedNotEligible = projects.filter(
+                    (p) => Boolean(p.supervisor_id) && !p.defense_eligible && p.status !== 'ARCHIVED'
+                  );
+                  return (
+                    <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-[5px] border border-[#B6D4FE] bg-[#EFF6FF]/70 px-3.5 py-2.5 text-xs text-[#1E3A5F]">
+                      <span>
+                        <strong>{eligibleCount}</strong> projet(s) prêt(s) pour soutenance ·{' '}
+                        <strong>{professors.length}</strong> enseignants (jurys sur les autres projets,{' '}
+                        {excludeSup ? 'exclus de leurs propres projets' : 'sans exclusion'}) ·{' '}
+                        <strong>{slots.length}</strong> créneau(x) · <strong>{rooms.length}</strong> salle(s)
+                      </span>
+                      <div className="flex flex-wrap gap-2">
+                        {supervisedNotEligible.length > 0 && (
+                          <Button size="sm" variant="secondary" onClick={handleMarkAllSupervisedEligible}>
+                            Rendre tous éligibles ({supervisedNotEligible.length})
+                          </Button>
+                        )}
+                        {projects.length === 0 && (
+                          <Button size="sm" onClick={handleOpenGroupsTopicsImport}>
+                            <Upload className="h-3.5 w-3.5" /> Importer CSV maintenant
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })()}
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                   <div>
                     <label className="label-field">Évaluateurs Licence 3</label>
@@ -1770,6 +2131,74 @@ export const AdminDashboard: React.FC = () => {
                       <Plus className="h-3.5 w-3.5" /> Ajouter un créneau
                     </Button>
                   </form>
+
+                  <form onSubmit={handleBatchGenerateSlots} className="mt-4 space-y-2 border-t border-slate-200 pt-3">
+                    <div className="text-[11px] font-bold uppercase tracking-wide text-[#2C4B7C]">
+                      Génération rapide en lot
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <input
+                        type="date"
+                        required
+                        aria-label="Date début lot"
+                        value={batchStartDate}
+                        onChange={(e) => setBatchStartDate(e.target.value)}
+                        className="input-field text-xs"
+                      />
+                      <input
+                        type="date"
+                        required
+                        aria-label="Date fin lot"
+                        value={batchEndDate}
+                        onChange={(e) => setBatchEndDate(e.target.value)}
+                        className="input-field text-xs"
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <input
+                        type="time"
+                        required
+                        aria-label="Heure début"
+                        value={batchDailyStart}
+                        onChange={(e) => setBatchDailyStart(e.target.value)}
+                        className="input-field text-xs"
+                      />
+                      <input
+                        type="time"
+                        required
+                        aria-label="Heure fin"
+                        value={batchDailyEnd}
+                        onChange={(e) => setBatchDailyEnd(e.target.value)}
+                        className="input-field text-xs"
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <input
+                        type="number"
+                        min={15}
+                        max={180}
+                        aria-label="Durée (min)"
+                        value={batchDuration}
+                        onChange={(e) => setBatchDuration(Number(e.target.value))}
+                        placeholder="Durée (min)"
+                        className="input-field text-xs"
+                      />
+                      <input
+                        type="number"
+                        min={0}
+                        max={60}
+                        aria-label="Pause (min)"
+                        value={batchBreak}
+                        onChange={(e) => setBatchBreak(Number(e.target.value))}
+                        placeholder="Pause (min)"
+                        className="input-field text-xs"
+                      />
+                    </div>
+                    <Button type="submit" size="sm" disabled={generatingSlots} className="w-full">
+                      <Calendar className="h-3.5 w-3.5" />
+                      {generatingSlots ? 'Génération...' : 'Générer tous les créneaux'}
+                    </Button>
+                  </form>
                 </Card>
 
                 <Card title={`Conflits d'intérêt (${conflicts.length})`}>
@@ -2051,6 +2480,22 @@ export const AdminDashboard: React.FC = () => {
                   </Button>
                 }
               >
+                {projects.filter((p) => !p.supervisor_id).length === 0 && (
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-[5px] border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs text-amber-950">
+                    <span>
+                      <strong>Aucun projet en attente d&apos;encadrant</strong> ({projects.length} projet(s) au total,{' '}
+                      {professors.length} enseignants disponibles). Importez vos groupes et sujets validés ou ajoutez-en un pour lancer la répartition.
+                    </span>
+                    <div className="flex flex-wrap gap-2">
+                      <Button size="sm" variant="secondary" onClick={handleOpenGroupsTopicsImport}>
+                        <Upload className="h-3.5 w-3.5" /> Importer Excel (Groupes &amp; Sujets)
+                      </Button>
+                      <Button size="sm" onClick={() => setShowAdminProjectModal(true)}>
+                        <Plus className="h-3.5 w-3.5" /> Ajouter manuellement
+                      </Button>
+                    </div>
+                  </div>
+                )}
                 {allocPreview ? (
                   <div className="space-y-4">
                     <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -2274,15 +2719,32 @@ export const AdminDashboard: React.FC = () => {
                               </Badge>
                             </td>
                             <td className="p-3 text-right">
-                              {ev.final_score !== null && ev.result_status !== 'APPROVED' ? (
-                                <Button size="sm" onClick={() => handleApproveResult(ev.project_id)}>
-                                  Approuver &amp; Publier
+                              <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                                <Button
+                                  size="sm"
+                                  variant="secondary"
+                                  onClick={() => {
+                                    setPvGradeModalTarget({
+                                      project_id: ev.project_id,
+                                      project_title: ev.project_title,
+                                      current_score: ev.final_score,
+                                    });
+                                    setPvScore(ev.final_score !== null ? String(ev.final_score) : '14.5');
+                                    setPvComments('');
+                                    setPvReason('Saisie officielle du procès-verbal de soutenance');
+                                    setPvAutoApprove(true);
+                                  }}
+                                >
+                                  {ev.final_score !== null ? 'Modifier PV' : 'Saisir Note PV'}
                                 </Button>
-                              ) : ev.result_status === 'APPROVED' ? (
-                                <span className="text-xs font-semibold text-emerald-700">Validé ✓</span>
-                              ) : (
-                                <span className="text-[11px] text-slate-400">Attente notes jury</span>
-                              )}
+                                {ev.final_score !== null && ev.result_status !== 'APPROVED' ? (
+                                  <Button size="sm" onClick={() => handleApproveResult(ev.project_id)}>
+                                    Approuver &amp; Publier
+                                  </Button>
+                                ) : ev.result_status === 'APPROVED' ? (
+                                  <span className="text-xs font-semibold text-emerald-700">Validé ✓</span>
+                                ) : null}
+                              </div>
                             </td>
                           </tr>
                         ))}
@@ -2472,11 +2934,14 @@ export const AdminDashboard: React.FC = () => {
                         <select
                           value={importKind}
                           onChange={(e) => {
-                            setImportKind(e.target.value as 'students' | 'professors' | 'topics' | 'rooms');
+                            setImportKind(
+                              e.target.value as 'students' | 'professors' | 'topics' | 'rooms' | 'groups_topics'
+                            );
                             setImportPreview(null);
                           }}
                           className="input-field"
                         >
+                          <option value="groups_topics">Groupes, Projets &amp; Encadrants (CSV / Excel)</option>
                           <option value="students">Étudiants (L3 / M2)</option>
                           <option value="professors">Enseignants</option>
                           <option value="topics">Sujets PFE</option>
@@ -2501,12 +2966,24 @@ export const AdminDashboard: React.FC = () => {
                         variant="secondary"
                         onClick={() =>
                           handleDownloadCsv(
+                            `/reporting/templates/${importKind}.csv`,
+                            `modele_import_${importKind}.csv`
+                          )
+                        }
+                      >
+                        <Download className="h-3.5 w-3.5" /> Modèle CSV (.csv)
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() =>
+                          handleDownloadCsv(
                             `/reporting/templates/${importKind}.xlsx`,
                             `modele_import_${importKind}.xlsx`
                           )
                         }
                       >
-                        <Download className="h-3.5 w-3.5" /> Télécharger le modèle
+                        <Download className="h-3.5 w-3.5" /> Modèle Excel (.xlsx)
                       </Button>
                     </div>
                   </Card>
@@ -2590,6 +3067,27 @@ export const AdminDashboard: React.FC = () => {
                                       <span>
                                         <strong>{row.normalized.name || '—'}</strong> · Capacité{' '}
                                         {row.normalized.capacity} · {row.normalized.location}
+                                      </span>
+                                    )}
+                                    {importPreview.kind === 'groups_topics' && (
+                                      <span>
+                                        <strong>{row.normalized.project_title || '—'}</strong> ·{' '}
+                                        {row.normalized.students ||
+                                          `${row.normalized.student1_name || ''}${
+                                            row.normalized.student2_name ? ` & ${row.normalized.student2_name}` : ''
+                                          }`}{' '}
+                                        · <span className="text-slate-500">{row.normalized.domain}</span>
+                                        {row.normalized.level && (
+                                          <Badge variant={row.normalized.level === 'L3' ? 'amber' : 'navy'} className="ml-1.5">
+                                            {row.normalized.level}
+                                          </Badge>
+                                        )}
+                                        {(row.normalized.supervisor || row.normalized.supervisor_name || row.normalized.supervisor_email) && (
+                                          <span className="ml-1.5 font-semibold text-[#0D6EFD]">
+                                            · Encadrant :{' '}
+                                            {row.normalized.supervisor || row.normalized.supervisor_name || row.normalized.supervisor_email}
+                                          </span>
+                                        )}
                                       </span>
                                     )}
                                   </td>
@@ -2809,6 +3307,66 @@ export const AdminDashboard: React.FC = () => {
           {/* TAB: PARAMÈTRES ACADÉMIQUES (CONFIGURATION) */}
           {activeTab === 'settings' && (
             <div className="grid gap-5 lg:grid-cols-12">
+              <div className="lg:col-span-12">
+                <Card
+                  title="Pilotage des phases actives de la campagne PFE"
+                  actions={
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={savingPhases}
+                      onClick={() =>
+                        handleSavePhases({
+                          team_formation_open: false,
+                          topic_selection_open: false,
+                          supervisor_selection_open: true,
+                          defense_scheduling_open: true,
+                          grading_open: true,
+                        })
+                      }
+                    >
+                      <Lock className="h-3.5 w-3.5" />
+                      Activer : Encadrants + Soutenances + Notes
+                    </Button>
+                  }
+                >
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                    {[
+                      { key: 'team_formation_open' as const, label: '1. Formation des groupes' },
+                      { key: 'topic_selection_open' as const, label: '2. Choix / dépôt des sujets' },
+                      { key: 'supervisor_selection_open' as const, label: "3. Choix de l'encadrant" },
+                      { key: 'defense_scheduling_open' as const, label: '4. Dates & Jurys' },
+                      { key: 'grading_open' as const, label: '5. Saisie des notes' },
+                    ].map((item) => {
+                      const checked = Boolean(campaignPhases[item.key]);
+                      return (
+                        <label
+                          key={item.key}
+                          className={`flex items-center justify-between gap-2 rounded-[5px] border p-3 text-xs cursor-pointer transition-colors ${
+                            checked
+                              ? 'border-emerald-200 bg-emerald-50/60 text-emerald-950'
+                              : 'border-amber-200 bg-amber-50/70 text-amber-950'
+                          }`}
+                        >
+                          <span className="font-semibold">{item.label}</span>
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            disabled={savingPhases}
+                            onChange={(e) =>
+                              handleSavePhases({
+                                ...campaignPhases,
+                                [item.key]: e.target.checked,
+                              })
+                            }
+                            className="h-4 w-4 accent-[#0D6EFD]"
+                          />
+                        </label>
+                      );
+                    })}
+                  </div>
+                </Card>
+              </div>
               <div className="lg:col-span-8">
                 <Card title="Paramètres académiques">
                   <form onSubmit={handleSaveAcademicSettings} className="space-y-4">
@@ -3235,6 +3793,206 @@ export const AdminDashboard: React.FC = () => {
           )}
         </>
       )}
+
+      <Modal
+        open={showAdminProjectModal}
+        onClose={() => setShowAdminProjectModal(false)}
+        title="Ajouter un Projet & Groupe validés"
+      >
+        {(() => {
+          const busyIds = new Set(
+            adminTeams.flatMap((tm) => (tm.members || []).map((m: any) => m.student_id))
+          );
+          const freeStudents = students.filter(
+            (s) => !busyIds.has(s.id) && (s.projects_count || 0) === 0
+          );
+          return (
+            <form onSubmit={handleCreateAdminProject} className="space-y-3.5">
+              {freeStudents.length === 0 ? (
+                <div className="rounded border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950 space-y-2">
+                  <p>
+                    Aucun étudiant libre sans projet dans la base. Utilisez l&apos;import Excel/CSV{' '}
+                    <strong>Groupes &amp; Sujets validés</strong> pour créer automatiquement les étudiants, leurs groupes et leurs sujets en un seul fichier.
+                  </p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => {
+                      setShowAdminProjectModal(false);
+                      handleOpenGroupsTopicsImport();
+                    }}
+                  >
+                    <Upload className="h-3.5 w-3.5" /> Ouvrir l&apos;import Excel Groupes &amp; Sujets
+                  </Button>
+                </div>
+              ) : (
+                <>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="label-field">Étudiant 1 (Chef de groupe) *</label>
+                      <select
+                        required
+                        value={adminProjStudent1}
+                        onChange={(e) => setAdminProjStudent1(Number(e.target.value))}
+                        className="input-field text-xs"
+                      >
+                        <option value={0}>-- Sélectionner --</option>
+                        {freeStudents.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.full_name} ({s.student_number})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="label-field">Coéquipier (facultatif)</label>
+                      <select
+                        value={adminProjStudent2}
+                        onChange={(e) => setAdminProjStudent2(Number(e.target.value))}
+                        className="input-field text-xs"
+                      >
+                        <option value={0}>Aucun (Monôme)</option>
+                        {freeStudents
+                          .filter((s) => s.id !== adminProjStudent1)
+                          .map((s) => (
+                            <option key={s.id} value={s.id}>
+                              {s.full_name} ({s.student_number})
+                            </option>
+                          ))}
+                      </select>
+                    </div>
+                  </div>
+                  <div>
+                    <label className="label-field">Titre du sujet validé *</label>
+                    <input
+                      required
+                      minLength={5}
+                      value={adminProjTitle}
+                      onChange={(e) => setAdminProjTitle(e.target.value)}
+                      placeholder="Ex. Diagnostic médical par Deep Learning explicable"
+                      className="input-field"
+                    />
+                  </div>
+                  <div>
+                    <label className="label-field">Description du projet *</label>
+                    <textarea
+                      required
+                      minLength={10}
+                      rows={3}
+                      value={adminProjDesc}
+                      onChange={(e) => setAdminProjDesc(e.target.value)}
+                      placeholder="Contexte, objectifs et technologies..."
+                      className="input-field"
+                    />
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="label-field">Domaine (optionnel — auto IA si vide)</label>
+                      <input
+                        value={adminProjDomain}
+                        onChange={(e) => setAdminProjDomain(e.target.value)}
+                        placeholder="Ex. Intelligence Artificielle"
+                        className="input-field text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="label-field">Compétences (séparées par virgules)</label>
+                      <input
+                        value={adminProjSkills}
+                        onChange={(e) => setAdminProjSkills(e.target.value)}
+                        placeholder="Python, Deep Learning, FastAPI"
+                        className="input-field text-xs"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="label-field">Encadrant (laisser vide pour le Matching / Allocation)</label>
+                    <select
+                      value={adminProjSupervisorId}
+                      onChange={(e) => setAdminProjSupervisorId(Number(e.target.value))}
+                      className="input-field text-xs"
+                    >
+                      <option value={0}>Non affecté (à répartir via IA / OR-Tools)</option>
+                      {professors.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.full_name} ({p.current_supervision_count}/{p.maximum_supervision_capacity})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="flex justify-end gap-2 pt-2">
+                    <Button type="button" variant="secondary" onClick={() => setShowAdminProjectModal(false)}>
+                      Annuler
+                    </Button>
+                    <Button type="submit" disabled={creatingAdminProject}>
+                      {creatingAdminProject ? 'Enregistrement...' : 'Créer le projet & groupe'}
+                    </Button>
+                  </div>
+                </>
+              )}
+            </form>
+          );
+        })()}
+      </Modal>
+
+      <Modal
+        open={Boolean(pvGradeModalTarget)}
+        onClose={() => setPvGradeModalTarget(null)}
+        title={`Saisie / Correction Note PV — ${pvGradeModalTarget?.project_title || ''}`}
+      >
+        <form onSubmit={handleSavePvGrade} className="space-y-4">
+          <div>
+            <label className="label-field">Note finale de soutenance (/20) *</label>
+            <input
+              type="number"
+              required
+              min={0}
+              max={20}
+              step={0.25}
+              value={pvScore}
+              onChange={(e) => setPvScore(e.target.value)}
+              className="input-field font-bold"
+            />
+          </div>
+          <div>
+            <label className="label-field">Observations du jury / PV</label>
+            <textarea
+              rows={2}
+              value={pvComments}
+              onChange={(e) => setPvComments(e.target.value)}
+              placeholder="Appréciation générale ou remarques du procès-verbal..."
+              className="input-field"
+            />
+          </div>
+          <div>
+            <label className="label-field">Motif d&apos;audit obligatoire *</label>
+            <input
+              required
+              minLength={3}
+              value={pvReason}
+              onChange={(e) => setPvReason(e.target.value)}
+              className="input-field"
+            />
+          </div>
+          <label className="flex items-center gap-2 text-xs font-medium text-[#223247] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={pvAutoApprove}
+              onChange={(e) => setPvAutoApprove(e.target.checked)}
+              className="h-4 w-4 accent-[#0D6EFD]"
+            />
+            Approuver et publier immédiatement aux étudiants concernés
+          </label>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="secondary" onClick={() => setPvGradeModalTarget(null)}>
+              Annuler
+            </Button>
+            <Button type="submit" disabled={savingPvGrade}>
+              {savingPvGrade ? 'Enregistrement...' : 'Enregistrer la note PV'}
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </AppShell>
   );
 };

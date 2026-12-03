@@ -1,13 +1,14 @@
 """Defense Scheduling resource management: rooms, defense slots, availability, and conflicts."""
 from __future__ import annotations
 
-from datetime import date, time
-from typing import Optional
+from datetime import date, datetime, time, timedelta
+from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session, joinedload
 
+from app.core.calendar_rules import assert_phase_open
 from app.core.database import get_db
 from app.core.security import get_current_user, require_roles
 from app.domain.enums import UserRole
@@ -37,6 +38,16 @@ class DefenseSlotCreate(BaseModel):
     start_time: time
     end_time: time
     label: Optional[str] = Field(default=None, max_length=120)
+
+
+class BatchDefenseSlotsRequest(BaseModel):
+    start_date: date
+    end_date: date
+    daily_start_time: time = Field(default=time(9, 0))
+    daily_end_time: time = Field(default=time(16, 0))
+    slot_duration_minutes: int = Field(default=45, ge=15, le=180)
+    break_minutes: int = Field(default=15, ge=0, le=60)
+    skip_weekdays: List[int] = Field(default_factory=lambda: [4, 5])  # Friday=4, Saturday=5 by default
 
 
 class ConflictCreate(BaseModel):
@@ -137,40 +148,37 @@ def list_defense_slots(
     ]
 
 
-@router.post("/slots", status_code=201)
-def create_defense_slot(
-    payload: DefenseSlotCreate,
-    db: Session = Depends(get_db),
-    admin: User = Depends(require_roles(UserRole.ADMIN)),
-) -> dict:
-    if payload.end_time <= payload.start_time:
-        raise HTTPException(status_code=400, detail="L'heure de fin doit être postérieure à l'heure de début.")
+def _create_slot_with_availabilities(
+    db: Session,
+    slot_date: date,
+    s_time: time,
+    e_time: time,
+    label: Optional[str] = None,
+) -> Optional[DefenseSlot]:
+    """Create a DefenseSlot if not duplicate and seed default AvailabilitySlot rows for professors."""
     existing = (
         db.query(DefenseSlot)
-        .filter_by(date=payload.date, start_time=payload.start_time, end_time=payload.end_time)
+        .filter_by(date=slot_date, start_time=s_time, end_time=e_time)
         .first()
     )
     if existing:
-        raise HTTPException(status_code=409, detail="Ce créneau de soutenance existe déjà.")
-
+        return None
     slot = DefenseSlot(
-        date=payload.date,
-        start_time=payload.start_time,
-        end_time=payload.end_time,
-        label=payload.label or f"{payload.date.isoformat()} {payload.start_time.strftime('%H:%M')}",
+        date=slot_date,
+        start_time=s_time,
+        end_time=e_time,
+        label=label or f"{slot_date.isoformat()} {s_time.strftime('%H:%M')}",
     )
     db.add(slot)
     db.flush()
-
-    # Initialize default available entries for all professors on this new slot
     for prof in db.query(Professor).all():
         exists_av = (
             db.query(AvailabilitySlot)
             .filter_by(
                 professor_id=prof.id,
-                date=payload.date,
-                start_time=payload.start_time,
-                end_time=payload.end_time,
+                date=slot_date,
+                start_time=s_time,
+                end_time=e_time,
             )
             .first()
         )
@@ -178,12 +186,27 @@ def create_defense_slot(
             db.add(
                 AvailabilitySlot(
                     professor_id=prof.id,
-                    date=payload.date,
-                    start_time=payload.start_time,
-                    end_time=payload.end_time,
+                    date=slot_date,
+                    start_time=s_time,
+                    end_time=e_time,
                     is_available=True,
                 )
             )
+    return slot
+
+
+@router.post("/slots", status_code=201)
+def create_defense_slot(
+    payload: DefenseSlotCreate,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_roles(UserRole.ADMIN)),
+) -> dict:
+    assert_phase_open(db, "defense_scheduling")
+    if payload.end_time <= payload.start_time:
+        raise HTTPException(status_code=400, detail="L'heure de fin doit être postérieure à l'heure de début.")
+    slot = _create_slot_with_availabilities(db, payload.date, payload.start_time, payload.end_time, payload.label)
+    if not slot:
+        raise HTTPException(status_code=409, detail="Ce créneau de soutenance existe déjà.")
 
     db.add(AuditLog(user_id=admin.id, action="DEFENSE_SLOT_CREATED", entity_type="DefenseSlot", entity_id=slot.id))
     db.commit()
@@ -194,6 +217,68 @@ def create_defense_slot(
         "end_time": slot.end_time.strftime("%H:%M"),
         "label": slot.label,
     }
+
+
+@router.post("/slots/generate", status_code=201)
+def generate_defense_slots_batch(
+    payload: BatchDefenseSlotsRequest,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_roles(UserRole.ADMIN)),
+) -> dict:
+    """Batch-generate non-overlapping defense slots over a date range for fast scheduling setup."""
+    assert_phase_open(db, "defense_scheduling")
+    if payload.end_date < payload.start_date:
+        raise HTTPException(status_code=400, detail="La date de fin doit être >= date de début.")
+    if (payload.end_date - payload.start_date).days > 31:
+        raise HTTPException(status_code=400, detail="Plage maximale de génération : 31 jours.")
+    if payload.daily_end_time <= payload.daily_start_time:
+        raise HTTPException(status_code=400, detail="L'heure de fin journalière doit suivre l'heure de début.")
+
+    created: List[dict] = []
+    skipped = 0
+    step_delta = timedelta(minutes=payload.slot_duration_minutes)
+    gap_delta = timedelta(minutes=payload.break_minutes)
+
+    cur_date = payload.start_date
+    while cur_date <= payload.end_date:
+        if cur_date.weekday() not in set(payload.skip_weekdays):
+            cur_dt = datetime.combine(cur_date, payload.daily_start_time)
+            end_dt = datetime.combine(cur_date, payload.daily_end_time)
+            while cur_dt + step_delta <= end_dt:
+                slot_end_dt = cur_dt + step_delta
+                slot = _create_slot_with_availabilities(
+                    db, cur_date, cur_dt.time(), slot_end_dt.time()
+                )
+                if slot:
+                    created.append(
+                        {
+                            "id": slot.id,
+                            "date": slot.date.isoformat(),
+                            "start_time": slot.start_time.strftime("%H:%M"),
+                            "end_time": slot.end_time.strftime("%H:%M"),
+                            "label": slot.label,
+                        }
+                    )
+                else:
+                    skipped += 1
+                cur_dt = slot_end_dt + gap_delta
+        cur_date += timedelta(days=1)
+
+    db.add(
+        AuditLog(
+            user_id=admin.id,
+            action="DEFENSE_SLOTS_BATCH_GENERATED",
+            entity_type="DefenseSlot",
+            details={
+                "start_date": payload.start_date.isoformat(),
+                "end_date": payload.end_date.isoformat(),
+                "created_count": len(created),
+                "skipped_count": skipped,
+            },
+        )
+    )
+    db.commit()
+    return {"created_count": len(created), "skipped_count": skipped, "slots": created}
 
 
 @router.delete("/slots/{slot_id}", status_code=204)

@@ -8,6 +8,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.core.calendar_rules import assert_phase_open
 from app.core.database import SessionLocal, get_db
 from app.core.jobs import FastAPIJobRunner
 from app.core.security import get_current_user, require_roles
@@ -112,6 +113,7 @@ def trigger_jury_optimization(
     db: Session = Depends(get_db),
     admin: User = Depends(require_roles(UserRole.ADMIN)),
 ) -> dict:
+    assert_phase_open(db, "defense_scheduling")
     overrides = {}
     if payload.required_roles is not None:
         overrides["required_roles"] = [r.strip().upper() for r in payload.required_roles if r.strip()]

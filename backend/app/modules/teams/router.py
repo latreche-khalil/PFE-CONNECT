@@ -503,6 +503,7 @@ def respond_to_team_invitation(
         return {"id": inv.id, "status": inv.status}
 
     # ACCEPTING — strict transactional lock: cannot already be in a team or own a project
+    assert_phase_open(db, "team_formation")
     if db.query(TeamMember).filter(TeamMember.student_id == me.id).first():
         raise HTTPException(
             status_code=409,

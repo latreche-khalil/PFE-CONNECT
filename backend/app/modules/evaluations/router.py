@@ -15,7 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session, joinedload
 
-from app.core.calendar_rules import detect_student_level
+from app.core.calendar_rules import assert_phase_open, detect_student_level
 from app.core.database import get_db
 from app.core.security import get_current_user, require_roles
 from app.domain.enums import ProjectStatus, UserRole
@@ -401,6 +401,7 @@ def submit_jury_evaluation(
     current_user: User = Depends(require_roles(UserRole.PROFESSOR)),
 ) -> dict:
     """Submit or update a jury member's evaluation according to the official weighted rubric."""
+    assert_phase_open(db, "grading")
     prof = db.query(Professor).filter(Professor.user_id == current_user.id).first()
     if not prof:
         raise HTTPException(status_code=404, detail="Profil enseignant introuvable.")
@@ -724,6 +725,132 @@ def list_all_defense_evaluations_admin(
     return rows
 
 
+class AdminDefenseRecordRequest(BaseModel):
+    direct_final_score: float = Field(ge=0.0, le=20.0)
+    comments: str = Field(default="", max_length=1200)
+    reason: str = Field(min_length=3, max_length=300)
+    auto_approve: bool = False
+
+
+def _project_mention_thresholds(db: Session, proj: Project) -> Optional[dict]:
+    dept_id = proj.department_id
+    if dept_id is None and proj.student:
+        dept_id = proj.student.department_id
+    if dept_id is not None:
+        rule = db.query(DepartmentAcademicRule).filter_by(department_id=dept_id).first()
+        if rule and rule.mention_thresholds:
+            return rule.mention_thresholds
+    return None
+
+
+def _notify_students_result_published(db: Session, proj: Project, result: DefenseResult) -> None:
+    notify_user_ids = [proj.student.user_id]
+    if proj.team_id is not None:
+        t_members = (
+            db.query(TeamMember)
+            .options(joinedload(TeamMember.student))
+            .filter(TeamMember.team_id == proj.team_id)
+            .all()
+        )
+        for tm in t_members:
+            if tm.student and tm.student.user_id not in notify_user_ids:
+                notify_user_ids.append(tm.student.user_id)
+    for uid in notify_user_ids:
+        db.add(
+            Notification(
+                user_id=uid,
+                title="Résultat officiel de soutenance PFE publié",
+                message=f"Votre note finale pour « {proj.title} » a été validée : {result.final_score:.2f}/20 (Mention : {result.mention}).",
+            )
+        )
+
+
+@router.post("/projects/{project_id}/admin-record")
+def admin_record_defense_grade(
+    project_id: int,
+    payload: AdminDefenseRecordRequest,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_roles(UserRole.ADMIN)),
+) -> dict:
+    """Record or update an official PV defense grade from Department Administration with mandatory audit trail."""
+    assert_phase_open(db, "grading")
+    proj = (
+        db.query(Project)
+        .options(joinedload(Project.student).joinedload(Student.user))
+        .filter(Project.id == project_id)
+        .first()
+    )
+    if not proj:
+        raise HTTPException(status_code=404, detail="Projet introuvable.")
+
+    score = round(float(payload.direct_final_score), 2)
+    thresholds = _project_mention_thresholds(db, proj)
+    mention = compute_mention(score, mention_thresholds=thresholds)
+
+    result = db.query(DefenseResult).filter_by(project_id=project_id).first()
+    old_score = result.final_score if result else None
+    feedback_entry = {
+        "role": "ADMIN_PV",
+        "professor_name": f"Secrétariat / Chef Dépt. ({admin.full_name})",
+        "score": score,
+        "comment": payload.comments.strip() or f"Saisie PV officielle : {payload.reason.strip()}",
+    }
+
+    if not result:
+        result = DefenseResult(
+            project_id=project_id,
+            final_score=score,
+            mention=mention,
+            status="APPROVED" if payload.auto_approve else "DRAFT",
+            organized_feedback=[feedback_entry],
+            approved_by_user_id=admin.id if payload.auto_approve else None,
+            approved_at=datetime.now(timezone.utc) if payload.auto_approve else None,
+        )
+        db.add(result)
+        db.flush()
+    else:
+        result.final_score = score
+        result.mention = mention
+        existing_fb = [f for f in (result.organized_feedback or []) if f.get("role") != "ADMIN_PV"]
+        result.organized_feedback = existing_fb + [feedback_entry]
+        if payload.auto_approve:
+            result.status = "APPROVED"
+            result.approved_by_user_id = admin.id
+            result.approved_at = datetime.now(timezone.utc)
+        else:
+            result.status = "DRAFT"
+            result.approved_by_user_id = None
+            result.approved_at = None
+
+    if payload.auto_approve:
+        proj.status = ProjectStatus.DEFENDED.value
+        _notify_students_result_published(db, proj, result)
+
+    db.add(
+        AuditLog(
+            user_id=admin.id,
+            action="ADMIN_DEFENSE_GRADE_RECORDED",
+            entity_type="DefenseResult",
+            entity_id=result.id,
+            details={
+                "project_id": project_id,
+                "old_score": old_score,
+                "new_score": score,
+                "mention": mention,
+                "reason": payload.reason.strip(),
+                "auto_approve": payload.auto_approve,
+            },
+        )
+    )
+    db.commit()
+    return {
+        "project_id": project_id,
+        "final_score": result.final_score,
+        "mention": result.mention,
+        "status": result.status,
+    }
+
+
 @router.post("/projects/{project_id}/approve")
 def approve_final_defense_result(
     project_id: int,
@@ -752,25 +879,7 @@ def approve_final_defense_result(
     result.approved_at = datetime.now(timezone.utc)
     proj.status = ProjectStatus.DEFENDED.value
 
-    notify_user_ids = [proj.student.user_id]
-    if proj.team_id is not None:
-        t_members = (
-            db.query(TeamMember)
-            .options(joinedload(TeamMember.student))
-            .filter(TeamMember.team_id == proj.team_id)
-            .all()
-        )
-        for tm in t_members:
-            if tm.student and tm.student.user_id not in notify_user_ids:
-                notify_user_ids.append(tm.student.user_id)
-    for uid in notify_user_ids:
-        db.add(
-            Notification(
-                user_id=uid,
-                title="Résultat officiel de soutenance PFE publié",
-                message=f"Votre note finale pour « {proj.title} » a été validée : {result.final_score:.2f}/20 (Mention : {result.mention}).",
-            )
-        )
+    _notify_students_result_published(db, proj, result)
     db.add(
         AuditLog(
             user_id=admin.id,

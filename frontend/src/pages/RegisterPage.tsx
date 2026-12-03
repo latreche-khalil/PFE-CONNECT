@@ -4,7 +4,7 @@ import { ArrowLeft, Eye, EyeOff, GraduationCap, UserPlus, Users } from 'lucide-r
 import { useAuth } from '../context/AuthContext';
 import { extractErrorMessage } from '../api/client';
 import { t } from '../i18n/fr';
-import { AlertBanner, Badge, Button, Card } from '../components/ui';
+import { AlertBanner, Badge, Button, Card, UniversityLogo } from '../components/ui';
 import { mergePublicContext, readPublicContext } from '../utils/publicContext';
 
 const LMD_TRACKS = [
@@ -177,12 +177,7 @@ export const RegisterPage: React.FC = () => {
       <header className="univ-header text-white shadow-sm px-6 py-3">
         <div className="mx-auto flex max-w-6xl items-center justify-between">
           <Link to="/" className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-white/80 bg-white text-xs font-extrabold shadow-sm">
-              <span className="leading-none text-center">
-                <span className="block text-[10px] text-[#374A67]">INFO</span>
-                <span className="block text-[11px] text-[#1E6E43]">PFE</span>
-              </span>
-            </div>
+            <UniversityLogo size="md" variant="circle" />
             <div>
               <div className="text-base font-bold text-white">{t.appName}</div>
               <div className="text-xs text-slate-300">{t.appSubtitle}</div>

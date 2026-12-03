@@ -28,6 +28,7 @@ import {
   EmptyState,
   ScoreBar,
   Spinner,
+  UniversityLogo,
 } from '../components/ui';
 import {
   PublicDiscoveryResponse,
@@ -323,12 +324,7 @@ export const PublicMatchingPage: React.FC = () => {
       <header className="univ-header sticky top-0 z-30 text-white shadow-sm">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 lg:px-6">
           <Link to="/" className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-white/80 bg-white text-xs font-extrabold shadow-sm">
-              <span className="leading-none text-center">
-                <span className="block text-[10px] text-[#374A67]">INFO</span>
-                <span className="block text-[11px] text-[#1E6E43]">PFE</span>
-              </span>
-            </div>
+            <UniversityLogo size="md" variant="circle" />
             <div>
               <div className="text-sm font-bold tracking-wide text-white">{t.appName}</div>
               <div className="text-[11px] text-slate-300">{t.departmentDefault}</div>

@@ -8,6 +8,7 @@ from fastapi import HTTPException
 from sqlalchemy import update
 from sqlalchemy.orm import Session, joinedload
 
+from app.core.calendar_rules import assert_phase_open
 from app.domain.enums import MilestoneStatus, ProjectStatus, RequestStatus
 from app.models.entities import (
     AuditLog,
@@ -47,6 +48,7 @@ def create_supervision_request(
     professor_id: int,
     message: str,
 ) -> SupervisionRequest:
+    assert_phase_open(db, "supervisor_selection")
     st = db.query(Student).filter(Student.user_id == student_user.id).first()
     if not st:
         raise HTTPException(status_code=404, detail="Profil étudiant introuvable.")

@@ -19,7 +19,7 @@ from app.domain.enums import (
     ProjectVisibility,
     UserRole,
 )
-from app.models.entities import AuditLog, Notification, Professor, Project, ProjectMilestone, Student, TeamMember, User
+from app.models.entities import AuditLog, Notification, Professor, Project, ProjectMilestone, ProjectTeam, Student, TeamMember, User
 from app.modules.academic_config.service import load_department_taxonomy, sync_project_taxonomies
 from app.modules.teams.router import get_student_active_project, student_can_access_project
 
@@ -61,6 +61,15 @@ class ProjectUpdateRequest(BaseModel):
 class ProjectStatusAdminUpdate(BaseModel):
     status: ProjectStatus
     defense_eligible: bool
+
+
+class AdminProjectCreateRequest(BaseModel):
+    student_ids: List[int] = Field(min_length=1, max_length=4)
+    title: str = Field(min_length=5, max_length=220)
+    description: str = Field(min_length=10)
+    domain: Optional[str] = None
+    extracted_skills: Optional[List[str]] = None
+    supervisor_id: Optional[int] = None
 
 
 class MilestoneUpdateRequest(BaseModel):
@@ -283,6 +292,138 @@ def create_project(
         .first()
     )
     return _serialize_project(proj)
+
+
+@router.post("/admin", status_code=201)
+def admin_create_preassigned_project(
+    payload: AdminProjectCreateRequest,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_roles(UserRole.ADMIN)),
+) -> dict:
+    """Admin creates a pre-formed group + approved project directly (even when student team/topic phases are closed)."""
+    students = (
+        db.query(Student)
+        .options(joinedload(Student.user))
+        .filter(Student.id.in_(payload.student_ids))
+        .all()
+    )
+    if len(students) != len(set(payload.student_ids)):
+        raise HTTPException(status_code=404, detail="Un ou plusieurs étudiants introuvables.")
+
+    by_id = {s.id: s for s in students}
+    ordered_students = [by_id[sid] for sid in payload.student_ids]
+    for st in ordered_students:
+        if get_student_active_project(db, st.id):
+            raise HTTPException(
+                status_code=409,
+                detail=f"{st.user.full_name} possède déjà un projet PFE actif.",
+            )
+
+    leader = ordered_students[0]
+    team_id = None
+    proj_type = ProjectType.INDIVIDUAL.value
+    if len(ordered_students) > 1:
+        team = ProjectTeam(
+            name=f"Groupe {' & '.join(s.user.full_name.split()[0] for s in ordered_students[:2])}"[:120],
+            leader_student_id=leader.id,
+            max_size=len(ordered_students),
+        )
+        db.add(team)
+        db.flush()
+        for idx, st in enumerate(ordered_students):
+            db.add(TeamMember(team_id=team.id, student_id=st.id, role="LEADER" if idx == 0 else "MEMBER"))
+        team_id = team.id
+        proj_type = ProjectType.TEAM.value
+
+    sup = None
+    if payload.supervisor_id is not None:
+        sup = db.query(Professor).filter(Professor.id == payload.supervisor_id).first()
+        if not sup:
+            raise HTTPException(status_code=404, detail="Encadrant introuvable.")
+        sup.current_supervision_count += 1
+
+    db_taxonomy = load_department_taxonomy(db, leader.department_id)
+    analysis = analyzer.analyze(
+        payload.title,
+        payload.description,
+        user_domain=payload.domain,
+        db_taxonomy=db_taxonomy,
+    )
+    proj = Project(
+        student_id=leader.id,
+        department_id=leader.department_id,
+        level_id=leader.level_id,
+        program_id=leader.program_id,
+        team_id=team_id,
+        supervisor_id=sup.id if sup else None,
+        title=payload.title.strip(),
+        description=payload.description.strip(),
+        domain=(payload.domain.strip() if payload.domain and payload.domain.strip() else analysis.main_domain),
+        subdomain=analysis.subdomain,
+        extracted_skills=list(dict.fromkeys(payload.extracted_skills or analysis.technical_skills)),
+        preferred_technologies=list(dict.fromkeys(analysis.programming_languages + analysis.frameworks)),
+        research_interests=list(dict.fromkeys(analysis.research_areas)),
+        project_type=proj_type,
+        team_member_names=[s.user.full_name for s in ordered_students],
+        status=ProjectStatus.SUPERVISED.value if sup else ProjectStatus.SUBMITTED.value,
+        visibility=ProjectVisibility.PUBLIC.value,
+        defense_eligible=bool(sup),
+    )
+    db.add(proj)
+    db.flush()
+    sync_project_taxonomies(db, proj)
+    db.add(
+        AuditLog(
+            user_id=admin.id,
+            action="ADMIN_PREASSIGNED_PROJECT_CREATED",
+            entity_type="Project",
+            entity_id=proj.id,
+            details={"student_ids": payload.student_ids, "supervisor_id": payload.supervisor_id},
+        )
+    )
+    db.commit()
+    proj = (
+        db.query(Project)
+        .options(
+            joinedload(Project.student).joinedload(Student.user),
+            joinedload(Project.supervisor).joinedload(Professor.user),
+            joinedload(Project.milestones),
+        )
+        .filter(Project.id == proj.id)
+        .first()
+    )
+    return _serialize_project(proj)
+
+
+@router.post("/admin/mark-supervised-defense-eligible")
+def mark_all_supervised_projects_defense_eligible(
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_roles(UserRole.ADMIN)),
+) -> dict:
+    """Enable defense_eligible=True in bulk for all supervised projects ready for jury scheduling."""
+    updated = 0
+    rows = (
+        db.query(Project)
+        .filter(
+            Project.supervisor_id.is_not(None),
+            Project.defense_eligible.is_(False),
+            Project.status != ProjectStatus.ARCHIVED.value,
+        )
+        .all()
+    )
+    for proj in rows:
+        proj.defense_eligible = True
+        updated += 1
+    db.add(
+        AuditLog(
+            user_id=admin.id,
+            action="BULK_DEFENSE_ELIGIBILITY_ENABLED",
+            entity_type="Project",
+            details={"updated_count": updated},
+        )
+    )
+    db.commit()
+    return {"updated_count": updated}
 
 
 @router.get("")

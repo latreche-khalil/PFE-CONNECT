@@ -21,6 +21,7 @@ if (-not (Test-Path $DbFile)) {
     & $VenvPython -m scripts.import_real_pfe_catalog
     & $VenvPython -m scripts.purge_demo_data
     & $VenvPython -m scripts.seed_department_docs
+    & $VenvPython -c "from app.core.database import SessionLocal; from app.models.entities import SystemConfiguration; from app.core.calendar_rules import PHASE_FLAGS_CONFIG_KEY; db = SessionLocal(); val = {'team_formation_open': False, 'topic_selection_open': False, 'supervisor_selection_open': True, 'defense_scheduling_open': True, 'grading_open': True}; row = db.query(SystemConfiguration).filter_by(key=PHASE_FLAGS_CONFIG_KEY).first(); db.add(SystemConfiguration(key=PHASE_FLAGS_CONFIG_KEY, value=val)) if not row else setattr(row, 'value', val); db.commit(); db.close()"
     Pop-Location
 }
 

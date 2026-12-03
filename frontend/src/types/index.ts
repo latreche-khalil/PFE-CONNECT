@@ -420,6 +420,15 @@ export interface ScheduleResponse {
   } | null;
 }
 
+export interface CampaignPhasesState {
+  team_formation_open: boolean;
+  topic_selection_open: boolean;
+  supervisor_selection_open: boolean;
+  defense_scheduling_open: boolean;
+  grading_open: boolean;
+  active_preset?: string;
+}
+
 export interface AdminAnalytics {
   kpis: {
     total_students: number;

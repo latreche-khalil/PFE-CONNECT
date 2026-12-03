@@ -4,6 +4,7 @@ import { Bell, ChevronDown, HelpCircle, LogOut, Menu, RefreshCw, ShieldCheck, X 
 import { useAuth } from '../../context/AuthContext';
 import { t } from '../../i18n/fr';
 import { cleanDisplayName } from '../../utils/format';
+import { UniversityLogo } from '../ui';
 
 export interface NavItem {
   id: string;
@@ -102,12 +103,7 @@ export const AppShell: React.FC<{
             onClick={() => onSelectTab(flatItems[0]?.id || 'overview')}
             className="flex items-center gap-2.5 text-left shrink-0"
           >
-            <div className="flex h-9 w-9 items-center justify-center rounded-full border-2 border-white/80 bg-white text-xs font-extrabold text-[#1E6E43] shadow-sm">
-              <span className="leading-none text-center">
-                <span className="block text-[9px] text-[#374A67]">INFO</span>
-                <span className="block text-[10px] text-[#1E6E43]">PFE</span>
-              </span>
-            </div>
+            <UniversityLogo size="nav" variant="circle" />
             <div>
               <div className="text-sm font-bold tracking-wide text-white leading-tight">
                 {t.appName}

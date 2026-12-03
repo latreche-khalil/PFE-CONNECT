@@ -10,8 +10,10 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.core.audit_integrity import verify_audit_log_chain
 from app.core.calendar_rules import (
+    PHASE_FLAGS_CONFIG_KEY,
     calendar_config_key,
     detect_student_level,
+    get_campaign_phases,
     get_pfe_calendar,
 )
 from app.core.database import get_db
@@ -84,6 +86,14 @@ class PfeCalendarUpdatePayload(BaseModel):
     level: str = Field(default="M2", pattern="^(L3|M2)$")
     enforce_deadlines: bool = False
     phases: List[CalendarPhasePayload] = Field(min_length=1)
+
+
+class CampaignPhasesUpdatePayload(BaseModel):
+    team_formation_open: bool = False
+    topic_selection_open: bool = False
+    supervisor_selection_open: bool = True
+    defense_scheduling_open: bool = True
+    grading_open: bool = True
 
 
 @router.get("/admin-dashboard")
@@ -377,6 +387,43 @@ def update_pfe_campaign_calendar(
     )
     db.commit()
     return get_pfe_calendar(db, level=lvl)
+
+
+@router.get("/phases")
+def read_campaign_phases(
+    db: Session = Depends(get_db),
+    _user: User = Depends(get_current_user),
+) -> dict:
+    """Return active campaign phase toggles for Student, Professor, and Admin portals."""
+    return get_campaign_phases(db)
+
+
+@router.put("/phases")
+def update_campaign_phases(
+    payload: CampaignPhasesUpdatePayload,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_roles(UserRole.ADMIN)),
+) -> dict:
+    """Open or close specific campaign phases (e.g. lock teams/topics while keeping supervision, jury scheduling, and grading active)."""
+    new_val = payload.model_dump()
+    row = db.query(SystemConfiguration).filter_by(key=PHASE_FLAGS_CONFIG_KEY).first()
+    if not row:
+        row = SystemConfiguration(key=PHASE_FLAGS_CONFIG_KEY, value=new_val)
+        db.add(row)
+    else:
+        row.value = new_val
+
+    db.add(
+        AuditLog(
+            user_id=admin.id,
+            action="CAMPAIGN_PHASES_UPDATED",
+            entity_type="SystemConfiguration",
+            entity_id=None,
+            details=new_val,
+        )
+    )
+    db.commit()
+    return get_campaign_phases(db)
 
 
 @router.get("/audit-logs/verify")

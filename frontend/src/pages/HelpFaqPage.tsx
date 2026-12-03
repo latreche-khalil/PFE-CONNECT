@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Cpu, HelpCircle, Lock, Scale, ShieldCheck, Sparkles, Users } from 'lucide-react';
 import { t } from '../i18n/fr';
+import { UniversityLogo } from '../components/ui';
 
 const FAQS = [
   {
@@ -10,7 +11,7 @@ const FAQS = [
   },
   {
     q: "Comment l'Intelligence Artificielle est-elle utilisée dans PFE CONNECT ?",
-    a: "L'IA intervient uniquement là où elle apporte une valeur réelle et explicable : (1) extraction des compétences et du domaine à partir de votre description, (2) recommandation de sujets adaptés à votre profil, et (3) matching pondéré entre votre projet et les 70 enseignants (45% compétences, 25% sémantique, 20% domaine, 10% axes de recherche) avec filtrage strict de la capacité d'encadrement.",
+    a: "L'IA intervient là où elle apporte une valeur mesurable et explicable : (1) compréhension multilingue (FR/EN/AR) des centres d'intérêt via embeddings neuronaux, (2) recommandation et découverte académique de sujets du département, et (3) matching pondéré et configurable par département entre projets et enseignants avec contrôle strict des capacités d'encadrement.",
   },
   {
     q: "L'IA décide-t-elle de la note finale de soutenance ?",
@@ -31,12 +32,7 @@ export const HelpFaqPage: React.FC = () => (
     <header className="univ-header sticky top-0 z-30 text-white shadow-sm">
       <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3 lg:px-6">
         <Link to="/" className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-white/80 bg-white text-xs font-extrabold">
-            <span className="leading-none text-center">
-              <span className="block text-[10px] text-[#374A67]">INFO</span>
-              <span className="block text-[11px] text-[#1E6E43]">PFE</span>
-            </span>
-          </div>
+          <UniversityLogo size="md" variant="circle" />
           <div>
             <div className="text-sm font-bold tracking-wide text-white">{t.appName}</div>
             <div className="text-[11px] text-slate-300">{t.departmentDefault}</div>

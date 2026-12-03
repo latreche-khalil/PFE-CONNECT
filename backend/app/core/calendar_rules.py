@@ -10,6 +10,24 @@ from sqlalchemy.orm import Session
 from app.models.entities import Student, SystemConfiguration
 
 CALENDAR_CONFIG_KEY = "pfe_campaign_calendar"
+PHASE_FLAGS_CONFIG_KEY = "campaign_phase_flags"
+
+DEFAULT_PHASE_FLAGS: Dict[str, bool] = {
+    "team_formation_open": True,
+    "topic_selection_open": True,
+    "supervisor_selection_open": True,
+    "defense_scheduling_open": True,
+    "grading_open": True,
+}
+
+_PHASE_KEY_TO_FLAG = {
+    "team_formation": ("team_formation_open", "Formation des groupes"),
+    "topic_selection": ("topic_selection_open", "Choix / dépôt du sujet PFE"),
+    "project_selection": ("topic_selection_open", "Choix / dépôt du sujet PFE"),
+    "supervisor_selection": ("supervisor_selection_open", "Choix & affectation de l'encadrant"),
+    "defense_scheduling": ("defense_scheduling_open", "Planification des soutenances"),
+    "grading": ("grading_open", "Saisie des notes de soutenance"),
+}
 
 DEFAULT_PFE_PHASES_M2: List[Dict[str, str]] = [
     {
@@ -185,8 +203,45 @@ def get_pfe_calendar(db: Session, level: str = "M2") -> dict:
     }
 
 
+def get_campaign_phases(db: Session) -> Dict[str, object]:
+    """Return active PFE campaign phase switches (default all open unless locked by Department Head)."""
+    flags = dict(DEFAULT_PHASE_FLAGS)
+    row = db.query(SystemConfiguration).filter_by(key=PHASE_FLAGS_CONFIG_KEY).first()
+    if row and isinstance(row.value, dict):
+        for k in DEFAULT_PHASE_FLAGS:
+            if k in row.value:
+                flags[k] = bool(row.value[k])
+
+    if (
+        not flags["team_formation_open"]
+        and not flags["topic_selection_open"]
+        and flags["supervisor_selection_open"]
+        and flags["defense_scheduling_open"]
+        and flags["grading_open"]
+    ):
+        preset = "SUPERVISION_AND_DEFENSES"
+    elif all(flags.values()):
+        preset = "FULL_CAMPAIGN"
+    else:
+        preset = "CUSTOM"
+
+    return {**flags, "active_preset": preset}
+
+
 def assert_phase_open(db: Session, phase_key: str, level: str = "M2") -> None:
-    """Enforce phase date window ONLY when `enforce_deadlines` is enabled by the Department Head."""
+    """Enforce explicit phase locks first, then optional calendar date windows when `enforce_deadlines` is on."""
+    mapping = _PHASE_KEY_TO_FLAG.get(phase_key)
+    if mapping:
+        flag_name, label = mapping
+        phases = get_campaign_phases(db)
+        if not phases.get(flag_name, True):
+            raise HTTPException(
+                status_code=403,
+                detail=(
+                    f"La phase « {label} » est actuellement clôturée par l'administration du département."
+                ),
+            )
+
     cal = get_pfe_calendar(db, level=level)
     if not cal["enforce_deadlines"]:
         return

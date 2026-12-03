@@ -7,7 +7,6 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session, joinedload
 
-from app.core.calendar_rules import assert_phase_open
 from app.core.database import get_db
 from app.core.security import get_current_user, require_roles
 from app.domain.enums import UserRole
@@ -74,7 +73,6 @@ def submit_supervision_request(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles(UserRole.STUDENT)),
 ) -> dict:
-    assert_phase_open(db, "project_selection")
     req = create_supervision_request(
         db=db,
         student_user=current_user,

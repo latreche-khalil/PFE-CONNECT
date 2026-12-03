@@ -281,6 +281,24 @@ export const DashboardSkeleton: React.FC = () => (
   </div>
 );
 
+export const UniversityLogo: React.FC<{
+  size?: 'sm' | 'nav' | 'md';
+  variant?: 'circle' | 'rounded';
+}> = ({ size = 'md', variant = 'circle' }) => {
+  const dim = size === 'sm' ? 'h-8 w-8' : size === 'nav' ? 'h-9 w-9' : 'h-10 w-10';
+  const radius =
+    variant === 'circle'
+      ? 'rounded-full border-2 border-white/85'
+      : 'rounded-md border border-slate-200';
+  return (
+    <img
+      src="/university-logo.jpg"
+      alt="Université 20 Août 1955 – Skikda"
+      className={`${dim} ${radius} shrink-0 bg-white object-contain p-0.5 shadow-sm`}
+    />
+  );
+};
+
 export function statusBadgeVariant(status: string): BadgeVariant {
   switch (status) {
     case 'ACCEPTED':

@@ -27,7 +27,7 @@ import {
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { t } from '../i18n/fr';
-import { Modal } from '../components/ui';
+import { Modal, UniversityLogo } from '../components/ui';
 import { PublicCatalogTopic, PublicLandingOverview } from '../types';
 
 type Lang = 'en' | 'fr';
@@ -574,9 +574,7 @@ export const LandingPage: React.FC = () => {
       <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur-sm">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3.5 lg:px-6">
           <Link to="/" className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-md bg-[#1E3A5F] text-xs font-extrabold tracking-tight text-white">
-              PC
-            </div>
+            <UniversityLogo size="nav" variant="rounded" />
             <span className="text-sm font-bold tracking-wide text-[#1E3A5F]">PFE CONNECT</span>
           </Link>
 
@@ -1324,9 +1322,7 @@ export const LandingPage: React.FC = () => {
           <div className="grid gap-8 border-b border-slate-200 pb-10 sm:grid-cols-2 lg:grid-cols-5">
             <div className="space-y-2.5 lg:col-span-2">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-8 w-8 items-center justify-center rounded-md bg-[#1E3A5F] text-xs font-extrabold text-white">
-                  PC
-                </div>
+                <UniversityLogo size="sm" variant="rounded" />
                 <span className="text-sm font-bold tracking-wide text-[#1E3A5F]">PFE CONNECT</span>
               </div>
               <p className="text-xs font-semibold text-slate-700">{c.footerSubtitle}</p>
