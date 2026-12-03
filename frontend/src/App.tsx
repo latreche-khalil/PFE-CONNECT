@@ -5,11 +5,8 @@ import { LandingPage } from './pages/LandingPage';
 import { Spinner } from './components/ui';
 
 // Route-level code splitting: public visitors only download the active page, not full role dashboards or charts
-const PublicCatalogPage = lazy(() =>
-  import('./pages/PublicCatalogPage').then((m) => ({ default: m.PublicCatalogPage }))
-);
-const PublicMatchingPage = lazy(() =>
-  import('./pages/PublicMatchingPage').then((m) => ({ default: m.PublicMatchingPage }))
+const PublicExplorePage = lazy(() =>
+  import('./pages/PublicExplorePage').then((m) => ({ default: m.PublicExplorePage }))
 );
 const HelpFaqPage = lazy(() =>
   import('./pages/HelpFaqPage').then((m) => ({ default: m.HelpFaqPage }))
@@ -62,8 +59,9 @@ const AppRoutes: React.FC = () => {
     <Suspense fallback={<PageFallback />}>
       <Routes>
         <Route path="/" element={<LandingPage />} />
-        <Route path="/catalog" element={<PublicCatalogPage />} />
-        <Route path="/matching" element={<PublicMatchingPage />} />
+        <Route path="/explore" element={<PublicExplorePage />} />
+        <Route path="/catalog" element={<PublicExplorePage />} />
+        <Route path="/matching" element={<PublicExplorePage />} />
         <Route path="/faq" element={<HelpFaqPage />} />
         <Route
           path="/projects/:projectId"
