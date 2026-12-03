@@ -945,10 +945,17 @@ def download_import_template_csv(
     kind: str,
     _admin: User = Depends(require_roles(UserRole.ADMIN)),
 ) -> StreamingResponse:
+    """Generate CSV import template with comprehensive examples and instructions."""
     output = io.StringIO()
-    output.write("\ufeff")
+    output.write("\ufeff")  # UTF-8 BOM for Excel compatibility
     writer = csv.writer(output, delimiter=";")
+    
     if kind == "topics":
+        # Header with field descriptions
+        writer.writerow(["# MODÈLE D'IMPORT - SUJETS DE PFE"])
+        writer.writerow(["# Consignes : Supprimer les lignes de commentaires (commençant par #) avant l'import"])
+        writer.writerow(["# Séparateur : point-virgule (;) | Encodage : UTF-8"])
+        writer.writerow([])
         writer.writerow(
             [
                 "title",
@@ -961,20 +968,50 @@ def download_import_template_csv(
                 "available_capacity",
             ]
         )
+        writer.writerow(["# Exemples d'import :"])
         writer.writerow(
             [
-                "[projet-csv-1] Système léger d'analyse de documents académiques",
-                "Pipeline hors-ligne d'extraction de mots-clés et de classification thématique sans GPU.",
+                "Système de recommandation intelligent pour e-commerce",
+                "Développement d'un moteur de recommandation basé sur le filtrage collaboratif et l'analyse des comportements utilisateurs. Intégration d'algorithmes de Machine Learning pour personnaliser les suggestions.",
                 "Intelligence Artificielle",
                 "amina.mansouri@univ-pfe.dz",
-                "NLP, Machine Learning, Python",
-                "Python, Scikit-learn, FastAPI",
-                "Destiné à : master2_ia",
+                "Python, Machine Learning, Pandas, NumPy",
+                "Scikit-learn, TensorFlow, Flask, MongoDB",
+                "Master 2 — Intelligence Artificielle (IA)",
+                "2",
+            ]
+        )
+        writer.writerow(
+            [
+                "Application mobile de gestion de santé personnelle",
+                "Conception et développement d'une application mobile cross-platform permettant le suivi des données de santé (activité physique, nutrition, sommeil). Intégration avec objets connectés.",
+                "Génie Logiciel",
+                "samira.ouali@univ-pfe.dz",
+                "React Native, JavaScript, API REST, UX/UI Design",
+                "React Native, Node.js, Express, PostgreSQL",
+                "Master 2 — Génie Logiciel (GL)",
                 "1",
             ]
         )
+        writer.writerow(
+            [
+                "Plateforme IoT pour agriculture intelligente",
+                "Système de surveillance et d'automatisation agricole basé sur l'IoT. Collecte de données environnementales (température, humidité, qualité du sol) et contrôle intelligent de l'irrigation.",
+                "Systèmes Embarqués",
+                "nabil.khelifi@univ-pfe.dz",
+                "IoT, Arduino/Raspberry Pi, Réseaux de capteurs, Python",
+                "MQTT, Arduino, Raspberry Pi, InfluxDB, Grafana",
+                "Licence 3 — Systèmes d'Information (SI)",
+                "3",
+            ]
+        )
         fname = "modele_import_sujets_pfe.csv"
+        
     elif kind == "students":
+        writer.writerow(["# MODÈLE D'IMPORT - ÉTUDIANTS"])
+        writer.writerow(["# Consignes : Un étudiant par ligne | Mot de passe par défaut : Student123!"])
+        writer.writerow(["# Les compétences techniques doivent être séparées par des virgules"])
+        writer.writerow([])
         writer.writerow(
             [
                 "full_name",
@@ -985,18 +1022,54 @@ def download_import_template_csv(
                 "technical_skills",
             ]
         )
+        writer.writerow(["# Exemples d'import :"])
         writer.writerow(
             [
-                "Sami Benali [Fictif]",
-                "sami.benali@univ-pfe.dz",
-                "2026INFO901",
+                "Ahmed Benali",
+                "ahmed.benali@univ-pfe.dz",
+                "2026INFO001",
                 "Master 2 - 2026/2027",
                 "Master 2 — Intelligence Artificielle (IA)",
-                "Python, PyTorch, Machine Learning",
+                "Python, Machine Learning, Deep Learning, TensorFlow, PyTorch",
+            ]
+        )
+        writer.writerow(
+            [
+                "Fatima Zohra Mansouri",
+                "fatima.mansouri@univ-pfe.dz",
+                "2026INFO002",
+                "Master 2 - 2026/2027",
+                "Master 2 — Génie Logiciel (GL)",
+                "Java, Spring Boot, React, PostgreSQL, Docker, Kubernetes",
+            ]
+        )
+        writer.writerow(
+            [
+                "Karim Hamidi",
+                "karim.hamidi@univ-pfe.dz",
+                "2026INFO101",
+                "Licence 3 - 2026/2027",
+                "Licence 3 — Systèmes d'Information (SI)",
+                "JavaScript, Node.js, Express, MongoDB, HTML/CSS",
+            ]
+        )
+        writer.writerow(
+            [
+                "Amina Khelifi",
+                "amina.khelifi@univ-pfe.dz",
+                "2026INFO102",
+                "Licence 3 - 2026/2027",
+                "Licence 3 — ISIL",
+                "Python, Django, Flask, SQL, Git",
             ]
         )
         fname = "modele_import_etudiants_pfe.csv"
+        
     elif kind == "professors":
+        writer.writerow(["# MODÈLE D'IMPORT - ENSEIGNANTS"])
+        writer.writerow(["# Consignes : Un enseignant par ligne | Mot de passe par défaut : Prof123!"])
+        writer.writerow(["# Les domaines et compétences doivent être séparés par des virgules"])
+        writer.writerow([])
         writer.writerow(
             [
                 "full_name",
@@ -1009,24 +1082,63 @@ def download_import_template_csv(
                 "maximum_jury_capacity",
             ]
         )
+        writer.writerow(["# Exemples d'import :"])
         writer.writerow(
             [
-                "Dr. Riadh Mansour [Fictif]",
-                "riadh.mansour@univ-pfe.dz",
+                "Dr. Mohamed Belkacem",
+                "mohamed.belkacem@univ-pfe.dz",
                 "Maître de Conférences A",
-                "Systèmes Distribués & Cloud Native",
-                "Systèmes Distribués, Cloud Computing",
-                "Kubernetes, Docker, Go, Microservices",
+                "Intelligence Artificielle & Machine Learning",
+                "Intelligence Artificielle, Data Science, Vision par Ordinateur",
+                "Python, TensorFlow, PyTorch, Scikit-learn, OpenCV, Pandas",
+                "5",
+                "6",
+            ]
+        )
+        writer.writerow(
+            [
+                "Pr. Sarah Djebbar",
+                "sarah.djebbar@univ-pfe.dz",
+                "Professeur",
+                "Génie Logiciel & Architectures Distribuées",
+                "Génie Logiciel, Systèmes Distribués, Cloud Computing",
+                "Java, Spring, Microservices, Docker, Kubernetes, AWS",
+                "6",
+                "8",
+            ]
+        )
+        writer.writerow(
+            [
+                "Dr. Yacine Messaoudi",
+                "yacine.messaoudi@univ-pfe.dz",
+                "Maître de Conférences B",
+                "Réseaux & Cybersécurité",
+                "Réseaux Informatiques, Cybersécurité, Cryptographie",
+                "Python, C, Wireshark, Metasploit, Nmap, Linux",
                 "4",
                 "5",
             ]
         )
         fname = "modele_import_enseignants_pfe.csv"
+        
     elif kind == "rooms":
+        writer.writerow(["# MODÈLE D'IMPORT - SALLES DE SOUTENANCE"])
+        writer.writerow(["# Consignes : Une salle par ligne | La capacité doit être un nombre entier"])
+        writer.writerow([])
         writer.writerow(["name", "capacity", "location"])
-        writer.writerow(["Salle C5", "35", "Bloc Informatique"])
+        writer.writerow(["# Exemples d'import :"])
+        writer.writerow(["Amphithéâtre A", "120", "Bloc Central - Rez-de-chaussée"])
+        writer.writerow(["Salle C5", "35", "Bloc Informatique - 1er étage"])
+        writer.writerow(["Salle D12", "30", "Bloc Informatique - 2ème étage"])
+        writer.writerow(["Salle Conseil", "25", "Administration - 1er étage"])
+        writer.writerow(["Laboratoire Réseaux", "20", "Bloc Informatique - Sous-sol"])
         fname = "modele_import_salles_pfe.csv"
+        
     elif kind == "groups_topics":
+        writer.writerow(["# MODÈLE D'IMPORT - GROUPES, PROJETS & ENCADRANTS"])
+        writer.writerow(["# Consignes : Un projet par ligne | Les noms des étudiants doivent être séparés par des virgules"])
+        writer.writerow(["# Le superviseur doit être le nom complet de l'enseignant (correspondance automatique)"])
+        writer.writerow([])
         writer.writerow(
             [
                 "project_code",
@@ -1038,34 +1150,59 @@ def download_import_template_csv(
                 "level",
             ]
         )
+        writer.writerow(["# Exemples d'import :"])
         writer.writerow(
             [
-                "PFE-2026-01",
-                "Diagnostic médical assisté par Vision par Ordinateur",
-                "Classification et segmentation d'images radiologiques avec IA explicable pour l'aide au diagnostic.",
-                "Hazmoune Samira",
-                "Amine Bouzidi, Ines Benali",
+                "PFE-2027-IA-001",
+                "Système de détection précoce des maladies cardiaques par Deep Learning",
+                "Application d'algorithmes de Deep Learning (CNN, LSTM) pour l'analyse de données médicales multi-sources (ECG, imagerie, données cliniques) afin de prédire les risques cardiovasculaires. Développement d'une interface web pour les professionnels de santé.",
+                "Dr. Amina Mansouri",
+                "Yasmine Amrani, Sofiane Boukhari",
                 "Intelligence Artificielle",
                 "Master 2",
             ]
         )
         writer.writerow(
             [
-                "PFE-2026-02",
-                "Portail web de suivi pédagogique pour département universitaire",
-                "Application web React/FastAPI de suivi des projets et planification académique.",
-                "Dr. Tariq Benali",
-                "Yacine Khelifi",
+                "PFE-2027-GL-001",
+                "Plateforme collaborative de gestion de projets agiles",
+                "Conception et développement d'une plateforme web complète de gestion de projets avec méthodologie Scrum/Kanban. Fonctionnalités : backlog, sprints, burndown charts, collaboration temps réel, intégration Git. Architecture microservices.",
+                "Dr. Samira Ouali",
+                "Rania Hamdi, Mehdi Khelifi, Amina Zouaoui",
                 "Génie Logiciel",
+                "Master 2",
+            ]
+        )
+        writer.writerow(
+            [
+                "PFE-2027-SI-001",
+                "Application mobile de gestion de bibliothèque universitaire",
+                "Application mobile hybride permettant la recherche de livres, réservations, prolongations, notifications et gestion du compte lecteur. Intégration avec le système de gestion existant via API REST.",
+                "Dr. Nabil Khelifi",
+                "Omar Benali",
+                "Systèmes d'Information",
                 "Licence 3",
             ]
         )
+        writer.writerow(
+            [
+                "PFE-2027-CS-001",
+                "Système de détection d'intrusions réseau basé sur l'IA",
+                "Développement d'un IDS (Intrusion Detection System) utilisant le Machine Learning pour identifier les anomalies et attaques réseau en temps réel. Analyse de trafic, détection de patterns malveillants, alertes automatisées.",
+                "Dr. Yacine Messaoudi",
+                "Karim Ferhat, Sara Belaid",
+                "Cybersécurité",
+                "Master 2",
+            ]
+        )
         fname = "modele_import_groupes_projets_pfe.csv"
+        
     else:
         raise HTTPException(
             status_code=404,
             detail="Modèle introuvable (utilisez 'topics', 'students', 'professors', 'rooms' ou 'groups_topics').",
         )
+    
     output.seek(0)
     return StreamingResponse(
         iter([output.getvalue()]),
