@@ -1,7 +1,7 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
-  ClipboardList, Compass, FolderPlus,
+  AlertTriangle, ClipboardList, Compass, FolderPlus,
   LayoutDashboard, Send, SlidersHorizontal,
   Sparkles, UserCheck, UserPlus, Users,
 } from 'lucide-react';
@@ -43,6 +43,7 @@ export const StudentDashboard: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const { user, refreshNotifications } = useAuth();
   const [activeTab, setActiveTab] = useState('overview');
+  const didAutoRedirectProfileRef = useRef(false);
   const [loading, setLoading] = useState(true);
   const [banner, setBanner] = useState<{ type: 'success' | 'error' | 'info'; message: string } | null>(null);
 
@@ -198,6 +199,15 @@ export const StudentDashboard: React.FC = () => {
       setEditResearch((meRes.data.research_interests || []).join(', '));
       setEditBio(meRes.data.bio || '');
       setEditProfileVisibility(meRes.data.profile_visibility === 'PRIVATE' ? 'PRIVATE' : 'PUBLIC');
+      const missingSkillsOrResearch =
+        !Array.isArray(meRes.data.technical_skills) ||
+        meRes.data.technical_skills.length === 0 ||
+        !Array.isArray(meRes.data.research_interests) ||
+        meRes.data.research_interests.length === 0;
+      if (missingSkillsOrResearch && !didAutoRedirectProfileRef.current && !searchParams.get('topic')) {
+        didAutoRedirectProfileRef.current = true;
+        setActiveTab('profile');
+      }
       const supProj = projRes.data.find((p) => p.supervisor_id !== null);
       if (supProj) {
         try {
@@ -522,6 +532,13 @@ export const StudentDashboard: React.FC = () => {
   const hasActiveProject = Boolean(teamState?.has_active_project || projects.length > 0);
   const teamPhaseClosed = campaignPhases ? !campaignPhases.team_formation_open : false;
   const topicPhaseClosed = campaignPhases ? !campaignPhases.topic_selection_open : false;
+  const isProfileIncomplete = Boolean(
+    studentProfile &&
+      (!Array.isArray(studentProfile.technical_skills) ||
+        studentProfile.technical_skills.length === 0 ||
+        !Array.isArray(studentProfile.research_interests) ||
+        studentProfile.research_interests.length === 0)
+  );
   const comparedProfessors = (matchingData?.recommendations || []).filter((r) => compareIds.includes(r.professor_id));
 
   // ─── Navigation ────────────────────────────────────────────────────────────
@@ -560,6 +577,34 @@ export const StudentDashboard: React.FC = () => {
     >
       {banner && (
         <ToastNotification type={banner.type} message={banner.message} onDismiss={() => setBanner(null)} />
+      )}
+
+      {!loading && isProfileIncomplete && (
+        <div
+          role="alert"
+          className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-red-300 border-l-4 border-l-red-600 bg-red-50 px-4 py-3 text-xs text-red-950 shadow-sm"
+        >
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+            <div>
+              <div className="font-bold text-red-900">
+                Profil incomplet — Remplissez vos informations pour activer le Matching IA
+              </div>
+              <p className="mt-0.5 text-red-800">
+                Ajoutez vos compétences techniques et vos centres d&apos;intérêt dans{' '}
+                <strong>Mon Profil</strong> pour obtenir des recommandations précises de sujets et
+                d&apos;encadrants.
+              </p>
+            </div>
+          </div>
+          {activeTab !== 'profile' ? (
+            <Button size="sm" variant="danger" onClick={() => setActiveTab('profile')}>
+              Compléter mon profil
+            </Button>
+          ) : (
+            <Badge variant="red">À compléter ci-dessous</Badge>
+          )}
+        </div>
       )}
 
       {loading ? (

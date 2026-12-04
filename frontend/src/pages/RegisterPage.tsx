@@ -18,24 +18,6 @@ const LMD_TRACKS = [
   "Master 2 — Systèmes d'Information (SI)",
 ];
 
-const ALL_DOMAINS = [
-  'Intelligence Artificielle',
-  'Trustworthy AI',
-  'Vision par Ordinateur',
-  'Traitement Automatique du Langage',
-  'Cybersécurité',
-  'Réseaux et Télécommunications',
-  'Science des Données',
-  'Génie Logiciel',
-  "Systèmes d'Information",
-  'Développement Web',
-  'Développement Mobile',
-  'Cloud Computing',
-  'Systèmes Embarqués et IoT',
-  'Optimisation et Recherche Opérationnelle',
-  'Blockchain',
-];
-
 export const RegisterPage: React.FC = () => {
   const { registerStudent, registerProfessor } = useAuth();
   const [searchParams] = useSearchParams();
@@ -78,39 +60,14 @@ export const RegisterPage: React.FC = () => {
   const passwordInputRef = useRef<HTMLInputElement | null>(null);
   const confirmPasswordInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Student fields (pre-filled from public matching context when available)
+  // Student basic fields (skills & research interests are completed inside Mon Profil after signup)
   const [studentNumber, setStudentNumber] = useState('');
   const [specialization, setSpecialization] = useState(resolveInitialTrack);
-  const [studentSkills, setStudentSkills] = useState((initialGuestCtx.skills || []).join(', '));
-  const [studentResearch, setStudentResearch] = useState(
-    (initialGuestCtx.researchInterests || []).join(', ')
-  );
-  const hasCarriedContext = Boolean(
-    pendingTopicCode || (initialGuestCtx.skills && initialGuestCtx.skills.length > 0)
-  );
+  const hasCarriedContext = Boolean(pendingTopicCode);
 
-  // Professor fields
+  // Professor basic fields (domains, skills & research interests are completed inside Profil after signup)
   const [academicGrade, setAcademicGrade] = useState('Maître de Conférences A');
   const [profSpec, setProfSpec] = useState('');
-  const [selectedDomains, setSelectedDomains] = useState<string[]>(['Intelligence Artificielle']);
-  const [profSkills, setProfSkills] = useState('');
-  const [profLangs, setProfLangs] = useState('');
-  const [profFrameworks, setProfFrameworks] = useState('');
-  const [profResearch, setProfResearch] = useState('');
-  const [maxSup, setMaxSup] = useState(4);
-  const [maxJury, setMaxJury] = useState(5);
-
-  const csv = (v: string) =>
-    v
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-
-  const toggleDomain = (d: string) => {
-    setSelectedDomains((prev) =>
-      prev.includes(d) ? prev.filter((x) => x !== d) : [...prev, d]
-    );
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -141,28 +98,23 @@ export const RegisterPage: React.FC = () => {
           student_number: studentNumber,
           academic_year: academicYear,
           specialization,
-          technical_skills: csv(studentSkills),
-          research_interests: csv(studentResearch),
+          technical_skills: [],
+          research_interests: [],
         });
       } else {
-        if (selectedDomains.length === 0) {
-          setError('Veuillez sélectionner au moins un domaine académique.');
-          setSubmitting(false);
-          return;
-        }
         await registerProfessor({
           full_name: fullName,
           email,
           password: rawPassword,
           academic_grade: academicGrade,
           academic_specialization: profSpec,
-          domains: selectedDomains,
-          technical_skills: csv(profSkills),
-          programming_languages: csv(profLangs),
-          frameworks: csv(profFrameworks),
-          research_interests: csv(profResearch),
-          maximum_supervision_capacity: Number(maxSup),
-          maximum_jury_capacity: Number(maxJury),
+          domains: [],
+          technical_skills: [],
+          programming_languages: [],
+          frameworks: [],
+          research_interests: [],
+          maximum_supervision_capacity: 4,
+          maximum_jury_capacity: 5,
         });
       }
     } catch (err) {
@@ -364,174 +316,67 @@ export const RegisterPage: React.FC = () => {
             </div>
 
             {role === 'STUDENT' ? (
-              <>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div>
-                    <label className="label-field">Matricule étudiant *</label>
-                    <input
-                      required
-                      minLength={4}
-                      value={studentNumber}
-                      onChange={(e) => setStudentNumber(e.target.value)}
-                      placeholder="Ex. 2026INFO105"
-                      className="input-field"
-                    />
-                  </div>
-                  <div>
-                    <label className="label-field">Parcours / Spécialité LMD *</label>
-                    <select
-                      value={specialization}
-                      onChange={(e) => setSpecialization(e.target.value)}
-                      className="input-field"
-                    >
-                      {LMD_TRACKS.map((tr) => (
-                        <option key={tr} value={tr}>
-                          {tr}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div>
-                    <label className="label-field">Compétences techniques (virgules)</label>
-                    <input
-                      value={studentSkills}
-                      onChange={(e) => setStudentSkills(e.target.value)}
-                      placeholder="Ex. Python, React, PyTorch, SQL"
-                      className="input-field"
-                    />
-                  </div>
-                  <div>
-                    <label className="label-field">Centres d&apos;intérêt / Recherche</label>
-                    <input
-                      value={studentResearch}
-                      onChange={(e) => setStudentResearch(e.target.value)}
-                      placeholder="Ex. Trustworthy AI, Cybersécurité, Cloud"
-                      className="input-field"
-                    />
-                  </div>
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div>
-                    <label className="label-field">Grade académique *</label>
-                    <select
-                      value={academicGrade}
-                      onChange={(e) => setAcademicGrade(e.target.value)}
-                      className="input-field"
-                    >
-                      <option value="Professeur">Professeur</option>
-                      <option value="Maître de Conférences A">Maître de Conférences A</option>
-                      <option value="Maître de Conférences B">Maître de Conférences B</option>
-                      <option value="Maître Assistant A">Maître Assistant A</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="label-field">Spécialisation principale *</label>
-                    <input
-                      required
-                      minLength={3}
-                      value={profSpec}
-                      onChange={(e) => setProfSpec(e.target.value)}
-                      placeholder="Ex. Trustworthy AI, Sécurité Réseaux, Génie Logiciel..."
-                      className="input-field"
-                    />
-                  </div>
-                </div>
-
+              <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="label-field">Domaines d&apos;expertise *</label>
-                  <div className="flex flex-wrap gap-1.5 rounded border border-slate-200 bg-[#F8FAFC] p-2.5">
-                    {ALL_DOMAINS.map((d) => {
-                      const active = selectedDomains.includes(d);
-                      return (
-                        <button
-                          type="button"
-                          key={d}
-                          onClick={() => toggleDomain(d)}
-                          className={`rounded border px-2 py-1 text-xs font-medium transition-colors ${
-                            active
-                              ? 'border-[#0D6EFD] bg-[#0D6EFD] text-white'
-                              : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
-                          }`}
-                        >
-                          {d}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div>
-                    <label className="label-field">Compétences techniques (virgules)</label>
-                    <input
-                      value={profSkills}
-                      onChange={(e) => setProfSkills(e.target.value)}
-                      placeholder="Ex. Deep Learning, RAG, OPNsense, Odoo"
-                      className="input-field"
-                    />
-                  </div>
-                  <div>
-                    <label className="label-field">Langages & Frameworks (virgules)</label>
-                    <input
-                      value={profLangs}
-                      onChange={(e) => setProfLangs(e.target.value)}
-                      placeholder="Ex. Python, C++, Java"
-                      className="input-field"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid gap-3 sm:grid-cols-3">
-                  <div>
-                    <label className="label-field">Frameworks / Outils</label>
-                    <input
-                      value={profFrameworks}
-                      onChange={(e) => setProfFrameworks(e.target.value)}
-                      placeholder="Ex. PyTorch, React, Docker"
-                      className="input-field"
-                    />
-                  </div>
-                  <div>
-                    <label className="label-field">Capacité max encadrement</label>
-                    <input
-                      type="number"
-                      min={1}
-                      max={20}
-                      value={maxSup}
-                      onChange={(e) => setMaxSup(Number(e.target.value))}
-                      className="input-field"
-                    />
-                  </div>
-                  <div>
-                    <label className="label-field">Capacité max jury</label>
-                    <input
-                      type="number"
-                      min={1}
-                      max={20}
-                      value={maxJury}
-                      onChange={(e) => setMaxJury(Number(e.target.value))}
-                      className="input-field"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="label-field">Axes de recherche (virgules)</label>
+                  <label className="label-field">Matricule étudiant *</label>
                   <input
-                    value={profResearch}
-                    onChange={(e) => setProfResearch(e.target.value)}
-                    placeholder="Ex. Trustworthy AI, Sécurité IoT, Cloud éco-énergétique"
+                    required
+                    minLength={4}
+                    value={studentNumber}
+                    onChange={(e) => setStudentNumber(e.target.value)}
+                    placeholder="Ex. 2026INFO105"
                     className="input-field"
                   />
                 </div>
-              </>
+                <div>
+                  <label className="label-field">Parcours / Spécialité LMD *</label>
+                  <select
+                    value={specialization}
+                    onChange={(e) => setSpecialization(e.target.value)}
+                    className="input-field"
+                  >
+                    {LMD_TRACKS.map((tr) => (
+                      <option key={tr} value={tr}>
+                        {tr}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="label-field">Grade académique *</label>
+                  <select
+                    value={academicGrade}
+                    onChange={(e) => setAcademicGrade(e.target.value)}
+                    className="input-field"
+                  >
+                    <option value="Professeur">Professeur</option>
+                    <option value="Maître de Conférences A">Maître de Conférences A</option>
+                    <option value="Maître de Conférences B">Maître de Conférences B</option>
+                    <option value="Maître Assistant A">Maître Assistant A</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="label-field">Spécialisation principale *</label>
+                  <input
+                    required
+                    minLength={3}
+                    value={profSpec}
+                    onChange={(e) => setProfSpec(e.target.value)}
+                    placeholder="Ex. Trustworthy AI, Sécurité Réseaux, Génie Logiciel..."
+                    className="input-field"
+                  />
+                </div>
+              </div>
             )}
+
+            <div className="rounded-[5px] border border-[#BFDBFE] bg-[#EFF6FF]/70 px-3.5 py-2.5 text-xs text-[#1E3A5F]">
+              <strong>Inscription rapide :</strong> après la création de votre compte, vous serez
+              redirigé vers votre page <strong>Profil</strong> pour renseigner vos compétences et
+              centres d&apos;intérêt et activer le Matching IA.
+            </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
               <div className="text-xs text-slate-600">

@@ -205,13 +205,11 @@ describe('PFE CONNECT UI Design System', () => {
     expect(screen.getByText(/Découverte & Matching Intelligent/i)).toBeInTheDocument();
   });
 
-  it('carries over public matching skills and selected topic into RegisterPage', () => {
+  it('keeps RegisterPage lightweight while carrying over selected topic and guiding users to Profil', () => {
     clearPublicContext();
     mergePublicContext({
       academicDomain: 'Cybersécurité',
       academicLevel: 'Master 2',
-      skills: ['Python', 'OPNsense'],
-      researchInterests: ['Zero-Knowledge Proofs'],
       pendingTopicCode: 'projet-16',
       pendingTopicTitle: 'MedGuard-DZ',
     });
@@ -224,8 +222,8 @@ describe('PFE CONNECT UI Design System', () => {
 
     expect(screen.getByText(/Continuité depuis votre exploration PFE/i)).toBeInTheDocument();
     expect(screen.getByText('projet-16')).toBeInTheDocument();
-    expect(screen.getByDisplayValue('Python, OPNsense')).toBeInTheDocument();
-    expect(screen.getByDisplayValue('Zero-Knowledge Proofs')).toBeInTheDocument();
+    expect(screen.getByText(/Inscription rapide/i)).toBeInTheDocument();
+    expect(screen.queryByPlaceholderText(/Ex\. Python, React/i)).not.toBeInTheDocument();
     clearPublicContext();
   });
 

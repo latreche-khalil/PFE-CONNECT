@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
+  AlertTriangle,
   BookPlus,
   Calendar,
   Check,
@@ -52,6 +53,7 @@ export const ProfessorDashboard: React.FC = () => {
   const navigate = useNavigate();
   const { user, refreshNotifications } = useAuth();
   const [activeTab, setActiveTab] = useState('overview');
+  const didAutoRedirectProfileRef = useRef(false);
   const [loading, setLoading] = useState(true);
   const [banner, setBanner] = useState<{ type: 'success' | 'error' | 'info'; message: string } | null>(null);
 
@@ -194,6 +196,15 @@ export const ProfessorDashboard: React.FC = () => {
       setEditMaxSup(p.maximum_supervision_capacity);
       setEditMaxJury(p.maximum_jury_capacity);
       setEditAvail(p.availability);
+
+      const profIncomplete =
+        (p.domains || []).length === 0 ||
+        (p.technical_skills || []).length === 0 ||
+        (p.research_interests || []).length === 0;
+      if (profIncomplete && !didAutoRedirectProfileRef.current) {
+        didAutoRedirectProfileRef.current = true;
+        setActiveTab('profile');
+      }
 
       setRequests(reqRes.data);
       setSupervised(supRes.data);
@@ -635,6 +646,12 @@ export const ProfessorDashboard: React.FC = () => {
   });
 
   const topicSelectionClosed = campaignPhases ? !campaignPhases.topic_selection_open : false;
+  const isProfileIncomplete = Boolean(
+    profile &&
+      ((profile.domains || []).length === 0 ||
+        (profile.technical_skills || []).length === 0 ||
+        (profile.research_interests || []).length === 0)
+  );
 
   const navItems: NavItem[] = [
     { id: 'overview', label: 'Accueil', icon: <LayoutDashboard className="h-4 w-4" /> },
@@ -669,6 +686,34 @@ export const ProfessorDashboard: React.FC = () => {
           message={banner.message}
           onDismiss={() => setBanner(null)}
         />
+      )}
+
+      {!loading && profile && isProfileIncomplete && (
+        <div
+          role="alert"
+          className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-red-300 border-l-4 border-l-red-600 bg-red-50 px-4 py-3 text-xs text-red-950 shadow-sm"
+        >
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+            <div>
+              <div className="font-bold text-red-900">
+                Profil incomplet — Remplissez vos informations pour activer le Matching IA
+              </div>
+              <p className="mt-0.5 text-red-800">
+                Renseignez vos domaines académiques, compétences techniques et axes de recherche
+                dans <strong>Profil</strong> pour recevoir des recommandations d&apos;encadrement et
+                d&apos;affectation de jurys adaptées.
+              </p>
+            </div>
+          </div>
+          {activeTab !== 'profile' ? (
+            <Button size="sm" variant="danger" onClick={() => setActiveTab('profile')}>
+              Compléter mon profil
+            </Button>
+          ) : (
+            <Badge variant="red">À compléter ci-dessous</Badge>
+          )}
+        </div>
       )}
 
       {loading || !profile ? (
