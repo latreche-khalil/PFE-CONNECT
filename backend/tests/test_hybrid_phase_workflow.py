@@ -261,8 +261,21 @@ def test_seven_column_csv_template_and_multi_student_level_import(hybrid_client)
 
     tpl_res = client.get("/api/v1/reporting/templates/groups_topics.csv", headers=admin_headers)
     assert tpl_res.status_code == 200
-    header_line = tpl_res.text.lstrip("\ufeff").splitlines()[0]
-    assert header_line == "project_code;project_title;project_description;supervisor;students;domain;level"
+    tpl_lines = [
+        ln.strip()
+        for ln in tpl_res.text.lstrip("\ufeff").splitlines()
+        if ln.strip() and not ln.strip().lstrip('"').startswith("#")
+    ]
+    assert tpl_lines[0] == "project_code;project_title;project_description;supervisor;students;domain;level"
+
+    # Re-uploading the official downloaded template directly (with `#` comments) must parse cleanly
+    tpl_prev = client.post(
+        "/api/v1/reporting/import/groups_topics/preview",
+        headers=admin_headers,
+        files={"file": ("modele_groupes.csv", io.BytesIO(tpl_res.content), "text/csv")},
+    )
+    assert tpl_prev.status_code == 200, tpl_prev.text
+    assert tpl_prev.json()["valid_count"] >= 1
 
     csv_7col = (
         "project_code;project_title;project_description;supervisor;students;domain;level\n"

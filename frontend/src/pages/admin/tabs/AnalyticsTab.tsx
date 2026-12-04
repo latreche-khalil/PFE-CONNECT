@@ -5,7 +5,6 @@ import {
 } from 'recharts';
 import { Lock } from 'lucide-react';
 import { Button, Card } from '../../../components/ui';
-import { t } from '../../../i18n/fr';
 import { AdminAnalytics, CampaignPhasesState } from '../../../types';
 
 const CHART_COLORS = ['#374A67', '#0D6EFD', '#2BA6E0', '#1E6E43', '#D97706', '#2C4B7C', '#64748B'];
@@ -21,8 +20,6 @@ interface Props {
 export const AnalyticsTab: React.FC<Props> = ({
   analytics,
   campaignPhases,
-  deptName,
-  acadYear,
   onNavigate,
 }) => {
   return (

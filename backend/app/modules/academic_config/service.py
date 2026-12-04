@@ -1080,13 +1080,35 @@ def backfill_cs_department_data(db: Session, *, include_science_departments: boo
         for prof in db.query(Professor).filter(Professor.department_id == info_dept.id).all():
             sync_professor_taxonomies(db, prof)
 
-        for proj in db.query(Project).all():
-            if not proj.department_id:
-                proj.department_id = proj.student.department_id if proj.student else info_dept.id
-            sync_project_taxonomies(db, proj)
+        proj_cols = {c["name"] for c in inspect(db.get_bind()).get_columns("projects")}
+        if "academic_year_id" in proj_cols and "source_topic_id" in proj_cols:
+            for proj in db.query(Project).all():
+                if not proj.department_id:
+                    proj.department_id = proj.student.department_id if proj.student else info_dept.id
+                sync_project_taxonomies(db, proj)
+        else:
+            # Forward-compatible fallback when running during earlier Alembic revisions (e.g. 0002 before 0006)
+            proj_rows = db.execute(
+                text("SELECT id, student_id, department_id, domain_id, domain FROM projects")
+            ).fetchall()
+            for pid, st_id, dept_id, dom_id, dom_name in proj_rows:
+                resolved_dept = dept_id
+                if not resolved_dept and st_id:
+                    st_obj = db.query(Student).filter_by(id=st_id).first()
+                    resolved_dept = st_obj.department_id if st_obj else info_dept.id
+                resolved_dept = resolved_dept or info_dept.id
+                resolved_dom = dom_id
+                if not resolved_dom and dom_name:
+                    dom_obj = resolve_academic_domain(db, dom_name, resolved_dept)
+                    if dom_obj:
+                        resolved_dom = dom_obj.id
+                db.execute(
+                    text("UPDATE projects SET department_id = :d, domain_id = :dom WHERE id = :id"),
+                    {"d": resolved_dept, "dom": resolved_dom, "id": pid},
+                )
 
         topic_cols = {c["name"] for c in inspect(db.get_bind()).get_columns("project_topics")}
-        if "code" in topic_cols and "preferred_skills" in topic_cols:
+        if {"code", "preferred_skills", "level_id", "academic_year_id"}.issubset(topic_cols):
             for topic in db.query(ProjectTopic).all():
                 if not topic.department_id:
                     topic.department_id = topic.professor.department_id if topic.professor else info_dept.id

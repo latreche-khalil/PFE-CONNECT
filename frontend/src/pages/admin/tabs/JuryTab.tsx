@@ -78,13 +78,13 @@ interface Props {
 
 export const JuryTab: React.FC<Props> = ({
   projects, professors, rooms, slots, conflicts, schedule, jobs,
-  solving, lastSolveResult, rolesInput, licenceEvalCount, masterEvalCount,
+  solving, lastSolveResult, licenceEvalCount, masterEvalCount,
   excludeSup, timeLimitSec, newRoomName, newRoomCap, newRoomLoc,
   newSlotDate, newSlotStart, newSlotEnd, newSlotLabel,
   conflictProjId, conflictProfId, conflictReason,
   batchStartDate, batchEndDate, batchDailyStart, batchDailyEnd,
   batchDuration, batchBreak, generatingSlots,
-  onRolesInputChange, onLicenceEvalChange, onMasterEvalChange,
+  onLicenceEvalChange, onMasterEvalChange,
   onExcludeSupChange, onTimeLimitChange, onSaveJuryConfig, onRunSolver,
   onAddRoom, onAddSlot, onBatchGenerateSlots, onAddConflict, onDeleteConflict,
   onMarkAllEligible, onOpenImport, onDownloadCsv,

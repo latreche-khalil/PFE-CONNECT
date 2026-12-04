@@ -1,5 +1,5 @@
 import React from 'react';
-import { Calendar, CheckCircle2, Lock, Sparkles, UserPlus } from 'lucide-react';
+import { CheckCircle2, Lock, Sparkles, UserPlus } from 'lucide-react';
 import { Badge, Button, Card } from '../../../components/ui';
 import { CampaignCalendarCard, PfeCalendarData } from '../../../components/CampaignCalendarCard';
 import { DepartmentDocumentsCard } from '../../../components/DepartmentDocumentsCard';

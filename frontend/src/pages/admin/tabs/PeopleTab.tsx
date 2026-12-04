@@ -1,7 +1,6 @@
 import React from 'react';
 import { Download, Plus } from 'lucide-react';
 import { Badge, Button, Card } from '../../../components/ui';
-import { cleanDisplayName } from '../../../utils/format';
 
 interface Props {
   students: any[];

@@ -48,7 +48,7 @@ interface Props {
 export const ReportsTab: React.FC<Props> = ({
   reportsSubTab, importKind, importPreview, previewingImport, confirmingImport,
   deptDocs, docFilterCat, newDocTitle, newDocCat, newDocYear, newDocVis,
-  newDocFile, docInputKey, uploadingDeptDoc, acadYear, projects, professors,
+  docInputKey, uploadingDeptDoc, acadYear, projects, professors,
   onSubTabChange, onImportKindChange, onPreviewImportFile, onConfirmImport, onCancelImport,
   onUploadDeptDoc, onChangeDeptDocVis, onDeleteDeptDoc, onDocFilterCatChange,
   onNewDocTitleChange, onNewDocCatChange, onNewDocYearChange, onNewDocVisChange,

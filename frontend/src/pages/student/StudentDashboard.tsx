@@ -1,8 +1,8 @@
-﻿import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
-  BookOpen, ClipboardList, Compass, FolderPlus,
-  LayoutDashboard, Scale, Send, SlidersHorizontal,
+  ClipboardList, Compass, FolderPlus,
+  LayoutDashboard, Send, SlidersHorizontal,
   Sparkles, UserCheck, UserPlus, Users,
 } from 'lucide-react';
 import { api, extractErrorMessage } from '../../api/client';

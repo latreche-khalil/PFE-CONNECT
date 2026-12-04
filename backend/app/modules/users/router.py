@@ -39,10 +39,6 @@ class AdminUserCreate(BaseModel):
     password: str = Field(min_length=6, max_length=128)
 
 
-class AdminResetPasswordPayload(BaseModel):
-    new_password: str = Field(min_length=6, max_length=128)
-
-
 @router.get("/departments")
 def list_departments(
     db: Session = Depends(get_db),
@@ -320,28 +316,3 @@ def toggle_admin_user_active(
     )
     db.commit()
     return {"id": target.id, "is_active": target.is_active}
-
-
-@router.post("/{user_id}/reset-password")
-def admin_reset_user_password(
-    user_id: int,
-    payload: AdminResetPasswordPayload,
-    db: Session = Depends(get_db),
-    current_admin: User = Depends(require_roles(UserRole.ADMIN)),
-) -> dict:
-    """Admin resets a Student, Professor, or Admin password when locked out or newly imported."""
-    target = db.query(User).filter(User.id == user_id).first()
-    if not target:
-        raise HTTPException(status_code=404, detail="Utilisateur introuvable.")
-    target.password_hash = hash_password(payload.new_password)
-    db.add(
-        AuditLog(
-            user_id=current_admin.id,
-            action="ADMIN_PASSWORD_RESET",
-            entity_type="User",
-            entity_id=target.id,
-            details={"email": target.email, "role": target.role},
-        )
-    )
-    db.commit()
-    return {"user_id": target.id, "email": target.email, "status": "password_reset"}

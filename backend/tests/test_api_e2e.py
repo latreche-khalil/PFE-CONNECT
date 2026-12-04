@@ -875,3 +875,4 @@ def test_public_student_topic_matching_safe_and_preserves_auth(test_db_session_f
         json={"academic_domain": "Cybersécurité", "skills": ["Python"], "limit": 2},
     )
     assert blocked.status_code == 429
+    rate_limiter._hits.clear()

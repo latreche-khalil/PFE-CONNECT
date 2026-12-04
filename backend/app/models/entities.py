@@ -159,6 +159,20 @@ project_topic_domains = Table(
 # =============================================================================
 # Skills, Research Interests, Academic Domains, Programs, Levels
 
+class AcademicYear(Base):
+    """Academic campaign year (e.g., 2026/2027) enabling multi-year history & L3->M2 progression."""
+
+    __tablename__ = "academic_years"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    code: Mapped[str] = mapped_column(String(24), nullable=False, unique=True)
+    label: Mapped[str] = mapped_column(String(80), nullable=False)
+    start_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
+    end_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
+    is_current: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
 class University(Base):
     __tablename__ = "universities"
 
@@ -593,10 +607,13 @@ class User(Base):
 
 class Student(Base):
     __tablename__ = "students"
+    __table_args__ = (
+        UniqueConstraint("student_number", "department_id", name="uq_students_number_dept"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, unique=True)
-    student_number: Mapped[str] = mapped_column(String(40), nullable=False, unique=True, index=True)
+    student_number: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
     department_id: Mapped[int] = mapped_column(ForeignKey("departments.id", ondelete="RESTRICT"), nullable=False, index=True)
     level_id: Mapped[Optional[int]] = mapped_column(
         ForeignKey("academic_levels.id", ondelete="SET NULL"), nullable=True, index=True
@@ -689,6 +706,12 @@ class Project(Base):
     category_id: Mapped[Optional[int]] = mapped_column(
         ForeignKey("project_categories.id", ondelete="SET NULL"), nullable=True, index=True
     )
+    academic_year_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("academic_years.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    source_topic_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("project_topics.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     title: Mapped[str] = mapped_column(String(220), nullable=False)
     description: Mapped[str] = mapped_column(Text, nullable=False)
     domain: Mapped[str] = mapped_column(String(120), nullable=False, index=True)
@@ -756,6 +779,12 @@ class ProjectTopic(Base):
     )
     category_id: Mapped[Optional[int]] = mapped_column(
         ForeignKey("project_categories.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    level_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("academic_levels.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    academic_year_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("academic_years.id", ondelete="SET NULL"), nullable=True, index=True
     )
     title: Mapped[str] = mapped_column(String(220), nullable=False)
     description: Mapped[str] = mapped_column(Text, nullable=False)
@@ -863,6 +892,9 @@ class DefenseSlot(Base):
     department_id: Mapped[Optional[int]] = mapped_column(
         ForeignKey("departments.id", ondelete="SET NULL"), nullable=True, index=True
     )
+    academic_year_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("academic_years.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
     start_time: Mapped[time] = mapped_column(Time, nullable=False)
     end_time: Mapped[time] = mapped_column(Time, nullable=False)
@@ -913,6 +945,7 @@ class JuryAssignment(Base):
     __table_args__ = (
         UniqueConstraint("project_id", "professor_id", name="uq_jury_project_professor"),
         UniqueConstraint("project_id", "role", name="uq_jury_project_role"),
+        UniqueConstraint("professor_id", "defense_slot_id", name="uq_jury_prof_slot"),
         Index("ix_jury_slot_room", "defense_slot_id", "room_id"),
     )
 
@@ -965,12 +998,16 @@ class JuryEvaluation(Base):
     __tablename__ = "jury_evaluations"
     __table_args__ = (
         UniqueConstraint("project_id", "professor_id", name="uq_jury_eval_project_prof"),
+        CheckConstraint("weighted_score >= 0 AND weighted_score <= 20", name="ck_jury_eval_score_valid"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
     professor_id: Mapped[int] = mapped_column(
         ForeignKey("professors.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    rubric_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("evaluation_rubrics.id", ondelete="SET NULL"), nullable=True, index=True
     )
     jury_role: Mapped[str] = mapped_column(String(32), nullable=False)
     criteria_scores: Mapped[Dict[str, float]] = mapped_column(JSON, default=dict, nullable=False)
@@ -987,6 +1024,9 @@ class DefenseResult(Base):
     """Official computed PFE defense result with Head-of-Department / Admin approval."""
 
     __tablename__ = "defense_results"
+    __table_args__ = (
+        CheckConstraint("final_score >= 0 AND final_score <= 20", name="ck_defense_result_score_valid"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     project_id: Mapped[int] = mapped_column(
@@ -1007,6 +1047,9 @@ class DefenseResult(Base):
 
 class Notification(Base):
     __tablename__ = "notifications"
+    __table_args__ = (
+        Index("ix_notifications_user_unread_created", "user_id", "is_read", "created_at"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
@@ -1036,6 +1079,9 @@ class OptimizationJob(Base):
     __tablename__ = "optimization_jobs"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    department_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("departments.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     job_type: Mapped[str] = mapped_column(String(60), nullable=False, index=True)
     status: Mapped[str] = mapped_column(String(24), nullable=False, default=JobStatus.QUEUED.value, index=True)
     triggered_by_user_id: Mapped[Optional[int]] = mapped_column(
@@ -1066,21 +1112,24 @@ class RecommendationFeedback(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
 
-class EmbeddingCache(Base):
-    """Persistent cache for professor and project text embeddings (pgvector-ready design)."""
+class ProfessorDepartment(Base):
+    """Multi-department affiliation table allowing a professor to serve home + associate departments."""
 
-    __tablename__ = "embedding_cache"
+    __tablename__ = "professor_departments"
     __table_args__ = (
-        UniqueConstraint("entity_type", "entity_id", "model_name", name="uq_embedding_entity_model"),
+        UniqueConstraint("professor_id", "department_id", name="uq_prof_dept_affiliation"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    entity_type: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
-    entity_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
-    model_name: Mapped[str] = mapped_column(String(160), nullable=False)
-    content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
-    vector: Mapped[List[float]] = mapped_column(JSON, nullable=False)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+    professor_id: Mapped[int] = mapped_column(
+        ForeignKey("professors.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    department_id: Mapped[int] = mapped_column(
+        ForeignKey("departments.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    affiliation_type: Mapped[str] = mapped_column(String(24), nullable=False, default="HOME")  # HOME | ASSOCIATE | EXTERNAL_JURY
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
 
 class ProjectTeam(Base):
@@ -1090,6 +1139,12 @@ class ProjectTeam(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     name: Mapped[str] = mapped_column(String(140), nullable=False)
+    department_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("departments.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    academic_year_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("academic_years.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     leader_student_id: Mapped[int] = mapped_column(
         ForeignKey("students.id", ondelete="CASCADE"), nullable=False, unique=True, index=True
     )

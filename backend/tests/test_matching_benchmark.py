@@ -355,6 +355,9 @@ def test_public_discovery_engine_returns_real_topics_and_exploratory_directions(
 
     app.dependency_overrides[get_db] = _override_get_db
     try:
+        from app.core.security import rate_limiter
+
+        rate_limiter._hits.clear()
         client = TestClient(app)
         resp = client.post(
             "/api/v1/public/matching/discover",

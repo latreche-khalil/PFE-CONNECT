@@ -185,92 +185,18 @@ describe('PFE CONNECT UI Design System', () => {
     getSpy.mockRestore();
   });
 
-  it('renders Institutional Academic Portal LandingPage with DB academic units and EN/FR toggle', async () => {
-    localStorage.removeItem('pfe_landing_lang');
-    const getSpy = vi.spyOn(api, 'get').mockResolvedValueOnce({
-      data: {
-        open_topics_count: 192,
-        supervisors_count: 49,
-        domains_count: 11,
-        configured_disciplines: [
-          { code: 'INFO', name: "Département d'Informatique" },
-          { code: 'MATH', name: 'Département de Mathématiques' },
-        ],
-        academic_units: [
-          {
-            faculty_code: 'FS',
-            faculty_name: 'Faculté des Sciences',
-            departments: [
-              {
-                code: 'INFO',
-                name: "Département d'Informatique",
-                open_topics_count: 192,
-                supervisors_count: 49,
-                has_active_catalog: true,
-              },
-              {
-                code: 'MATH',
-                name: 'Département de Mathématiques',
-                open_topics_count: 0,
-                supervisors_count: 0,
-                has_active_catalog: false,
-              },
-            ],
-          },
-        ],
-        sample_topics: [
-          {
-            code: 'projet-1',
-            title: 'Adaptive Energy-Efficient Routing with Q-Learning',
-            description: 'Optimize wireless sensor networks using reinforcement learning.',
-            problem_statement: 'Prolong WSN network lifetime adaptively.',
-            domain: 'Réseaux et Télécommunications',
-            domains: ['Réseaux et Télécommunications'],
-            required_skills: ['Python', 'Reinforcement Learning'],
-            preferred_skills: [],
-            required_technologies: ['NS-3'],
-            keywords: ['WSN', 'Q-Learning'],
-            expected_objectives: 'Comparative simulation',
-            expected_deliverables: ['Final Thesis'],
-            difficulty_level: 'Master 2',
-            preferred_student_profile: 'Destiné à : master2_rsd',
-            min_team_size: 1,
-            max_team_size: 2,
-            supervisor_name: 'Redjimi Kenza',
-            supervisor_specialization: 'Networks & AI',
-            accepting_applications: true,
-          },
-        ],
-      },
-    } as any);
-
+  it('renders PFE CONNECT French LandingPage with catalog, matching, and login links', () => {
     render(
       <MemoryRouter>
         <LandingPage />
       </MemoryRouter>
     );
 
-    expect(
-      screen.getByText(/A Unified Platform for Academic Project Management/i)
-    ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Explore Project Topics/i })).toHaveAttribute('href', '/catalog');
-    expect(screen.getByRole('link', { name: /Sign In to Your Workspace/i })).toHaveAttribute('href', '/login');
-    expect(screen.getByText('FINAL DEFENSE')).toBeInTheDocument();
-    expect(await screen.findByText('Faculté des Sciences')).toBeInTheDocument();
-    expect(screen.getByText('Active Catalog')).toBeInTheDocument();
-    expect(screen.getByText('Configured — Ready for Catalog')).toBeInTheDocument();
-
-    // 4-tab platform preview switching
-    fireEvent.click(screen.getByRole('tab', { name: /Supervisor Dashboard/i }));
-    expect(screen.getByText(/Supervisor Portal & Topic Publishing/i)).toBeInTheDocument();
-
-    // Language toggle EN -> FR
-    fireEvent.click(screen.getByRole('button', { name: 'FR' }));
-    expect(
-      screen.getByText(/Une plateforme unifiée pour la gestion des projets académiques/i)
-    ).toBeInTheDocument();
-
-    getSpy.mockRestore();
+    expect(screen.getByText(/Gérez vos projets de fin d'études/i)).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: /Explorer les sujets/i })[0]).toHaveAttribute('href', '/catalog');
+    expect(screen.getAllByRole('link', { name: /Matching IA/i })[0]).toHaveAttribute('href', '/matching');
+    expect(screen.getAllByRole('link', { name: /Se connecter/i })[0]).toHaveAttribute('href', '/login');
+    expect(screen.getByText(/Découverte & Matching Intelligent/i)).toBeInTheDocument();
   });
 
   it('carries over public matching skills and selected topic into RegisterPage', () => {

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { BarChart3, Award, Calendar, Download, FileSpreadsheet, FolderKanban, Plus, Settings, ShieldCheck, Sparkles, Upload, Users } from 'lucide-react';
+import { BarChart3, Award, Calendar, FileSpreadsheet, FolderKanban, Settings, ShieldCheck, Sparkles, Upload, Users } from 'lucide-react';
 import { api, extractErrorMessage } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { AppShell, NavGroup, NavItem } from '../../components/layout/AppShell';

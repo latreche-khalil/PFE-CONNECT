@@ -15,8 +15,10 @@ export const Badge: React.FC<{
   children: React.ReactNode;
   variant?: BadgeVariant;
   className?: string;
-}> = ({ children, variant = 'neutral', className = '' }) => (
+  onClick?: React.MouseEventHandler<HTMLSpanElement>;
+}> = ({ children, variant = 'neutral', className = '', onClick }) => (
   <span
+    onClick={onClick}
     className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold leading-tight ${VARIANT_CLASSES[variant]} ${className}`}
   >
     {children}
@@ -26,7 +28,7 @@ export const Badge: React.FC<{
 export const Card: React.FC<{
   children: React.ReactNode;
   className?: string;
-  title?: string;
+  title?: React.ReactNode;
   subtitle?: string;
   actions?: React.ReactNode;
   headerVariant?: 'light' | 'dark';

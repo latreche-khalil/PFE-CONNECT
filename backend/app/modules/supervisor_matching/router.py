@@ -11,7 +11,17 @@ from app.ai.matcher import MatchingWeights, ProjectMatchInput
 from app.core.database import get_db
 from app.core.security import get_current_user, require_roles
 from app.domain.enums import FeedbackRating, UserRole
-from app.models.entities import AuditLog, Professor, Project, RecommendationFeedback, Student, SystemConfiguration, User
+from app.models.entities import (
+    AuditLog,
+    Department,
+    DepartmentMatchingConfig,
+    Professor,
+    Project,
+    RecommendationFeedback,
+    Student,
+    SystemConfiguration,
+    User,
+)
 from app.modules.teams.router import student_can_access_project
 from app.modules.supervisor_matching.service import (
     get_matching_weights,
@@ -133,6 +143,29 @@ def update_matching_weights(
         cfg.value = data
     else:
         db.add(SystemConfiguration(key="matching_weights", value=data))
+
+    # Sync typed DepartmentMatchingConfig so Admin UI updates take effect immediately (no split-brain)
+    target_dept_id = admin.department_id
+    if target_dept_id is None:
+        info_dept = db.query(Department).filter(Department.code == "INFO").first() or db.query(Department).first()
+        target_dept_id = info_dept.id if info_dept else None
+    if target_dept_id is not None:
+        dmc = db.query(DepartmentMatchingConfig).filter_by(department_id=target_dept_id).first()
+        if dmc:
+            dmc.weight_skills = data["technical_skills"]
+            dmc.weight_semantic = data["semantic_similarity"]
+            dmc.weight_domain = data["academic_domain"]
+            dmc.weight_research = data["research_interests"]
+        else:
+            db.add(
+                DepartmentMatchingConfig(
+                    department_id=target_dept_id,
+                    weight_skills=data["technical_skills"],
+                    weight_semantic=data["semantic_similarity"],
+                    weight_domain=data["academic_domain"],
+                    weight_research=data["research_interests"],
+                )
+            )
 
     db.add(
         AuditLog(

@@ -23,7 +23,6 @@ import {
   Card,
   EmptyState,
   Modal,
-  ScoreBar,
   Spinner,
   UniversityLogo,
 } from '../components/ui';
@@ -386,7 +385,7 @@ export const PublicExplorePage: React.FC = () => {
                   {matchSkills.map((skill) => (
                     <Badge
                       key={skill}
-                      variant="blue"
+                      variant="teal"
                       className="cursor-pointer hover:bg-red-100"
                       onClick={() => handleRemoveSkill(skill)}
                     >
@@ -422,7 +421,7 @@ export const PublicExplorePage: React.FC = () => {
               >
                 {matchSubmitting ? (
                   <>
-                    <Spinner className="h-4 w-4" />
+                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
                     Analyse en cours...
                   </>
                 ) : (
@@ -488,9 +487,8 @@ export const PublicExplorePage: React.FC = () => {
                             }`}>
                               {Math.round(rec.match_score)}%
                             </div>
-                            <Badge 
+                            <Badge
                               variant={rec.match_score >= 70 ? 'green' : rec.match_score >= 50 ? 'amber' : 'neutral'}
-                              size="sm"
                             >
                               #{idx + 1}
                             </Badge>
