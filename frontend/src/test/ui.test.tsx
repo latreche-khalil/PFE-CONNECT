@@ -9,9 +9,11 @@ import { RegisterPage } from '../pages/RegisterPage';
 import { api } from '../api/client';
 import { clearPublicContext, mergePublicContext } from '../utils/publicContext';
 
+let mockAuthUser: any = null;
+
 vi.mock('../context/AuthContext', () => ({
   useAuth: () => ({
-    user: null,
+    user: mockAuthUser,
     loading: false,
     demoAccounts: [],
     demoMode: false,
@@ -38,7 +40,8 @@ describe('PFE CONNECT UI Design System', () => {
     expect(screen.getByText('Aucun élément')).toBeInTheDocument();
   });
 
-  it('renders PublicMatchingPage and displays recommended topics without auth', async () => {
+  it('renders PublicMatchingPage with 1-click guest presets and prompts login for personalized matching', async () => {
+    mockAuthUser = null;
     const getSpy = vi.spyOn(api, 'get').mockResolvedValueOnce({
       data: {
         academic_domains: ['Intelligence Artificielle', 'Cybersécurité'],
@@ -89,18 +92,21 @@ describe('PFE CONNECT UI Design System', () => {
       </MemoryRouter>
     );
 
-    expect(screen.getByRole('button', { name: /Find My Projects/i })).toBeInTheDocument();
+    expect(screen.getByText(/Tester en 1 clic selon un profil étudiant type/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Prêt pour votre matching personnalisé avec vos propres compétences/i)
+    ).toBeInTheDocument();
     await waitFor(() => expect(getSpy).toHaveBeenCalledWith('/public/matching/options'));
 
-    fireEvent.click(screen.getByRole('button', { name: /\+ Python/i }));
-    fireEvent.click(screen.getByRole('button', { name: /Générer mes recommandations/i }));
+    fireEvent.click(screen.getByRole('button', { name: /IA & Deep Learning/i }));
 
     await waitFor(() =>
       expect(postSpy).toHaveBeenCalledWith(
         '/public/matching/topics',
         expect.objectContaining({
           academic_domain: 'Intelligence Artificielle',
-          skills: ['Python'],
+          academic_level: 'Master 2',
+          skills: ['Python', 'Deep Learning', 'Machine Learning', 'Computer Vision', 'RAG & LLM', 'Medical AI'],
         })
       )
     );
@@ -112,7 +118,7 @@ describe('PFE CONNECT UI Design System', () => {
     expect(screen.getByText('Santé Numérique')).toBeInTheDocument();
     expect(screen.getByText('Équipe : 1–2 étudiants')).toBeInTheDocument();
     expect(screen.getByText(/Compétences appréciées \(bonus\)/)).toBeInTheDocument();
-    expect(screen.getAllByText('+ Explainable AI').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText('+ Explainable AI').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('Prototype expérimental')).toBeInTheDocument();
     expect(screen.getAllByText('92%').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByRole('link', { name: /Créer un compte/i }).length).toBeGreaterThanOrEqual(1);
@@ -223,7 +229,8 @@ describe('PFE CONNECT UI Design System', () => {
     clearPublicContext();
   });
 
-  it('supports Discovery Engine mode in PublicMatchingPage distinguishing real topics vs exploratory ideas', async () => {
+  it('supports Discovery Engine mode in PublicMatchingPage for authenticated users', async () => {
+    mockAuthUser = { id: 1, full_name: 'Amine', email: 'amine@univ.dz', role: 'STUDENT' };
     const getSpy = vi.spyOn(api, 'get').mockResolvedValueOnce({
       data: {
         academic_domains: ['Intelligence Artificielle', 'Cybersécurité'],
@@ -320,5 +327,6 @@ describe('PFE CONNECT UI Design System', () => {
 
     getSpy.mockRestore();
     postSpy.mockRestore();
+    mockAuthUser = null;
   });
 });

@@ -107,10 +107,10 @@ export const ScoreBar: React.FC<{ label: string; value: number; weightLabel?: st
   return (
     <div>
       <div className="mb-1 flex items-center justify-between text-xs">
-        <span className="text-slate-600">
-          {label} {weightLabel && <span className="text-slate-400">({weightLabel})</span>}
+        <span className="font-medium text-slate-900">
+          {label} {weightLabel && <span className="text-slate-700">({weightLabel})</span>}
         </span>
-        <span className="font-bold text-[#374A67]">{clamped.toFixed(0)}%</span>
+        <span className="font-bold text-slate-950">{clamped.toFixed(0)}%</span>
       </div>
       <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200">
         <div

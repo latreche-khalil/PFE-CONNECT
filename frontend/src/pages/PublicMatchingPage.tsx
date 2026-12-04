@@ -1,20 +1,25 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   ArrowRight,
   BookOpen,
-  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Compass,
+  Cpu,
+  Database,
+  Globe,
   GraduationCap,
   Lightbulb,
-  Lock,
   LogIn,
   Plus,
   RotateCcw,
-  Search,
+  Shield,
+  SlidersHorizontal,
   Sparkles,
   UserPlus,
   X,
+  Zap,
 } from 'lucide-react';
 import { api, extractErrorMessage } from '../api/client';
 import { useAuth } from '../context/AuthContext';
@@ -88,54 +93,169 @@ const FALLBACK_OPTIONS: PublicMatchingOptions = {
   ],
 };
 
+interface QuickProfilePreset {
+  id: string;
+  label: string;
+  level: string;
+  domain: string;
+  skills: string[];
+  research_interests: string[];
+  description: string;
+  accent: string;
+  icon: 'ai' | 'sec' | 'web' | 'data' | 'iot';
+}
+
+export const QUICK_PROFILES: QuickProfilePreset[] = [
+  {
+    id: 'ia',
+    label: 'IA & Deep Learning',
+    level: 'Master 2',
+    domain: 'Intelligence Artificielle',
+    skills: ['Python', 'Deep Learning', 'Machine Learning', 'Computer Vision', 'RAG & LLM', 'Medical AI'],
+    research_interests: ['Deep Learning', 'Computer Vision', 'Medical AI', 'RAG & LLM'],
+    description:
+      "Conception d'un système intelligent basé sur le Deep Learning, la vision par ordinateur et les LLM/RAG pour la classification d'images médicales et l'aide à la décision.",
+    accent: 'border-t-[#2BA6E0]',
+    icon: 'ai',
+  },
+  {
+    id: 'cyber',
+    label: 'Cybersécurité & Réseaux',
+    level: 'Master 2',
+    domain: 'Cybersécurité',
+    skills: ['Intrusion Detection', 'Cryptography', 'SIEM', 'Réseaux', 'Python', 'Cloud & Fog Computing'],
+    research_interests: ['Cryptography', 'SOC', "Détection d'anomalies par IA", 'Réseaux'],
+    description:
+      "Conception et déploiement d'une architecture de cybersécurité avec SIEM, détection d'intrusions par IA, cryptographie et protection des réseaux cloud.",
+    accent: 'border-t-[#2BA6E0]',
+    icon: 'sec',
+  },
+  {
+    id: 'web',
+    label: 'Développement Web & GL',
+    level: 'Licence 3',
+    domain: 'Développement Web',
+    skills: ['E-Commerce & Web Platforms', 'PHP', 'MySQL', 'Information Systems', 'REST API', 'Bootstrap'],
+    research_interests: ['E-Commerce & Web Platforms', 'E-Learning & Learning Analytics', 'Microservices'],
+    description:
+      "Conception et réalisation d'une application web complète de gestion et de plateforme e-learning / e-commerce avec base de données MySQL et API REST.",
+    accent: 'border-t-[#2BA6E0]',
+    icon: 'web',
+  },
+  {
+    id: 'data',
+    label: 'Science des Données',
+    level: 'Master 2',
+    domain: 'Science des Données',
+    skills: ['Python', 'Machine Learning', 'Data Mining', 'Data Analysis', 'Analyse de données', 'Deep Learning'],
+    research_interests: ['Data Mining', 'Machine Learning', "Détection d'anomalies par IA", 'Intelligence Artificielle'],
+    description:
+      "Système intelligent d'analyse de données, Data Mining et apprentissage automatique pour la prédiction et la détection d'anomalies sur grands volumes de données.",
+    accent: 'border-t-[#2BA6E0]',
+    icon: 'data',
+  },
+  {
+    id: 'iot',
+    label: 'IoT & Systèmes Embarqués',
+    level: 'Master 2',
+    domain: 'Systèmes Embarqués et IoT',
+    skills: ['IoT & Embedded Systems', 'IoT', 'Machine Learning', 'Réseaux', 'Python', 'Cloud & Fog Computing'],
+    research_interests: ['IoT', 'Vision embarquée', 'Réseaux', "Détection d'anomalies par IA"],
+    description:
+      "Système embarqué et réseau de capteurs IoT intelligent combinant détection d'attaques par Machine Learning, Edge/Fog Computing et supervision temps réel.",
+    accent: 'border-t-[#2BA6E0]',
+    icon: 'iot',
+  },
+];
+
+const renderPresetIcon = (icon: QuickProfilePreset['icon']) => {
+  switch (icon) {
+    case 'ai':
+      return <Sparkles className="h-4 w-4 text-[#0D6EFD]" />;
+    case 'sec':
+      return <Shield className="h-4 w-4 text-emerald-600" />;
+    case 'web':
+      return <Globe className="h-4 w-4 text-[#2BA6E0]" />;
+    case 'data':
+      return <Database className="h-4 w-4 text-indigo-600" />;
+    case 'iot':
+      return <Cpu className="h-4 w-4 text-[#374A67]" />;
+  }
+};
+
 const DISCOVERY_EXAMPLES = [
+  {
+    label: 'FR · Systèmes intelligents & IoT',
+    text: "Je m'intéresse aux systèmes intelligents, à l'IoT et au Cloud Computing, et je cherche des pistes de PFE adaptées.",
+  },
+  {
+    label: 'AR · الأمن السيبراني والشبكات',
+    text: 'أهتم بالأمن السيبراني وحماية الشبكات وكشف الاختراقات لكنني لا أعرف أي مشروع تخرج أختار.',
+  },
   {
     label: 'EN · AI, Medicine & Neuroscience',
     text: "I'm interested in Artificial Intelligence, medicine, and neuroscience, but I don't know exactly what project I should work on.",
   },
-  {
-    label: 'AR · الأمن السيبراني وحماية الشبكات',
-    text: 'أهتم بالأمن السيبراني وحماية الشبكات وكشف الاختراقات لكنني لا أعرف أي مشروع تخرج أختار.',
-  },
-  {
-    label: 'FR · Systèmes intelligents, IoT & Cloud',
-    text: "Je m'intéresse aux systèmes intelligents, à l'IoT et au Cloud Computing, et je cherche des pistes de PFE adaptées.",
-  },
 ];
+
+const INITIAL_VISIBLE_SKILLS = 10;
+
+const extractTargetPills = (profileText?: string): string[] => {
+  const cleaned = (profileText || '')
+    .replace(/^Destiné à\s*:\s*/i, '')
+    .replace(/\(.*?\)/g, '')
+    .trim();
+  if (!cleaned) return [];
+  return cleaned
+    .split(/[,/]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+};
 
 export const PublicMatchingPage: React.FC = () => {
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const [engineMode, setEngineMode] = useState<'structured' | 'discover'>(() =>
-    searchParams.get('mode') === 'discover' ? 'discover' : 'structured'
+    user && searchParams.get('mode') === 'discover' ? 'discover' : 'structured'
   );
 
   const profileSectionRef = useRef<HTMLElement | null>(null);
   const domainSelectRef = useRef<HTMLSelectElement | null>(null);
   const resultsSectionRef = useRef<HTMLElement | null>(null);
+  const autoPresetTriggeredRef = useRef(false);
 
   const [options, setOptions] = useState<PublicMatchingOptions>(FALLBACK_OPTIONS);
   const [optionsLoading, setOptionsLoading] = useState(true);
+  const [activePresetId, setActivePresetId] = useState<string | null>(null);
 
-  // Student Profile Form State (STEP 2 — Structured Mode)
-  const [academicDomain, setAcademicDomain] = useState(FALLBACK_OPTIONS.academic_domains[0]);
+  // Authenticated Personalized Form State
+  const initialDomainParam = searchParams.get('domain') || '';
+  const initialQueryParam = searchParams.get('q') || '';
+  const [academicDomain, setAcademicDomain] = useState(
+    initialDomainParam || FALLBACK_OPTIONS.academic_domains[0]
+  );
   const [academicLevel, setAcademicLevel] = useState<string>('');
   const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
   const [customSkillInput, setCustomSkillInput] = useState('');
+  const [showAllSkills, setShowAllSkills] = useState(false);
+
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
   const [selectedResearch, setSelectedResearch] = useState<string[]>([]);
   const [customResearchInput, setCustomResearchInput] = useState('');
   const [description, setDescription] = useState('');
 
-  // Discovery Engine State (Free-text Mode)
-  const [interestText, setInterestText] = useState('');
+  // Authenticated Discovery Engine State
+  const [interestText, setInterestText] = useState(initialQueryParam);
   const [discLevel, setDiscLevel] = useState('');
   const [discSkillsText, setDiscSkillsText] = useState('');
+  const [showDiscOptional, setShowDiscOptional] = useState(false);
   const [discoverResult, setDiscoverResult] = useState<PublicDiscoveryResponse | null>(null);
 
-  // Recommendation API State (STEP 3 & STEP 4)
+  // Results State
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [matchResult, setMatchResult] = useState<PublicTopicMatchResponse | null>(null);
+  const [expandedCards, setExpandedCards] = useState<Record<number, boolean>>({ 0: true });
 
   const dashboardPath = user
     ? user.role === 'ADMIN'
@@ -169,12 +289,88 @@ export const PublicMatchingPage: React.FC = () => {
     };
   }, []);
 
-  const handleStartMatching = () => {
-    profileSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    window.setTimeout(() => {
-      domainSelectRef.current?.focus();
-    }, 250);
-  };
+  const runStructuredMatching = useCallback(
+    async (payload: {
+      domain: string;
+      level: string;
+      skills: string[];
+      research: string[];
+      desc: string;
+    }) => {
+      setErrorMsg(null);
+      if (!payload.domain || payload.domain.trim().length < 2) {
+        setErrorMsg('Veuillez sélectionner un domaine académique valide.');
+        return;
+      }
+
+      setSubmitting(true);
+      try {
+        const res = await api.post<PublicTopicMatchResponse>('/public/matching/topics', {
+          skills: payload.skills,
+          academic_domain: payload.domain,
+          academic_level: payload.level || undefined,
+          research_interests: payload.research,
+          description: payload.desc.trim() || undefined,
+          limit: 12,
+        });
+        setMatchResult(res.data);
+        setExpandedCards({ 0: true });
+        mergePublicContext({
+          academicDomain: payload.domain,
+          academicLevel: payload.level || undefined,
+          skills: payload.skills,
+          researchInterests: payload.research,
+        });
+        window.setTimeout(() => {
+          resultsSectionRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+        }, 100);
+      } catch (err) {
+        setErrorMsg(
+          extractErrorMessage(
+            err,
+            'Impossible de calculer les recommandations pour le moment. Veuillez réessayer.'
+          )
+        );
+      } finally {
+        setSubmitting(false);
+      }
+    },
+    []
+  );
+
+  const handleQuickProfile = useCallback(
+    async (preset: QuickProfilePreset) => {
+      const targetDomain = options.academic_domains.includes(preset.domain)
+        ? preset.domain
+        : preset.domain;
+      setActivePresetId(preset.id);
+      setAcademicDomain(targetDomain);
+      setAcademicLevel(preset.level);
+      setSelectedSkills(preset.skills);
+      setSelectedResearch(preset.research_interests);
+      setDescription(preset.description);
+      await runStructuredMatching({
+        domain: targetDomain,
+        level: preset.level,
+        skills: preset.skills,
+        research: preset.research_interests,
+        desc: preset.description,
+      });
+    },
+    [options.academic_domains, runStructuredMatching]
+  );
+
+  // Auto-run preset when arriving from LandingPage with ?preset=<id>
+  useEffect(() => {
+    if (autoPresetTriggeredRef.current) return;
+    const presetParam = searchParams.get('preset');
+    if (!presetParam) return;
+    const found = QUICK_PROFILES.find((p) => p.id === presetParam);
+    if (found) {
+      autoPresetTriggeredRef.current = true;
+      void handleQuickProfile(found);
+    }
+  }, [handleQuickProfile, searchParams]);
 
   const toggleItem = (
     item: string,
@@ -218,6 +414,7 @@ export const PublicMatchingPage: React.FC = () => {
   };
 
   const handleReset = () => {
+    setActivePresetId(null);
     setAcademicDomain(options.academic_domains[0] || FALLBACK_OPTIONS.academic_domains[0]);
     setAcademicLevel('');
     setSelectedSkills([]);
@@ -231,6 +428,19 @@ export const PublicMatchingPage: React.FC = () => {
     setDiscSkillsText('');
     setDiscoverResult(null);
     setErrorMsg(null);
+    setExpandedCards({ 0: true });
+  };
+
+  const handleGenerateRecommendations = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setActivePresetId(null);
+    await runStructuredMatching({
+      domain: academicDomain,
+      level: academicLevel,
+      skills: selectedSkills,
+      research: selectedResearch,
+      desc: description,
+    });
   };
 
   const handleRunDiscovery = async (e: React.FormEvent) => {
@@ -276,58 +486,26 @@ export const PublicMatchingPage: React.FC = () => {
     }
   };
 
-  const handleGenerateRecommendations = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorMsg(null);
-    if (!academicDomain || academicDomain.trim().length < 2) {
-      setErrorMsg('Veuillez sélectionner un domaine académique valide.');
-      return;
-    }
-
-    setSubmitting(true);
-    try {
-      const res = await api.post<PublicTopicMatchResponse>('/public/matching/topics', {
-        skills: selectedSkills,
-        academic_domain: academicDomain,
-        academic_level: academicLevel || undefined,
-        research_interests: selectedResearch,
-        description: description.trim() || undefined,
-        limit: 12,
-      });
-      setMatchResult(res.data);
-      mergePublicContext({
-        academicDomain,
-        academicLevel: academicLevel || undefined,
-        skills: selectedSkills,
-        researchInterests: selectedResearch,
-      });
-      window.setTimeout(() => {
-        resultsSectionRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
-      }, 100);
-    } catch (err) {
-      setErrorMsg(
-        extractErrorMessage(
-          err,
-          'Impossible de calculer les recommandations pour le moment. Veuillez réessayer.'
-        )
-      );
-    } finally {
-      setSubmitting(false);
-    }
+  const toggleCardDetails = (index: number) => {
+    setExpandedCards((prev) => ({ ...prev, [index]: !prev[index] }));
   };
 
   const hasResults = Boolean(matchResult && matchResult.items.length > 0);
+  const activePreset = QUICK_PROFILES.find((p) => p.id === activePresetId) || null;
+  const visibleSkills = showAllSkills ? options.skills : options.skills.slice(0, INITIAL_VISIBLE_SKILLS);
+  const extraSkillsCount = Math.max(0, options.skills.length - INITIAL_VISIBLE_SKILLS);
+  const refinementCount = selectedResearch.length + (description.trim() ? 1 : 0);
 
   return (
     <div className="min-h-screen bg-[#F4F7FA] text-[#223247] flex flex-col">
       {/* Top Academic Portal Navbar */}
       <header className="univ-header sticky top-0 z-30 text-white shadow-sm">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 lg:px-6">
-          <Link to="/" className="flex items-center gap-3">
+          <Link to="/" className="flex items-center gap-3 shrink-0">
             <UniversityLogo size="md" variant="circle" />
             <div>
               <div className="text-sm font-bold tracking-wide text-white">{t.appName}</div>
-              <div className="text-[11px] text-slate-300">{t.departmentDefault}</div>
+              <div className="hidden text-[11px] text-slate-300 sm:block">{t.departmentDefault}</div>
             </div>
           </Link>
 
@@ -365,7 +543,7 @@ export const PublicMatchingPage: React.FC = () => {
                 </Link>
                 <Link
                   to="/register"
-                  className="inline-flex items-center gap-1.5 rounded-[4px] bg-[#0D6EFD] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#0B5ED7]"
+                  className="hidden sm:inline-flex items-center gap-1.5 rounded-[4px] bg-[#0D6EFD] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#0B5ED7]"
                 >
                   <UserPlus className="h-3.5 w-3.5" />
                   Créer un compte
@@ -376,510 +554,690 @@ export const PublicMatchingPage: React.FC = () => {
         </div>
       </header>
 
-      {/* STEP 1 — Welcome Banner */}
+      {/* Compact Focused Header Strip */}
       <section className="border-b border-[#D8DEE6] bg-white">
-        <div className="mx-auto max-w-5xl px-4 py-10 text-center lg:py-12">
-          <span className="univ-pill mb-3">
-            Accès Public Sans Inscription · Moteur IA Explicable (FR / EN)
-          </span>
-          <h1 className="mt-2 text-2xl font-bold tracking-tight text-[#374A67] sm:text-3xl">
-            Découvrez les sujets de PFE adaptés à votre profil
-          </h1>
-          <div className="mx-auto mt-3 h-[3px] w-14 rounded-full bg-[#2BA6E0]" />
-          <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-base">
-            Renseignez votre domaine académique, vos compétences techniques et vos centres
-            d&apos;intérêt pour explorer instantanément les sujets de fin d&apos;études les plus
-            pertinents du département, sans créer de compte.
-          </p>
-
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-            <Button type="button" onClick={handleStartMatching} className="px-6 py-2.5 text-sm font-semibold">
-              <Search className="h-4 w-4" />
-              Find My Projects
-            </Button>
-            <Link
-              to="/catalog"
-              className="inline-flex items-center gap-1.5 rounded-[5px] border border-[#2C4B7C]/40 bg-white px-4 py-2 text-sm font-semibold text-[#2C4B7C] hover:bg-[#F0F4F8]"
-            >
-              <Compass className="h-4 w-4" />
-              Parcourir tous les sujets PFE
-            </Link>
-            {!user && (
-              <Link
-                to="/register"
-                className="inline-flex items-center gap-1.5 rounded-[5px] border border-[#B8C4D4] bg-white px-4 py-2 text-sm font-medium text-[#374A67] hover:bg-[#F0F4F8]"
-              >
-                <UserPlus className="h-4 w-4" />
-                Créer un compte étudiant
-              </Link>
-            )}
+        <div className="mx-auto flex max-w-5xl flex-col gap-3 px-4 py-5 sm:flex-row sm:items-center sm:justify-between lg:px-6">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="univ-pill">
+                {user ? 'Matching IA Personnalisé' : 'Démonstration Instantanée · Sans Compte'}
+              </span>
+              <span className="text-[11px] font-semibold text-[#2BA6E0]">IA Multilingue · FR / EN / AR</span>
+            </div>
+            <h1 className="mt-1.5 text-xl font-bold tracking-tight text-[#374A67] sm:text-2xl">
+              {user
+                ? 'Trouvez le sujet PFE adapté à votre profil'
+                : 'Testez le Matching IA en 1 clic'}
+            </h1>
+            <p className="mt-1 text-xs text-slate-600 sm:text-sm">
+              {user
+                ? 'Personnalisez votre domaine, vos compétences ou décrivez librement vos envies pour obtenir votre classement.'
+                : 'Cliquez sur un profil type ci-dessous pour découvrir instantanément comment l’IA classe les sujets du département.'}
+            </p>
           </div>
-
-          {/* 3-Step Visual Progress Guide */}
-          <div className="mx-auto mt-8 grid max-w-3xl gap-3 text-left sm:grid-cols-3">
-            <div className="rounded-[5px] border border-[#D8DEE6] bg-[#F8FAFC] px-4 py-3">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-[#0D6EFD]">
-                Étape 1 · Profil
-              </div>
-              <div className="mt-0.5 text-xs font-semibold text-[#2C4B7C]">
-                Domaine, compétences &amp; intérêts
-              </div>
-            </div>
-            <div className="rounded-[5px] border border-[#D8DEE6] bg-[#F8FAFC] px-4 py-3">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-[#0D6EFD]">
-                Étape 2 · Matching IA
-              </div>
-              <div className="mt-0.5 text-xs font-semibold text-[#2C4B7C]">
-                Classement sémantique &amp; Skill Gap
-              </div>
-            </div>
-            <div className="rounded-[5px] border border-[#D8DEE6] bg-[#F8FAFC] px-4 py-3">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-[#0D6EFD]">
-                Étape 3 · Suite PFE
-              </div>
-              <div className="mt-0.5 text-xs font-semibold text-[#2C4B7C]">
-                Créer un compte pour postuler
-              </div>
-            </div>
-          </div>
+          <Link
+            to="/catalog"
+            className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-[4px] border border-[#CBD5E1] bg-[#F8FAFC] px-3.5 py-2 text-xs font-semibold text-[#2C4B7C] hover:border-[#0D6EFD] hover:bg-[#EFF6FF] hover:text-[#0D6EFD] sm:self-center"
+          >
+            <Compass className="h-3.5 w-3.5" />
+            Voir tout le catalogue
+          </Link>
         </div>
       </section>
 
-      <main className="mx-auto w-full max-w-6xl flex-1 space-y-6 px-4 py-8 lg:px-6">
-        {/* STEP 2 & STEP 3 — Mode Switcher & Forms */}
+      <main className="mx-auto w-full max-w-5xl flex-1 space-y-6 px-4 py-6 lg:px-6">
         <section ref={profileSectionRef} aria-labelledby="profile-form-heading" className="space-y-4">
-          <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Mode de recherche PFE">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={engineMode === 'structured'}
-              onClick={() => handleSwitchMode('structured')}
-              className={`inline-flex items-center gap-2 rounded-md px-4 py-2 text-xs font-semibold transition-colors ${
-                engineMode === 'structured'
-                  ? 'bg-[#1E3A5F] text-white shadow-sm'
-                  : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-              }`}
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              Matching guidé (Profil structuré)
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={engineMode === 'discover'}
-              onClick={() => handleSwitchMode('discover')}
-              className={`inline-flex items-center gap-2 rounded-md px-4 py-2 text-xs font-semibold transition-colors ${
-                engineMode === 'discover'
-                  ? 'bg-[#1E3A5F] text-white shadow-sm'
-                  : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-              }`}
-            >
-              <Lightbulb className="h-3.5 w-3.5" />
-              Discovery Engine (Explorer librement)
-            </button>
-          </div>
+          <h2 id="profile-form-heading" className="sr-only">
+            Matching IA de sujets PFE
+          </h2>
 
-          {engineMode === 'discover' ? (
-            <Card
-              title="Academic Project Discovery Engine — Explorer par centres d'intérêt"
-              subtitle="Décrivez librement ce qui vous passionne (FR, EN ou العربية) : le moteur détecte les concepts, domaines associés, compétences à développer, sujets réels disponibles et pistes exploratoires."
-              actions={
-                <Button type="button" variant="ghost" size="sm" onClick={handleReset}>
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  Réinitialiser
-                </Button>
-              }
-            >
-              <h2 id="profile-form-heading" className="sr-only">
-                Moteur de découverte de sujets académiques
-              </h2>
-              <form onSubmit={handleRunDiscovery} className="space-y-4">
-                {errorMsg && (
-                  <AlertBanner type="error" message={errorMsg} onDismiss={() => setErrorMsg(null)} />
-                )}
-
-                <div>
-                  <label htmlFor="discovery-interest-text" className="label-field">
-                    Vos intérêts de recherche ou domaines qui vous attirent *
-                  </label>
-                  <textarea
-                    id="discovery-interest-text"
-                    rows={3}
-                    maxLength={2000}
-                    required
-                    value={interestText}
-                    onChange={(e) => setInterestText(e.target.value)}
-                    placeholder="Ex: I'm interested in Artificial Intelligence, medicine, and neuroscience, but I don't know exactly what project I should work on."
-                    className="input-field"
-                  />
-                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                    <span className="text-[11px] font-medium text-slate-500">Exemples :</span>
-                    {DISCOVERY_EXAMPLES.map((ex) => (
-                      <button
-                        key={ex.label}
-                        type="button"
-                        onClick={() => setInterestText(ex.text)}
-                        className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:border-[#1E3A5F]/40 hover:bg-blue-50"
-                      >
-                        {ex.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="grid gap-4 md:grid-cols-2">
-                  <div>
-                    <label htmlFor="disc-level" className="label-field">
-                      Niveau d&apos;études (optionnel)
-                    </label>
-                    <select
-                      id="disc-level"
-                      value={discLevel}
-                      onChange={(e) => setDiscLevel(e.target.value)}
-                      className="input-field"
-                    >
-                      <option value="">Tous les niveaux (Licence 3 &amp; Master 2)</option>
-                      {options.academic_levels.map((lvl) => (
-                        <option key={lvl} value={lvl}>
-                          {lvl}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label htmlFor="disc-skills" className="label-field">
-                      Compétences déjà maîtrisées (optionnel, séparées par virgules)
-                    </label>
-                    <input
-                      id="disc-skills"
-                      value={discSkillsText}
-                      onChange={(e) => setDiscSkillsText(e.target.value)}
-                      placeholder="Ex: Python, Scikit-learn, Docker"
-                      className="input-field"
-                    />
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E2E8F0] pt-4">
-                  <p className="text-xs text-slate-500">
-                    Détection sémantique multilingue (AR/FR/EN) sans création de compte — distinction claire entre sujets réels et pistes exploratoires.
-                  </p>
-                  <Button type="submit" disabled={submitting} className="w-full sm:w-auto px-6">
-                    <Lightbulb className="h-4 w-4" />
-                    {submitting ? 'Découverte en cours...' : 'Découvrir mes pistes & sujets'}
-                  </Button>
-                </div>
-              </form>
-            </Card>
-          ) : (
-            <Card
-              title="Votre profil académique & compétences"
-              subtitle="Sélectionnez des options issues du référentiel du département ou ajoutez vos propres mots-clés."
-              actions={
-                <div className="flex items-center gap-2">
-                  {optionsLoading && <span className="text-[11px] text-slate-400">Chargement des options...</span>}
-                  <Button type="button" variant="ghost" size="sm" onClick={handleReset}>
-                    <RotateCcw className="h-3.5 w-3.5" />
-                    Réinitialiser
-                  </Button>
-                </div>
-              }
-            >
-              <h2 id="profile-form-heading" className="sr-only">
-                Formulaire de profil étudiant pour le matching public
-              </h2>
-              <form onSubmit={handleGenerateRecommendations} className="space-y-5">
+          {/* GUEST EXPERIENCE: Compact 1-Row Preset Bar + Active Compared Profile + Slim Login Gate */}
+          {!user ? (
+            <div className="space-y-4">
               {errorMsg && (
                 <AlertBanner type="error" message={errorMsg} onDismiss={() => setErrorMsg(null)} />
               )}
 
-              <div className="grid gap-4 md:grid-cols-2">
-                <div>
-                  <label htmlFor="academic-domain" className="label-field">
-                    Domaine académique *
-                  </label>
-                  <select
-                    id="academic-domain"
-                    ref={domainSelectRef}
-                    value={academicDomain}
-                    onChange={(e) => setAcademicDomain(e.target.value)}
-                    className="input-field"
-                    required
-                  >
-                    {options.academic_domains.map((dom) => (
-                      <option key={dom} value={dom}>
-                        {dom}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+              <Card
+                title="Tester en 1 clic selon un profil étudiant type"
+                subtitle="Choisissez un profil ci-dessous pour comparer ses compétences avec les sujets du département."
+                actions={
+                  matchResult ? (
+                    <Button type="button" variant="ghost" size="sm" onClick={handleReset}>
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      Effacer
+                    </Button>
+                  ) : undefined
+                }
+              >
+                <div className="space-y-3.5">
+                  {/* Single Compact Row of 5 1-Click Presets */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {QUICK_PROFILES.map((preset) => {
+                      const isActive = activePresetId === preset.id;
+                      return (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          disabled={submitting}
+                          onClick={() => void handleQuickProfile(preset)}
+                          className={`inline-flex items-center gap-2 rounded-[5px] border px-3.5 py-2 text-xs font-semibold transition-all disabled:opacity-60 ${
+                            isActive
+                              ? 'border-[#0D6EFD] bg-[#0D6EFD] text-white shadow-sm'
+                              : 'border-[#CBD5E1] bg-white text-[#2C4B7C] hover:border-[#0D6EFD] hover:bg-[#EFF6FF]'
+                          }`}
+                        >
+                          <span className={isActive ? '[&>svg]:text-white' : ''}>
+                            {renderPresetIcon(preset.icon)}
+                          </span>
+                          <span>{preset.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
 
-                <div>
-                  <label htmlFor="academic-level" className="label-field">
-                    Niveau d&apos;études (optionnel)
-                  </label>
-                  <select
-                    id="academic-level"
-                    value={academicLevel}
-                    onChange={(e) => setAcademicLevel(e.target.value)}
-                    className="input-field"
-                  >
-                    <option value="">Tous niveaux (Licence 3 &amp; Master 2)</option>
-                    {options.academic_levels.map((lvl) => (
-                      <option key={lvl} value={lvl}>
-                        {lvl}
-                      </option>
-                    ))}
-                  </select>
+                  {/* Active Compared Multi-Criteria AI Profile Summary — Clean Divided Academic Table */}
+                  {activePreset ? (
+                    <div className="overflow-x-auto rounded-[6px] border border-slate-300 bg-white shadow-xs">
+                      <table className="w-full border-collapse text-left text-xs">
+                        <thead>
+                          <tr className="univ-table-head text-white">
+                            <th colSpan={2} className="px-4 py-2.5">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="text-xs font-bold uppercase tracking-wide text-white">
+                                  Profil étudiant analysé par l&apos;IA
+                                </span>
+                                <Badge variant="teal">
+                                  <Sparkles className="mr-1 h-3 w-3" />
+                                  {matchResult?.semantic_backend?.startsWith('fastembed')
+                                    ? 'IA FastEmbed · 4 critères'
+                                    : 'Analyse IA · 4 critères'}
+                                </Badge>
+                              </div>
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-300">
+                          <tr>
+                            <th className="w-44 border-r border-slate-300 bg-[#F8FAFC] px-4 py-2.5 font-bold text-slate-900 whitespace-nowrap align-middle">
+                              Domaine &amp; Niveau
+                            </th>
+                            <td className="px-4 py-2.5 bg-white">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <Badge variant="navy">{activePreset.domain}</Badge>
+                                <Badge variant="neutral">{activePreset.level}</Badge>
+                              </div>
+                            </td>
+                          </tr>
+                          <tr>
+                            <th className="w-44 border-r border-slate-300 bg-[#F8FAFC] px-4 py-2.5 font-bold text-slate-900 whitespace-nowrap align-top">
+                              Intention / Projet visé
+                            </th>
+                            <td className="px-4 py-2.5 bg-white text-[13px] leading-relaxed text-slate-900">
+                              « {activePreset.description} »
+                            </td>
+                          </tr>
+                          <tr>
+                            <th className="w-44 border-r border-slate-300 bg-[#F8FAFC] px-4 py-2.5 font-bold text-slate-900 whitespace-nowrap align-middle">
+                              Axes de recherche
+                            </th>
+                            <td className="px-4 py-2.5 bg-white">
+                              <div className="flex flex-wrap gap-1.5">
+                                {activePreset.research_interests.map((ri) => (
+                                  <Badge key={ri} variant="green">
+                                    {ri}
+                                  </Badge>
+                                ))}
+                              </div>
+                            </td>
+                          </tr>
+                          <tr>
+                            <th className="w-44 border-r border-slate-300 bg-[#F8FAFC] px-4 py-2.5 font-bold text-slate-900 whitespace-nowrap align-middle">
+                              Compétences
+                            </th>
+                            <td className="px-4 py-2.5 bg-white">
+                              <div className="flex flex-wrap gap-1.5">
+                                {activePreset.skills.map((sk) => (
+                                  <Badge key={sk} variant="teal">
+                                    {sk}
+                                  </Badge>
+                                ))}
+                              </div>
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : (
+                    <div className="rounded-[5px] border border-dashed border-[#CBD5E1] bg-[#F8FAFC] px-3.5 py-2.5 text-xs text-slate-900">
+                      <Zap className="mr-1.5 inline h-3.5 w-3.5 text-[#0D6EFD]" />
+                      Cliquez sur l&apos;un des profils ci-dessus pour lancer une analyse sémantique multi-critères (intention de projet, axes de recherche, domaine, niveau et compétences).
+                    </div>
+                  )}
                 </div>
-              </div>
-
-              {/* Technical Skills Selector */}
-              <div>
-                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-                  <label htmlFor="custom-skill-input" className="label-field mb-0">
-                    Compétences techniques ({selectedSkills.length}/25)
-                  </label>
-                  <span className="text-[11px] text-slate-500">
-                    Cliquez pour sélectionner ou ajoutez une compétence
+              </Card>
+            </div>
+          ) : (
+            /* AUTHENTICATED EXPERIENCE: Full Personalized Matching + Discovery Engine */
+            <>
+              <div className="grid gap-3 sm:grid-cols-2" role="tablist" aria-label="Mode de recherche PFE">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={engineMode === 'structured'}
+                  onClick={() => handleSwitchMode('structured')}
+                  className={`flex items-start gap-3 rounded-[5px] border p-3.5 text-left transition-all ${
+                    engineMode === 'structured'
+                      ? 'border-[#0D6EFD] bg-white ring-2 ring-[#0D6EFD]/15 shadow-sm'
+                      : 'border-[#D8DEE6] bg-white/70 text-slate-600 hover:border-[#94A3B8] hover:bg-white'
+                  }`}
+                >
+                  <span
+                    className={`mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded ${
+                      engineMode === 'structured'
+                        ? 'bg-[#0D6EFD] text-white'
+                        : 'bg-slate-100 text-slate-500'
+                    }`}
+                  >
+                    <Sparkles className="h-4 w-4" />
                   </span>
-                </div>
+                  <div>
+                    <div className="text-sm font-bold text-[#2C4B7C]">
+                      Je connais mes compétences
+                    </div>
+                    <div className="mt-0.5 text-[11px] text-slate-500">
+                      Matching guidé · Choisissez votre domaine et vos compétences
+                    </div>
+                  </div>
+                </button>
 
-                {selectedSkills.length > 0 && (
-                  <div className="mb-2.5 flex flex-wrap gap-1.5 rounded-[5px] border border-[#BFDBFE] bg-[#EFF6FF] p-2.5">
-                    {selectedSkills.map((sk) => (
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={engineMode === 'discover'}
+                  onClick={() => handleSwitchMode('discover')}
+                  className={`flex items-start gap-3 rounded-[5px] border p-3.5 text-left transition-all ${
+                    engineMode === 'discover'
+                      ? 'border-[#0D6EFD] bg-white ring-2 ring-[#0D6EFD]/15 shadow-sm'
+                      : 'border-[#D8DEE6] bg-white/70 text-slate-600 hover:border-[#94A3B8] hover:bg-white'
+                  }`}
+                >
+                  <span
+                    className={`mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded ${
+                      engineMode === 'discover'
+                        ? 'bg-[#0D6EFD] text-white'
+                        : 'bg-slate-100 text-slate-500'
+                    }`}
+                  >
+                    <Lightbulb className="h-4 w-4" />
+                  </span>
+                  <div>
+                    <div className="text-sm font-bold text-[#2C4B7C]">
+                      Je ne sais pas quoi choisir
+                    </div>
+                    <div className="mt-0.5 text-[11px] text-slate-500">
+                      Discovery Engine · Décrivez vos envies librement (FR / EN / العربية)
+                    </div>
+                  </div>
+                </button>
+              </div>
+
+              {engineMode === 'discover' ? (
+                <Card
+                  title="Décrivez librement ce qui vous intéresse"
+                  subtitle="Écrivez en français, anglais ou arabe — l'IA identifie vos domaines, sujets disponibles et compétences à acquérir."
+                  actions={
+                    <Button type="button" variant="ghost" size="sm" onClick={handleReset}>
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      Réinitialiser
+                    </Button>
+                  }
+                >
+                  <form onSubmit={handleRunDiscovery} className="space-y-4">
+                    {errorMsg && (
+                      <AlertBanner type="error" message={errorMsg} onDismiss={() => setErrorMsg(null)} />
+                    )}
+
+                    <div>
+                      <label htmlFor="discovery-interest-text" className="label-field">
+                        Vos intérêts de recherche ou thèmes qui vous attirent *
+                      </label>
+                      <textarea
+                        id="discovery-interest-text"
+                        rows={3}
+                        maxLength={2000}
+                        required
+                        value={interestText}
+                        onChange={(e) => setInterestText(e.target.value)}
+                        placeholder="Ex : J'aime l'intelligence artificielle appliquée à la santé, ou la cybersécurité des réseaux..."
+                        className="input-field"
+                      />
+                      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#374A67]">
+                          <Zap className="h-3 w-3 text-[#2BA6E0]" /> Essayer un exemple :
+                        </span>
+                        {DISCOVERY_EXAMPLES.map((ex) => (
+                          <button
+                            key={ex.label}
+                            type="button"
+                            onClick={() => setInterestText(ex.text)}
+                            className="rounded-full border border-[#CBD5E1] bg-[#F8FAFC] px-2.5 py-1 text-[11px] font-medium text-[#2C4B7C] hover:border-[#0D6EFD] hover:bg-[#EFF6FF] hover:text-[#0D6EFD]"
+                          >
+                            {ex.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="rounded-[5px] border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5">
                       <button
-                        key={sk}
                         type="button"
-                        onClick={() => toggleItem(sk, selectedSkills, setSelectedSkills, 25)}
-                        className="inline-flex items-center gap-1 rounded-full bg-[#0D6EFD] px-2.5 py-0.5 text-xs font-medium text-white hover:bg-[#0B5ED7]"
-                        aria-label={`Retirer la compétence ${sk}`}
+                        onClick={() => setShowDiscOptional((v) => !v)}
+                        className="flex w-full items-center justify-between text-xs font-semibold text-[#374A67]"
                       >
-                        {sk}
-                        <X className="h-3 w-3" />
+                        <span className="inline-flex items-center gap-1.5">
+                          <SlidersHorizontal className="h-3.5 w-3.5 text-[#2BA6E0]" />
+                          Préciser mon niveau et mes compétences actuelles (optionnel)
+                        </span>
+                        {showDiscOptional ? (
+                          <ChevronUp className="h-4 w-4 text-slate-400" />
+                        ) : (
+                          <ChevronDown className="h-4 w-4 text-slate-400" />
+                        )}
+                      </button>
+                      {showDiscOptional && (
+                        <div className="mt-3 grid gap-3 border-t border-[#E2E8F0] pt-3 md:grid-cols-2">
+                          <div>
+                            <label htmlFor="disc-level" className="label-field">
+                              Niveau d&apos;études
+                            </label>
+                            <select
+                              id="disc-level"
+                              value={discLevel}
+                              onChange={(e) => setDiscLevel(e.target.value)}
+                              className="input-field"
+                            >
+                              <option value="">Tous les niveaux (Licence 3 &amp; Master 2)</option>
+                              {options.academic_levels.map((lvl) => (
+                                <option key={lvl} value={lvl}>
+                                  {lvl}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          <div>
+                            <label htmlFor="disc-skills" className="label-field">
+                              Compétences déjà maîtrisées (virgules)
+                            </label>
+                            <input
+                              id="disc-skills"
+                              value={discSkillsText}
+                              onChange={(e) => setDiscSkillsText(e.target.value)}
+                              placeholder="Ex: Python, Scikit-learn, Docker"
+                              className="input-field"
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                      <span className="text-[11px] text-slate-500">
+                        Distinction claire entre sujets réels du département et pistes exploratoires.
+                      </span>
+                      <Button type="submit" disabled={submitting} className="w-full sm:w-auto px-6">
+                        <Lightbulb className="h-4 w-4" />
+                        {submitting ? 'Découverte en cours...' : 'Découvrir mes pistes & sujets'}
+                      </Button>
+                    </div>
+                  </form>
+                </Card>
+              ) : (
+                <Card
+                  title="Votre profil personnalisé"
+                  subtitle="Sélectionnez votre domaine et vos compétences clés pour classer automatiquement les sujets compatibles."
+                  actions={
+                    <div className="flex items-center gap-2">
+                      {optionsLoading && <span className="text-[11px] text-slate-400">Chargement...</span>}
+                      <Button type="button" variant="ghost" size="sm" onClick={handleReset}>
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        Réinitialiser
+                      </Button>
+                    </div>
+                  }
+                >
+                  <div className="mb-4 flex flex-wrap items-center gap-1.5 rounded-[5px] border border-[#BFDBFE] bg-[#EFF6FF]/70 px-3 py-2">
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#2C4B7C]">
+                      <Zap className="h-3.5 w-3.5 text-[#0D6EFD]" />
+                      Tester en 1 clic :
+                    </span>
+                    {QUICK_PROFILES.slice(0, 3).map((preset) => (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        disabled={submitting}
+                        onClick={() => void handleQuickProfile(preset)}
+                        className="rounded-full border border-[#93C5FD] bg-white px-2.5 py-0.5 text-[11px] font-semibold text-[#1D4ED8] hover:bg-[#0D6EFD] hover:text-white disabled:opacity-50"
+                      >
+                        {preset.label}
                       </button>
                     ))}
                   </div>
-                )}
 
-                <div className="mb-2.5 flex flex-wrap gap-1.5">
-                  {options.skills.map((sk) => {
-                    const active = selectedSkills.some((x) => x.toLowerCase() === sk.toLowerCase());
-                    return (
+                  <form onSubmit={handleGenerateRecommendations} className="space-y-4">
+                    {errorMsg && (
+                      <AlertBanner type="error" message={errorMsg} onDismiss={() => setErrorMsg(null)} />
+                    )}
+
+                    <div className="grid gap-3 md:grid-cols-2">
+                      <div>
+                        <label htmlFor="academic-domain" className="label-field">
+                          1. Domaine académique *
+                        </label>
+                        <select
+                          id="academic-domain"
+                          ref={domainSelectRef}
+                          value={academicDomain}
+                          onChange={(e) => setAcademicDomain(e.target.value)}
+                          className="input-field"
+                          required
+                        >
+                          {options.academic_domains.map((dom) => (
+                            <option key={dom} value={dom}>
+                              {dom}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label htmlFor="academic-level" className="label-field">
+                          Niveau d&apos;études (optionnel)
+                        </label>
+                        <select
+                          id="academic-level"
+                          value={academicLevel}
+                          onChange={(e) => setAcademicLevel(e.target.value)}
+                          className="input-field"
+                        >
+                          <option value="">Tous niveaux (Licence 3 &amp; Master 2)</option>
+                          {options.academic_levels.map((lvl) => (
+                            <option key={lvl} value={lvl}>
+                              {lvl}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                        <label htmlFor="custom-skill-input" className="label-field mb-0">
+                          2. Vos compétences principales ({selectedSkills.length} sélectionnée{selectedSkills.length > 1 ? 's' : ''})
+                        </label>
+                        {extraSkillsCount > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setShowAllSkills((v) => !v)}
+                            className="text-[11px] font-semibold text-[#0D6EFD] hover:underline"
+                          >
+                            {showAllSkills ? 'Afficher moins' : `Voir +${extraSkillsCount} compétences`}
+                          </button>
+                        )}
+                      </div>
+
+                      {selectedSkills.length > 0 && (
+                        <div className="mb-2 flex flex-wrap gap-1.5 rounded-[5px] border border-[#BFDBFE] bg-[#EFF6FF] p-2">
+                          {selectedSkills.map((sk) => (
+                            <button
+                              key={sk}
+                              type="button"
+                              onClick={() => toggleItem(sk, selectedSkills, setSelectedSkills, 25)}
+                              className="inline-flex items-center gap-1 rounded-full bg-[#0D6EFD] px-2.5 py-0.5 text-xs font-medium text-white hover:bg-[#0B5ED7]"
+                              aria-label={`Retirer la compétence ${sk}`}
+                            >
+                              {sk}
+                              <X className="h-3 w-3" />
+                            </button>
+                          ))}
+                        </div>
+                      )}
+
+                      <div className="mb-2 flex flex-wrap gap-1.5">
+                        {visibleSkills.map((sk) => {
+                          const active = selectedSkills.some((x) => x.toLowerCase() === sk.toLowerCase());
+                          return (
+                            <button
+                              key={sk}
+                              type="button"
+                              onClick={() => toggleItem(sk, selectedSkills, setSelectedSkills, 25)}
+                              className={`rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
+                                active
+                                  ? 'border-[#0D6EFD] bg-[#0D6EFD] text-white'
+                                  : 'border-[#CBD5E1] bg-white text-[#334155] hover:border-[#0D6EFD] hover:bg-[#EFF6FF]'
+                              }`}
+                              aria-pressed={active}
+                            >
+                              {active ? '✓ ' : '+ '}
+                              {sk}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <div className="flex gap-2">
+                        <input
+                          id="custom-skill-input"
+                          type="text"
+                          value={customSkillInput}
+                          onChange={(e) => setCustomSkillInput(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              addCustomTag(
+                                customSkillInput,
+                                () => setCustomSkillInput(''),
+                                selectedSkills,
+                                setSelectedSkills,
+                                25
+                              );
+                            }
+                          }}
+                          placeholder="Autre compétence (ex: Flutter, Solidity, Grad-CAM)..."
+                          className="input-field text-xs"
+                          maxLength={80}
+                        />
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          onClick={() =>
+                            addCustomTag(
+                              customSkillInput,
+                              () => setCustomSkillInput(''),
+                              selectedSkills,
+                              setSelectedSkills,
+                              25
+                            )
+                          }
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                          Ajouter
+                        </Button>
+                      </div>
+                    </div>
+
+                    <div className="rounded-[5px] border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5">
                       <button
-                        key={sk}
                         type="button"
-                        onClick={() => toggleItem(sk, selectedSkills, setSelectedSkills, 25)}
-                        className={`rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
-                          active
-                            ? 'border-[#0D6EFD] bg-[#0D6EFD] text-white'
-                            : 'border-[#CBD5E1] bg-white text-[#334155] hover:border-[#0D6EFD] hover:bg-[#EFF6FF]'
-                        }`}
-                        aria-pressed={active}
+                        onClick={() => setShowAdvancedFilters((v) => !v)}
+                        className="flex w-full items-center justify-between text-xs font-semibold text-[#374A67]"
                       >
-                        {active ? '✓ ' : '+ '}
-                        {sk}
+                        <span className="inline-flex items-center gap-1.5">
+                          <SlidersHorizontal className="h-3.5 w-3.5 text-[#2BA6E0]" />
+                          Affiner ma recherche : axes de recherche &amp; description libre (optionnel)
+                          {refinementCount > 0 && (
+                            <Badge variant="teal">{refinementCount} actif{refinementCount > 1 ? 's' : ''}</Badge>
+                          )}
+                        </span>
+                        {showAdvancedFilters ? (
+                          <ChevronUp className="h-4 w-4 text-slate-400" />
+                        ) : (
+                          <ChevronDown className="h-4 w-4 text-slate-400" />
+                        )}
                       </button>
-                    );
-                  })}
-                </div>
 
-                <div className="flex gap-2">
-                  <input
-                    id="custom-skill-input"
-                    type="text"
-                    value={customSkillInput}
-                    onChange={(e) => setCustomSkillInput(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        addCustomTag(
-                          customSkillInput,
-                          () => setCustomSkillInput(''),
-                          selectedSkills,
-                          setSelectedSkills,
-                          25
-                        );
-                      }
-                    }}
-                    placeholder="Ajouter une autre compétence (ex: Kubernetes, Solidity, Grad-CAM)..."
-                    className="input-field"
-                    maxLength={80}
-                  />
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    onClick={() =>
-                      addCustomTag(
-                        customSkillInput,
-                        () => setCustomSkillInput(''),
-                        selectedSkills,
-                        setSelectedSkills,
-                        25
-                      )
-                    }
-                  >
-                    <Plus className="h-4 w-4" />
-                    Ajouter
-                  </Button>
-                </div>
-              </div>
+                      {showAdvancedFilters && (
+                        <div className="mt-3 space-y-4 border-t border-[#E2E8F0] pt-3">
+                          <div>
+                            <label htmlFor="custom-research-input" className="label-field">
+                              Axes de recherche &amp; thématiques ({selectedResearch.length}/15)
+                            </label>
+                            {selectedResearch.length > 0 && (
+                              <div className="mb-2 flex flex-wrap gap-1.5 rounded-[5px] border border-emerald-200 bg-emerald-50 p-2">
+                                {selectedResearch.map((ri) => (
+                                  <button
+                                    key={ri}
+                                    type="button"
+                                    onClick={() => toggleItem(ri, selectedResearch, setSelectedResearch, 15)}
+                                    className="inline-flex items-center gap-1 rounded-full bg-[#1E6E43] px-2.5 py-0.5 text-xs font-medium text-white hover:bg-[#165533]"
+                                    aria-label={`Retirer l'axe ${ri}`}
+                                  >
+                                    {ri}
+                                    <X className="h-3 w-3" />
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                            <div className="mb-2 flex flex-wrap gap-1.5">
+                              {options.research_interests.map((ri) => {
+                                const active = selectedResearch.some((x) => x.toLowerCase() === ri.toLowerCase());
+                                return (
+                                  <button
+                                    key={ri}
+                                    type="button"
+                                    onClick={() => toggleItem(ri, selectedResearch, setSelectedResearch, 15)}
+                                    className={`rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
+                                      active
+                                        ? 'border-[#1E6E43] bg-[#1E6E43] text-white'
+                                        : 'border-[#CBD5E1] bg-white text-[#334155] hover:border-[#1E6E43] hover:bg-emerald-50'
+                                    }`}
+                                    aria-pressed={active}
+                                  >
+                                    {active ? '✓ ' : '+ '}
+                                    {ri}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                            <div className="flex gap-2">
+                              <input
+                                id="custom-research-input"
+                                type="text"
+                                value={customResearchInput}
+                                onChange={(e) => setCustomResearchInput(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    e.preventDefault();
+                                    addCustomTag(
+                                      customResearchInput,
+                                      () => setCustomResearchInput(''),
+                                      selectedResearch,
+                                      setSelectedResearch,
+                                      15
+                                    );
+                                  }
+                                }}
+                                placeholder="Ajouter un axe (ex: Diagnostic médical, Cryptographie)..."
+                                className="input-field bg-white text-xs"
+                                maxLength={80}
+                              />
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                size="sm"
+                                onClick={() =>
+                                  addCustomTag(
+                                    customResearchInput,
+                                    () => setCustomResearchInput(''),
+                                    selectedResearch,
+                                    setSelectedResearch,
+                                    15
+                                  )
+                                }
+                              >
+                                <Plus className="h-3.5 w-3.5" />
+                                Ajouter
+                              </Button>
+                            </div>
+                          </div>
 
-              {/* Research Interests Selector */}
-              <div>
-                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-                  <label htmlFor="custom-research-input" className="label-field mb-0">
-                    Axes de recherche &amp; thématiques ({selectedResearch.length}/15)
-                  </label>
-                </div>
+                          <div>
+                            <div className="mb-1 flex items-center justify-between">
+                              <label htmlFor="project-description" className="label-field mb-0">
+                                Idée ou description libre
+                              </label>
+                              <span className="text-[11px] text-slate-400">{description.length}/2000</span>
+                            </div>
+                            <textarea
+                              id="project-description"
+                              rows={2}
+                              maxLength={2000}
+                              value={description}
+                              onChange={(e) => setDescription(e.target.value)}
+                              placeholder="Décrivez brièvement le type de projet PFE qui vous intéresse..."
+                              className="input-field bg-white text-xs"
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </div>
 
-                {selectedResearch.length > 0 && (
-                  <div className="mb-2.5 flex flex-wrap gap-1.5 rounded-[5px] border border-emerald-200 bg-emerald-50 p-2.5">
-                    {selectedResearch.map((ri) => (
-                      <button
-                        key={ri}
-                        type="button"
-                        onClick={() => toggleItem(ri, selectedResearch, setSelectedResearch, 15)}
-                        className="inline-flex items-center gap-1 rounded-full bg-[#1E6E43] px-2.5 py-0.5 text-xs font-medium text-white hover:bg-[#165533]"
-                        aria-label={`Retirer l'axe ${ri}`}
-                      >
-                        {ri}
-                        <X className="h-3 w-3" />
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-                <div className="mb-2.5 flex flex-wrap gap-1.5">
-                  {options.research_interests.map((ri) => {
-                    const active = selectedResearch.some((x) => x.toLowerCase() === ri.toLowerCase());
-                    return (
-                      <button
-                        key={ri}
-                        type="button"
-                        onClick={() => toggleItem(ri, selectedResearch, setSelectedResearch, 15)}
-                        className={`rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
-                          active
-                            ? 'border-[#1E6E43] bg-[#1E6E43] text-white'
-                            : 'border-[#CBD5E1] bg-white text-[#334155] hover:border-[#1E6E43] hover:bg-emerald-50'
-                        }`}
-                        aria-pressed={active}
-                      >
-                        {active ? '✓ ' : '+ '}
-                        {ri}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div className="flex gap-2">
-                  <input
-                    id="custom-research-input"
-                    type="text"
-                    value={customResearchInput}
-                    onChange={(e) => setCustomResearchInput(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        addCustomTag(
-                          customResearchInput,
-                          () => setCustomResearchInput(''),
-                          selectedResearch,
-                          setSelectedResearch,
-                          15
-                        );
-                      }
-                    }}
-                    placeholder="Ajouter un autre axe de recherche (ex: Diagnostic médical, Cryptographie)..."
-                    className="input-field"
-                    maxLength={80}
-                  />
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    onClick={() =>
-                      addCustomTag(
-                        customResearchInput,
-                        () => setCustomResearchInput(''),
-                        selectedResearch,
-                        setSelectedResearch,
-                        15
-                      )
-                    }
-                  >
-                    <Plus className="h-4 w-4" />
-                    Ajouter
-                  </Button>
-                </div>
-              </div>
-
-              {/* Optional Free-Text Description */}
-              <div>
-                <div className="mb-1.5 flex items-center justify-between">
-                  <label htmlFor="project-description" className="label-field mb-0">
-                    Idée ou description libre (optionnel)
-                  </label>
-                  <span className="text-[11px] text-slate-400">{description.length}/2000</span>
-                </div>
-                <textarea
-                  id="project-description"
-                  rows={3}
-                  maxLength={2000}
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Décrivez brièvement le type de projet PFE qui vous intéresse (ex: Détection d'anomalies médicales par Deep Learning et explicabilité)..."
-                  className="input-field"
-                />
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E2E8F0] pt-4">
-                <p className="text-xs text-slate-500">
-                  Moteur hybride local : correspondance des compétences, sémantique FR/EN et alignement de filière.
-                </p>
-                <Button type="submit" disabled={submitting} className="w-full sm:w-auto px-6">
-                  <Sparkles className="h-4 w-4" />
-                  {submitting ? 'Analyse en cours...' : 'Générer mes recommandations'}
-                </Button>
-              </div>
-            </form>
-          </Card>
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                      <span className="text-[11px] text-slate-500">
+                        Résultats classés instantanément par compatibilité compétences + sémantique IA.
+                      </span>
+                      <Button type="submit" disabled={submitting} className="w-full sm:w-auto px-6 py-2.5">
+                        <Sparkles className="h-4 w-4" />
+                        {submitting ? 'Analyse en cours...' : 'Générer mes recommandations'}
+                      </Button>
+                    </div>
+                  </form>
+                </Card>
+              )}
+            </>
           )}
         </section>
 
-        {/* STEP 3 & STEP 4 — Loading, Discovery Results, and Structured Matching Cards */}
-        <section ref={resultsSectionRef} aria-live="polite" className="space-y-6">
+        {/* Results Section */}
+        <section ref={resultsSectionRef} aria-live="polite" className="space-y-5">
           {submitting && (
             <Card>
               <Spinner label="Analyse sémantique multilingue et recherche dans le catalogue académique..." />
             </Card>
           )}
 
-          {!submitting && engineMode === 'discover' && discoverResult && (
-            <div className="space-y-6">
-              {/* Discovery Summary Banner */}
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-[#BFDBFE] bg-[#EFF6FF] px-5 py-3.5">
+          {/* DISCOVERY MODE RESULTS (Authenticated) */}
+          {!submitting && user && engineMode === 'discover' && discoverResult && (
+            <div className="space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-[5px] border border-[#BFDBFE] bg-[#EFF6FF] px-4 py-3">
                 <div className="flex items-center gap-2.5">
                   <Lightbulb className="h-5 w-5 shrink-0 text-[#0D6EFD]" />
                   <div>
                     <div className="text-sm font-bold text-[#2C4B7C]">
-                      Exploration générée : {discoverResult.available_topics.length} sujet(s) disponible(s) &amp;{' '}
+                      {discoverResult.available_topics.length} sujet(s) réel(s) disponible(s) &amp;{' '}
                       {discoverResult.exploratory_directions.length} piste(s) exploratoire(s)
                     </div>
                     <div className="text-xs text-slate-600">
-                      {discoverResult.total_evaluated} sujets réels du département analysés avec distinction explicite des idées non proposées.
+                      {discoverResult.total_evaluated} sujets analysés · distinction claire entre sujets déposés et idées à proposer.
                     </div>
                   </div>
                 </div>
                 <Badge variant="teal">{discoverResult.semantic_backend.split(':')[0]}</Badge>
               </div>
 
-              {/* 1. Detected Concepts & Related Academic Domains */}
               <div className="grid gap-4 lg:grid-cols-12">
-                <Card
-                  title="Concepts académiques détectés"
-                  subtitle="Thèmes extraits à partir de votre texte"
-                  className="lg:col-span-5"
-                >
+                <Card title="Concepts détectés & compétences à développer" className="lg:col-span-5">
                   <div className="flex flex-wrap gap-1.5">
                     {discoverResult.detected_concepts.map((concept) => (
                       <Badge key={concept} variant="navy">
@@ -888,30 +1246,29 @@ export const PublicMatchingPage: React.FC = () => {
                     ))}
                   </div>
                   {discoverResult.skills_to_develop.length > 0 && (
-                    <div className="mt-4 border-t border-slate-100 pt-3">
-                      <div className="mb-2 text-xs font-bold text-[#2C4B7C]">
-                        Compétences recommandées à développer
+                    <div className="mt-3 border-t border-slate-100 pt-2.5">
+                      <div className="mb-1.5 text-[11px] font-bold text-[#2C4B7C]">
+                        Compétences utiles à renforcer :
                       </div>
-                      <ul className="space-y-1.5 text-xs">
+                      <div className="flex flex-wrap gap-1.5">
                         {discoverResult.skills_to_develop.slice(0, 5).map((sk) => (
-                          <li key={sk.skill} className="flex items-center justify-between gap-2 rounded border border-slate-200 bg-slate-50 px-2.5 py-1.5">
-                            <span className="font-semibold text-slate-800">{sk.skill}</span>
-                            <span className="text-[11px] text-slate-500">{sk.reason}</span>
-                          </li>
+                          <span
+                            key={sk.skill}
+                            title={sk.reason}
+                            className="rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-900"
+                          >
+                            + {sk.skill}
+                          </span>
                         ))}
-                      </ul>
+                      </div>
                     </div>
                   )}
                 </Card>
 
-                <Card
-                  title="Domaines de recherche associés"
-                  subtitle="Correspondance sémantique et disponibilité réelle"
-                  className="lg:col-span-7"
-                >
-                  <div className="grid gap-3 sm:grid-cols-2">
+                <Card title="Domaines de recherche associés" className="lg:col-span-7">
+                  <div className="grid gap-2.5 sm:grid-cols-2">
                     {discoverResult.related_domains.map((dom) => (
-                      <div key={dom.domain} className="rounded-md border border-slate-200 bg-[#F8FAFC] p-3">
+                      <div key={dom.domain} className="rounded-[5px] border border-[#E2E8F0] bg-[#F8FAFC] p-2.5">
                         <div className="flex items-start justify-between gap-2">
                           <h3 className="text-xs font-bold text-[#2C4B7C]">{dom.domain}</h3>
                           <Badge variant={dom.available_topics_count > 0 ? 'green' : 'neutral'}>
@@ -921,128 +1278,149 @@ export const PublicMatchingPage: React.FC = () => {
                         <div className="mt-1 text-[11px] text-slate-500">
                           Pertinence : <strong>{dom.relevance_pct.toFixed(0)}%</strong>
                         </div>
-                        {dom.sample_topic_titles.length > 0 && (
-                          <ul className="mt-2 space-y-1 border-t border-slate-200/70 pt-2 text-[11px] text-slate-600">
-                            {dom.sample_topic_titles.map((title) => (
-                              <li key={title} className="line-clamp-1">• {title}</li>
-                            ))}
-                          </ul>
-                        )}
                       </div>
                     ))}
                   </div>
                 </Card>
               </div>
 
-              {/* 2. Real Available Department Topics */}
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h3 className="text-base font-bold text-[#0F2942]">
-                      Sujets réels disponibles dans le département ({discoverResult.available_topics.length})
-                    </h3>
-                    <p className="text-xs text-slate-600">
-                      Sujets officiellement déposés par des encadrants — vous pouvez y postuler après connexion.
-                    </p>
-                  </div>
+                  <h3 className="text-base font-bold text-[#374A67]">
+                    Sujets réels disponibles dans le département ({discoverResult.available_topics.length})
+                  </h3>
                   <Badge variant="green">Disponibles dans le département</Badge>
                 </div>
 
-                <div className="grid gap-4 md:grid-cols-2">
-                  {discoverResult.available_topics.map((item: PublicTopicRecommendation, idx: number) => (
-                    <Card
-                      key={`${item.code || item.title}-${idx}`}
-                      className="flex flex-col justify-between transition-shadow hover:shadow-md"
-                    >
-                      <div className="space-y-2.5">
-                        <div className="flex items-start justify-between gap-3">
+                <div className="space-y-3">
+                  {discoverResult.available_topics.map((item: PublicTopicRecommendation, idx: number) => {
+                    const matchedLower = new Set((item.matched_skills || []).map((s) => s.toLowerCase()));
+                    const allReq = Array.from(new Set([...item.required_skills, ...item.required_technologies]));
+                    const verifiedSkills = allReq.filter((s) => matchedLower.has(s.toLowerCase()));
+                    const missingSkills = allReq.filter((s) => !matchedLower.has(s.toLowerCase()));
+                    return (
+                      <div
+                        key={`${item.code || item.title}-${idx}`}
+                        className="rounded-md border border-slate-200 bg-white p-4 hover:border-[#2BA6E0] transition-colors"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-4">
                           <div className="min-w-0 flex-1">
-                            <div className="mb-1 flex flex-wrap items-center gap-1.5">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <Badge variant={idx === 0 ? 'teal' : 'navy'}>#{idx + 1}</Badge>
                               {item.code && <Badge variant="navy">{item.code}</Badge>}
-                              <Badge variant="teal">{item.domain}</Badge>
+                              <h4 className="text-base font-bold text-[#2C4B7C]">{item.title}</h4>
                               <Badge variant="green">Disponible dans le département</Badge>
                             </div>
-                            <h4 className="text-sm font-bold text-[#2C4B7C]">{item.title}</h4>
+                            <p className="mt-1 text-xs font-medium text-slate-700">
+                              {item.domain} · Encadrant : {item.supervisor_name || 'Enseignant du département'}
+                            </p>
                           </div>
-                          <div className="shrink-0 rounded-[5px] border border-[#BFDBFE] bg-[#EFF6FF] px-2.5 py-1 text-center">
-                            <div className="text-base font-extrabold leading-none text-[#0D6EFD]">
+                          <div className="text-right shrink-0">
+                            <div className="text-2xl font-bold text-[#0D6EFD]">
                               {item.match_score.toFixed(0)}%
                             </div>
-                            <div className="mt-0.5 text-[9px] font-semibold uppercase text-slate-500">Match</div>
+                            <div className="text-[11px] text-slate-500">Compatibilité globale</div>
                           </div>
                         </div>
-                        <p className="line-clamp-3 text-xs leading-relaxed text-slate-600">
+
+                        <p className="mt-3 text-xs leading-relaxed text-slate-600">
                           {item.problem_statement || item.description}
                         </p>
-                        <div className="flex flex-wrap gap-1">
-                          {[...item.required_skills, ...item.required_technologies].slice(0, 5).map((sk) => (
-                            <Badge key={sk} variant="neutral">{sk}</Badge>
-                          ))}
+
+                        <div className="mt-3 grid gap-4 border-t border-slate-100 pt-3 md:grid-cols-2">
+                          <div>
+                            <div className="text-xs font-semibold text-[#2C4B7C]">Pourquoi cette recommandation ?</div>
+                            <ul className="mt-1.5 list-disc space-y-1 pl-4 text-xs text-slate-700">
+                              {(item.match_reasons?.length ? item.match_reasons : [`Alignement thématique avec ${item.domain}`]).map((r, ri) => (
+                                <li key={ri}>{r}</li>
+                              ))}
+                            </ul>
+                          </div>
+                          <div className="space-y-2">
+                            {verifiedSkills.length > 0 && (
+                              <div>
+                                <span className="text-[11px] font-semibold text-emerald-800">Compétences vérifiées :</span>
+                                <div className="mt-1 flex flex-wrap gap-1">
+                                  {verifiedSkills.map((s) => <Badge key={s} variant="green">{s}</Badge>)}
+                                </div>
+                              </div>
+                            )}
+                            {missingSkills.length > 0 && (
+                              <div>
+                                <span className="text-[11px] font-semibold text-amber-800">Compétences requises / à développer :</span>
+                                <div className="mt-1 flex flex-wrap gap-1">
+                                  {missingSkills.slice(0, 6).map((s) => <Badge key={s} variant="amber">{s}</Badge>)}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                          <span className="inline-flex items-center gap-1.5 text-xs text-slate-600">
+                            <GraduationCap className="h-4 w-4 text-[#374A67]" />
+                            <strong>{item.supervisor_name || 'Enseignant du département'}</strong>
+                          </span>
+                          <Link
+                            to={
+                              user.role === 'STUDENT'
+                                ? `/student${buildTopicAuthQuery(item.code)}`
+                                : dashboardPath
+                            }
+                            onClick={() =>
+                              mergePublicContext({
+                                academicDomain: item.domain,
+                                academicLevel: discLevel || undefined,
+                                researchInterests: discoverResult.detected_concepts.slice(0, 5),
+                                pendingTopicCode: item.code || undefined,
+                                pendingTopicTitle: item.title,
+                              })
+                            }
+                            className="inline-flex items-center gap-1.5 rounded-[5px] bg-[#0D6EFD] px-3.5 py-1.5 text-xs font-medium text-white shadow-sm hover:bg-[#0B5ED7]"
+                          >
+                            Ouvrir dans mon espace
+                            <ArrowRight className="h-3.5 w-3.5" />
+                          </Link>
                         </div>
                       </div>
-                      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3 text-xs text-slate-600">
-                        <span className="font-semibold text-[#223247]">
-                          {item.supervisor_name || 'Enseignant du département'}
-                        </span>
-                        <Link
-                          to={user ? (user.role === 'STUDENT' ? `/student${buildTopicAuthQuery(item.code)}` : dashboardPath) : `/register${buildTopicAuthQuery(item.code)}`}
-                          onClick={() =>
-                            mergePublicContext({
-                              academicDomain: item.domain,
-                              academicLevel: discLevel || undefined,
-                              researchInterests: discoverResult.detected_concepts.slice(0, 5),
-                              pendingTopicCode: item.code || undefined,
-                              pendingTopicTitle: item.title,
-                            })
-                          }
-                          className="inline-flex items-center gap-1 rounded bg-[#1E3A5F] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#162D4B]"
-                        >
-                          {user ? 'Ouvrir dans mon espace' : 'Postuler à ce sujet'}
-                          <ArrowRight className="h-3 w-3" />
-                        </Link>
-                      </div>
-                    </Card>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
 
-              {/* 3. Exploratory Research Ideas (Strictly separated from proposed topics) */}
               {discoverResult.exploratory_directions.length > 0 && (
-                <div className="space-y-3 rounded-lg border border-dashed border-amber-300 bg-amber-50/40 p-5">
+                <div className="space-y-3 rounded-[5px] border border-dashed border-amber-300 bg-amber-50/40 p-4 sm:p-5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <h3 className="text-base font-bold text-[#0F2942]">
-                        Pistes de recherche exploratoires ({discoverResult.exploratory_directions.length})
+                      <h3 className="text-sm font-bold text-[#374A67]">
+                        Pistes exploratoires à proposer ({discoverResult.exploratory_directions.length})
                       </h3>
                       <p className="text-xs text-slate-600">
-                        Ces pistes sont générées à partir de vos intérêts et ne sont pas encore proposées par un enseignant. Vous pouvez les proposer comme projet personnel après connexion.
+                        Idées générées à partir de vos intérêts — vous pouvez les soumettre comme projet personnel.
                       </p>
                     </div>
                     <Badge variant="amber">Non encore proposées par un encadrant</Badge>
                   </div>
 
-                  <div className="grid gap-4 md:grid-cols-3">
+                  <div className="grid gap-3 md:grid-cols-3">
                     {discoverResult.exploratory_directions.map((dir, idx) => (
                       <div
                         key={`${dir.direction_title}-${idx}`}
-                        className="flex flex-col justify-between rounded-md border border-amber-200 bg-white p-4"
+                        className="flex flex-col justify-between rounded-[5px] border border-amber-200 bg-white p-3.5"
                       >
-                        <div className="space-y-2">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <Badge variant="amber">Piste exploratoire</Badge>
-                            <Badge variant="neutral">{dir.research_domain}</Badge>
-                          </div>
-                          <h4 className="text-sm font-bold text-[#0F2942]">{dir.direction_title}</h4>
-                          <p className="text-xs leading-relaxed text-slate-600">{dir.rationale}</p>
+                        <div className="space-y-1.5">
+                          <Badge variant="neutral">{dir.research_domain}</Badge>
+                          <h4 className="text-xs font-bold text-[#2C4B7C]">{dir.direction_title}</h4>
+                          <p className="text-[11px] leading-relaxed text-slate-600">{dir.rationale}</p>
                           <div className="flex flex-wrap gap-1 pt-1">
                             {dir.suggested_skills.map((sk) => (
                               <Badge key={sk} variant="teal">+ {sk}</Badge>
                             ))}
                           </div>
                         </div>
-                        <div className="mt-4 border-t border-slate-100 pt-2.5">
+                        <div className="mt-3 border-t border-slate-100 pt-2">
                           <Link
-                            to={user ? dashboardPath : '/register'}
+                            to={dashboardPath}
                             onClick={() =>
                               mergePublicContext({
                                 academicDomain: dir.research_domain,
@@ -1051,10 +1429,10 @@ export const PublicMatchingPage: React.FC = () => {
                                 skills: dir.suggested_skills,
                               })
                             }
-                            className="inline-flex items-center gap-1 text-xs font-semibold text-[#1E3A5F] hover:underline"
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0D6EFD] hover:underline"
                           >
-                            <Lock className="h-3 w-3" />
-                            Proposer cette piste (compte requis)
+                            Proposer cette piste dans mon espace
+                            <ArrowRight className="h-3 w-3" />
                           </Link>
                         </div>
                       </div>
@@ -1065,326 +1443,402 @@ export const PublicMatchingPage: React.FC = () => {
             </div>
           )}
 
-          {!submitting && engineMode === 'structured' && matchResult && (
-            <>
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-[#BFDBFE] bg-[#EFF6FF] px-5 py-3.5">
-                <div className="flex items-center gap-2.5">
-                  <CheckCircle2 className="h-5 w-5 shrink-0 text-[#0D6EFD]" />
-                  <div>
-                    <div className="text-sm font-bold text-[#2C4B7C]">
-                      {matchResult.items.length} sujet(s) recommandé(s) pour « {matchResult.academic_domain} »
-                    </div>
-                    <div className="text-xs text-slate-600">
-                      {matchResult.total_evaluated} sujets ouverts analysés sans création de compte.
-                    </div>
-                  </div>
-                </div>
-                <Badge variant="teal">
-                  <Compass className="mr-1 h-3 w-3" />
-                  IA locale FR/EN
-                </Badge>
-              </div>
-
+          {/* STRUCTURED / 1-CLICK MATCHING RESULTS — Styled like Sujets Proposés Catalog Cards */}
+          {!submitting && (!user || engineMode === 'structured') && matchResult && (
+            <div className="space-y-3">
               {!hasResults ? (
-                <Card>
+                <Card title={`Sujets recommandés — ${matchResult.academic_domain}`}>
                   <EmptyState
                     title="Aucun sujet correspondant trouvé"
-                    description="Aucun sujet ouvert n'est actuellement disponible dans le catalogue pour ces critères. Essayez d'élargir votre domaine ou de réinitialiser les filtres."
+                    description={
+                      user
+                        ? "Aucun sujet ouvert ne correspond actuellement à ces critères. Essayez un autre domaine ou utilisez le mode « Je ne sais pas quoi choisir »."
+                        : "Aucun sujet ouvert n'est actuellement disponible pour ce profil de démonstration. Essayez un autre profil ou connectez-vous."
+                    }
                     action={
                       <Button type="button" variant="secondary" size="sm" onClick={handleReset}>
-                        Réinitialiser la recherche
+                        Réinitialiser
                       </Button>
                     }
                   />
                 </Card>
               ) : (
-                <div className="grid gap-4 md:grid-cols-2">
-                  {matchResult.items.map((item, idx) => {
-                    const allReq = Array.from(
-                      new Set([...item.required_skills, ...item.required_technologies])
-                    );
-                    const matchedLower = new Set(item.matched_skills.map((s) => s.toLowerCase()));
-                    const extraDomains = (item.domains || []).filter(
-                      (d) => d.toLowerCase() !== item.domain.toLowerCase()
-                    );
-                    const prefSkills = item.preferred_skills || [];
-                    const deliverables = item.expected_deliverables || [];
-                    const teamLabel =
-                      item.min_team_size !== undefined && item.max_team_size !== undefined
-                        ? item.min_team_size === item.max_team_size
-                          ? `${item.min_team_size} étudiant${item.min_team_size > 1 ? 's' : ''}`
-                          : `${item.min_team_size}–${item.max_team_size} étudiants`
-                        : null;
-                    const showProblem =
-                      Boolean(item.problem_statement?.trim()) &&
-                      item.problem_statement?.trim() !== item.description.trim();
-                    return (
-                      <Card
-                        key={`${item.code || item.title}-${idx}`}
-                        className="flex flex-col justify-between transition-shadow hover:shadow-md"
-                      >
-                        <div className="space-y-3">
-                          <div className="flex items-start justify-between gap-3">
-                            <div className="min-w-0 flex-1">
-                              <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
-                                {item.code && <Badge variant="navy">{item.code}</Badge>}
-                                <Badge variant="teal">{item.domain}</Badge>
-                                {extraDomains.map((d) => (
-                                  <Badge key={d} variant="neutral">
-                                    {d}
-                                  </Badge>
-                                ))}
-                                <Badge variant="neutral">{item.difficulty_level}</Badge>
-                                {teamLabel && <Badge variant="neutral">Équipe : {teamLabel}</Badge>}
-                                <Badge variant={item.accepting_applications ? 'green' : 'amber'}>
-                                  {item.accepting_applications
-                                    ? 'Candidatures ouvertes'
-                                    : 'Encadrant complet'}
-                                </Badge>
-                              </div>
-                              <h3 className="text-base font-bold leading-snug text-[#2C4B7C]">
-                                {item.title}
-                              </h3>
-                            </div>
+                <div className="overflow-hidden rounded-[6px] border border-slate-300 bg-white shadow-sm">
+                  {/* Official Dark Table-Card Header Bar matching Sujets Proposés */}
+                  <div className="univ-table-head flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-white">
+                    <div className="flex items-center gap-3">
+                      <span className="hidden w-24 border-r border-white/20 pr-3 text-center text-xs font-bold uppercase tracking-wide sm:inline-block">
+                        Match IA
+                      </span>
+                      <div>
+                        <div className="text-sm font-bold">
+                          Sujets PFE Recommandés — {matchResult.academic_domain}
+                        </div>
+                        <div className="text-[11px] text-slate-200">
+                          Critères : Compétences · Sémantique (FR/EN/AR) · Domaine · Recherche &amp; Niveau
+                        </div>
+                      </div>
+                    </div>
+                    <Badge variant="teal">
+                      <Sparkles className="mr-1 h-3 w-3" />
+                      {matchResult.items.length} / {matchResult.total_evaluated} sujets
+                    </Badge>
+                  </div>
 
-                            <div className="shrink-0 rounded-[5px] border border-[#BFDBFE] bg-[#EFF6FF] px-3 py-1.5 text-center">
-                              <div className="text-lg font-extrabold leading-none text-[#0D6EFD]">
+                  {/* Proposed-Projects-style Stacked Rows (responsive flex-col -> sm:flex-row) */}
+                  <div className="divide-y divide-slate-300">
+                    {matchResult.items.map((item, idx) => {
+                      const isExpanded = Boolean(expandedCards[idx]);
+                      const allReq = Array.from(
+                        new Set([...item.required_skills, ...item.required_technologies])
+                      );
+                      const matchedLower = new Set(item.matched_skills.map((s) => s.toLowerCase()));
+                      const matchedList = allReq.filter((s) => matchedLower.has(s.toLowerCase()));
+                      const toLearnList = allReq.filter((s) => !matchedLower.has(s.toLowerCase()));
+                      const extraDomains = (item.domains || []).filter(
+                        (d) => d.toLowerCase() !== item.domain.toLowerCase()
+                      );
+                      const prefSkills = item.preferred_skills || [];
+                      const deliverables = item.expected_deliverables || [];
+                      const targetPills = extractTargetPills(item.preferred_student_profile);
+                      const teamLabel =
+                        item.min_team_size !== undefined && item.max_team_size !== undefined
+                          ? item.min_team_size === item.max_team_size
+                            ? `${item.min_team_size} étudiant${item.min_team_size > 1 ? 's' : ''}`
+                            : `${item.min_team_size}–${item.max_team_size} étudiants`
+                          : null;
+                      const showProblem =
+                        Boolean(item.problem_statement?.trim()) &&
+                        item.problem_statement?.trim() !== item.description.trim();
+                      const rowBg = idx % 2 === 0 ? 'bg-[#F8FAFC]' : 'bg-white';
+                      const scoreColor =
+                        item.match_score >= 70
+                          ? 'text-emerald-700'
+                          : item.match_score >= 50
+                          ? 'text-[#0D6EFD]'
+                          : 'text-slate-600';
+
+                      return (
+                        <div
+                          key={`${item.code || item.title}-${idx}`}
+                          className={`flex flex-col sm:flex-row transition-colors hover:bg-[#EFF6FF]/35 ${rowBg}`}
+                        >
+                          {/* Left Column: Match % + Rank + Code (exact Proposed Projects left gutter) */}
+                          <div className="flex sm:w-28 shrink-0 flex-row sm:flex-col items-center justify-between sm:justify-start gap-2 border-b sm:border-b-0 sm:border-r border-slate-300 px-4 py-3 sm:py-4 text-center">
+                            <div className="flex sm:flex-col items-center gap-2">
+                              <div className={`text-2xl font-extrabold leading-none ${scoreColor}`}>
                                 {item.match_score.toFixed(0)}%
                               </div>
-                              <div className="mt-0.5 text-[10px] font-semibold uppercase text-slate-500">
-                                Match
-                              </div>
+                              <Badge variant={idx === 0 ? 'green' : item.match_score >= 50 ? 'teal' : 'neutral'}>
+                                #{idx + 1}
+                              </Badge>
                             </div>
+                            {item.code && (
+                              <span className="text-xs font-bold text-[#223247] whitespace-nowrap">
+                                {item.code}
+                              </span>
+                            )}
                           </div>
 
-                          <ScoreBar
-                            label="Score de compatibilité"
-                            value={item.match_score}
-                            weightLabel={`Couverture compétences : ${item.skill_coverage_pct}%`}
-                          />
+                          {/* Right Column: Proposed Project Info + AI Breakdown */}
+                          <div className="min-w-0 flex-1 px-4 py-4 sm:px-5">
+                            <h4 className="text-[15px] font-bold leading-snug text-[#2C4B7C]">
+                              {item.title}
+                            </h4>
 
-                          {item.score_breakdown && (
-                            <div className="grid grid-cols-2 gap-2 rounded-[4px] border border-[#E2E8F0] bg-[#F8FAFC] p-2.5 text-[11px] sm:grid-cols-4">
-                              <div>
-                                <div className="text-slate-500">Compétences</div>
-                                <div className="font-bold text-[#1E3A5F]">
-                                  {Math.round(item.score_breakdown.skills)}%
-                                </div>
-                              </div>
-                              <div>
-                                <div className="text-slate-500">Sémantique</div>
-                                <div className="font-bold text-[#1E3A5F]">
-                                  {Math.round(item.score_breakdown.semantic)}%
-                                </div>
-                              </div>
-                              <div>
-                                <div className="text-slate-500">Domaine</div>
-                                <div className="font-bold text-[#1E3A5F]">
-                                  {Math.round(item.score_breakdown.domain)}%
-                                </div>
-                              </div>
-                              <div>
-                                <div className="text-slate-500">Axes &amp; Profil</div>
-                                <div className="font-bold text-[#1E3A5F]">
-                                  {Math.round(item.score_breakdown.research_and_fit)}%
-                                </div>
-                              </div>
+                            <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs italic text-slate-800">
+                              <GraduationCap className="h-3.5 w-3.5 text-slate-900" />
+                              <span>proposé par :</span>
+                              <strong className="not-italic text-slate-950">
+                                {item.supervisor_name || 'Enseignant du département'}
+                              </strong>
+                              {item.supervisor_specialization && (
+                                <span className="hidden not-italic text-slate-700 sm:inline">
+                                  · {item.supervisor_specialization}
+                                </span>
+                              )}
                             </div>
-                          )}
 
-                          {showProblem && (
-                            <div className="rounded-[4px] border-l-2 border-[#2BA6E0] bg-[#F8FAFC] px-2.5 py-1.5 text-[11px] text-slate-700">
-                              <span className="font-semibold text-[#2C4B7C]">Problématique : </span>
-                              {item.problem_statement}
-                            </div>
-                          )}
-
-                          <p className="text-xs leading-relaxed text-slate-600">
-                            {item.description}
-                          </p>
-
-                          {allReq.length > 0 && (
-                            <div>
-                              <div className="mb-1 text-[11px] font-semibold text-[#374A67]">
-                                Compétences &amp; technologies requises :
-                              </div>
-                              <div className="flex flex-wrap gap-1.5">
-                                {allReq.map((sk) => {
-                                  const isMatched = matchedLower.has(sk.toLowerCase());
-                                  return (
-                                    <Badge
-                                      key={sk}
-                                      variant={isMatched ? 'green' : 'neutral'}
-                                    >
-                                      {isMatched ? '✓ ' : ''}
-                                      {sk}
-                                    </Badge>
-                                  );
-                                })}
-                              </div>
-                            </div>
-                          )}
-
-                          {prefSkills.length > 0 && (
-                            <div>
-                              <div className="mb-1 text-[11px] font-semibold text-[#374A67]">
-                                Compétences appréciées (bonus) :
-                              </div>
-                              <div className="flex flex-wrap gap-1.5">
-                                {prefSkills.map((sk) => (
-                                  <Badge key={sk} variant="teal">
-                                    + {sk}
-                                  </Badge>
-                                ))}
-                              </div>
-                            </div>
-                          )}
-
-                          {deliverables.length > 0 && (
-                            <div>
-                              <div className="mb-1 text-[11px] font-semibold text-[#374A67]">
-                                Livrables attendus :
-                              </div>
-                              <div className="flex flex-wrap gap-1">
-                                {deliverables.slice(0, 4).map((deliv) => (
-                                  <span
-                                    key={deliv}
-                                    className="rounded border border-[#D8DEE6] bg-white px-2 py-0.5 text-[10px] font-medium text-slate-600"
-                                  >
-                                    {deliv}
-                                  </span>
-                                ))}
-                              </div>
-                            </div>
-                          )}
-
-                          {item.match_reasons.length > 0 && (
-                            <ul className="space-y-1 rounded-[4px] border border-[#E2E8F0] bg-[#F8FAFC] p-2.5 text-[11px] text-slate-700">
-                              {item.match_reasons.map((reason) => (
-                                <li key={reason} className="flex items-start gap-1.5">
-                                  <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#1E6E43]" />
-                                  <span>{reason}</span>
-                                </li>
+                            <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-slate-900">
+                              {targetPills.length > 0 && (
+                                <>
+                                  <span className="font-medium">Destiné à :</span>
+                                  {targetPills.map((pl, pi) => (
+                                    <span key={pi} className="univ-pill">
+                                      {pl}
+                                    </span>
+                                  ))}
+                                </>
+                              )}
+                              <Badge variant="navy">{item.domain}</Badge>
+                              {extraDomains.map((d) => (
+                                <Badge key={d} variant="neutral">
+                                  {d}
+                                </Badge>
                               ))}
-                            </ul>
-                          )}
-                        </div>
+                              {item.difficulty_level && (
+                                <Badge variant="neutral">{item.difficulty_level}</Badge>
+                              )}
+                              {teamLabel && <Badge variant="neutral">Équipe : {teamLabel}</Badge>}
+                              <Badge variant={item.accepting_applications ? 'green' : 'amber'}>
+                                {item.accepting_applications ? 'Ouvert' : 'Complet'}
+                              </Badge>
+                            </div>
 
-                        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#E2E8F0] pt-3 text-xs text-slate-600">
-                          <div className="flex items-center gap-1.5">
-                            <GraduationCap className="h-4 w-4 text-[#374A67]" />
-                            <span className="font-semibold text-[#223247]">
-                              {item.supervisor_name || 'Enseignant du département'}
-                            </span>
-                            {item.supervisor_specialization && (
-                              <span className="hidden text-slate-400 sm:inline">
-                                · {item.supervisor_specialization}
-                              </span>
-                            )}
-                          </div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            {item.preferred_student_profile && (
-                              <span className="text-[11px] font-medium text-slate-500">
-                                {item.preferred_student_profile}
-                              </span>
-                            )}
-                            {user ? (
-                              <Link
-                                to={
-                                  user.role === 'STUDENT'
-                                    ? `/student${buildTopicAuthQuery(item.code)}`
-                                    : dashboardPath
-                                }
-                                onClick={() =>
-                                  mergePublicContext({
-                                    pendingTopicCode: item.code || undefined,
-                                    pendingTopicTitle: item.title,
-                                  })
-                                }
-                                className="inline-flex items-center gap-1 rounded bg-[#0D6EFD] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#0B5ED7]"
-                              >
-                                Ouvrir dans mon espace
-                                <ArrowRight className="h-3 w-3" />
-                              </Link>
+                            <p className="mt-2.5 text-[13px] leading-relaxed text-slate-900">
+                              {item.description}
+                            </p>
+
+                            {/* 4-Column ScoreBar Row */}
+                            {item.score_breakdown ? (
+                              <div className="mt-3.5 grid gap-3 rounded border border-slate-200/80 bg-white/90 p-3 sm:grid-cols-2 lg:grid-cols-4">
+                                <ScoreBar
+                                  label="Compétences techniques"
+                                  value={item.score_breakdown.skills}
+                                />
+                                <ScoreBar
+                                  label="Similarité sémantique"
+                                  value={item.score_breakdown.semantic}
+                                />
+                                <ScoreBar
+                                  label="Domaine académique"
+                                  value={item.score_breakdown.domain}
+                                />
+                                <ScoreBar
+                                  label="Recherche & Niveau"
+                                  value={item.score_breakdown.research_and_fit}
+                                />
+                              </div>
                             ) : (
-                              <Link
-                                to={`/register${buildTopicAuthQuery(item.code)}`}
-                                onClick={() =>
-                                  mergePublicContext({
-                                    academicDomain,
-                                    academicLevel: academicLevel || undefined,
-                                    skills: selectedSkills,
-                                    researchInterests: selectedResearch,
-                                    pendingTopicCode: item.code || undefined,
-                                    pendingTopicTitle: item.title,
-                                  })
-                                }
-                                className="inline-flex items-center gap-1 rounded bg-[#1E3A5F] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#162D4B]"
-                              >
-                                Postuler à ce sujet
-                                <ArrowRight className="h-3 w-3" />
-                              </Link>
+                              <div className="mt-3.5 rounded border border-slate-200/80 bg-white/90 p-3">
+                                <ScoreBar
+                                  label="Score de compatibilité"
+                                  value={item.match_score}
+                                  weightLabel={`Couverture compétences : ${item.skill_coverage_pct}%`}
+                                />
+                              </div>
                             )}
+
+                            {/* 2-Column Explainability & Skill Verification */}
+                            <div className="mt-3.5 grid gap-4 md:grid-cols-2">
+                              <div className="space-y-2">
+                                <div className="text-xs font-semibold text-[#2C4B7C]">
+                                  Pourquoi cette recommandation ?
+                                </div>
+                                {item.match_reasons.length > 0 ? (
+                                  <ul className="list-disc space-y-1 pl-4 text-xs text-slate-900">
+                                    {item.match_reasons.map((reason, ri) => (
+                                      <li key={ri}>{reason}</li>
+                                    ))}
+                                  </ul>
+                                ) : (
+                                  <p className="text-xs text-slate-900">
+                                    Alignement fort avec le domaine {item.domain}.
+                                  </p>
+                                )}
+
+                                {(showProblem || deliverables.length > 0) && (
+                                  <div className="pt-0.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => toggleCardDetails(idx)}
+                                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0D6EFD] hover:underline"
+                                    >
+                                      {isExpanded ? (
+                                        <>
+                                          <ChevronUp className="h-3.5 w-3.5" /> Masquer problématique &amp; livrables
+                                        </>
+                                      ) : (
+                                        <>
+                                          <ChevronDown className="h-3.5 w-3.5" /> Voir problématique &amp; livrables
+                                        </>
+                                      )}
+                                    </button>
+
+                                    {isExpanded && (
+                                      <div className="mt-2 space-y-2 rounded border border-slate-200 bg-white p-2.5 text-[11px] text-slate-900">
+                                        {showProblem && (
+                                          <div>
+                                            <strong className="text-slate-950">Problématique :</strong>{' '}
+                                            {item.problem_statement}
+                                          </div>
+                                        )}
+                                        {deliverables.length > 0 && (
+                                          <div>
+                                            <strong className="text-slate-950">Livrables attendus :</strong>
+                                            <div className="mt-1 flex flex-wrap gap-1">
+                                              {deliverables.slice(0, 4).map((deliv) => (
+                                                <span
+                                                  key={deliv}
+                                                  className="rounded border border-slate-300 bg-[#F8FAFC] px-2 py-0.5 text-[10px] font-medium text-slate-900"
+                                                >
+                                                  {deliv}
+                                                </span>
+                                              ))}
+                                            </div>
+                                          </div>
+                                        )}
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+
+                              <div className="space-y-2">
+                                {matchedList.length > 0 && (
+                                  <div>
+                                    <span className="text-[11px] font-semibold text-emerald-800">
+                                      Compétences vérifiées :
+                                    </span>
+                                    <div className="mt-1 flex flex-wrap gap-1">
+                                      {matchedList.map((sk) => (
+                                        <Badge key={`m-${sk}`} variant="green">
+                                          ✓ {sk}
+                                        </Badge>
+                                      ))}
+                                    </div>
+                                  </div>
+                                )}
+                                {toLearnList.length > 0 && (
+                                  <div>
+                                    <span className="text-[11px] font-semibold text-amber-800">
+                                      Requises / à développer :
+                                    </span>
+                                    <div className="mt-1 flex flex-wrap gap-1">
+                                      {toLearnList.map((sk) => (
+                                        <Badge key={`l-${sk}`} variant="amber">
+                                          {sk}
+                                        </Badge>
+                                      ))}
+                                    </div>
+                                  </div>
+                                )}
+                                {prefSkills.length > 0 && (
+                                  <div>
+                                    <span className="text-[11px] font-semibold text-[#374A67]">
+                                      Compétences appréciées (bonus) :
+                                    </span>
+                                    <div className="mt-1 flex flex-wrap gap-1">
+                                      {prefSkills.map((sk) => (
+                                        <Badge key={`p-${sk}`} variant="teal">
+                                          + {sk}
+                                        </Badge>
+                                      ))}
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+
+                            {/* Bottom Bar matching Sujets Proposés */}
+                            <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-300/70 pt-3">
+                              <span className="text-[11px] font-medium text-slate-800">
+                                Couverture compétences :{' '}
+                                <strong className="text-slate-950">{item.skill_coverage_pct}%</strong>
+                                {deliverables.length > 0 && (
+                                  <> · {deliverables.length} livrables attendus</>
+                                )}
+                              </span>
+
+                              {user ? (
+                                <Link
+                                  to={
+                                    user.role === 'STUDENT'
+                                      ? `/student${buildTopicAuthQuery(item.code)}`
+                                      : dashboardPath
+                                  }
+                                  onClick={() =>
+                                    mergePublicContext({
+                                      pendingTopicCode: item.code || undefined,
+                                      pendingTopicTitle: item.title,
+                                    })
+                                  }
+                                  className="inline-flex items-center gap-1.5 rounded-[5px] bg-[#0D6EFD] px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-[#0B5ED7]"
+                                >
+                                  Ouvrir dans mon espace
+                                  <ArrowRight className="h-3.5 w-3.5" />
+                                </Link>
+                              ) : (
+                                <Link
+                                  to={`/register${buildTopicAuthQuery(item.code)}`}
+                                  onClick={() =>
+                                    mergePublicContext({
+                                      academicDomain,
+                                      academicLevel: academicLevel || undefined,
+                                      skills: selectedSkills,
+                                      researchInterests: selectedResearch,
+                                      pendingTopicCode: item.code || undefined,
+                                      pendingTopicTitle: item.title,
+                                    })
+                                  }
+                                  className="inline-flex items-center gap-1.5 rounded-[5px] bg-[#0D6EFD] px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-[#0B5ED7]"
+                                >
+                                  Choisir ce sujet
+                                  <ArrowRight className="h-3.5 w-3.5" />
+                                </Link>
+                              )}
+                            </div>
                           </div>
                         </div>
-                      </Card>
-                    );
-                  })}
+                      );
+                    })}
+                  </div>
                 </div>
               )}
-            </>
+            </div>
           )}
         </section>
 
-        {/* STEP 5 — Next Step CTA (Register or Login) */}
-        <section aria-labelledby="next-step-heading">
-          <Card headerVariant="dark" title="Prêt à démarrer votre Projet de Fin d'Études ?">
-            <div className="flex flex-col items-start justify-between gap-4 md:flex-row md:items-center">
-              <div className="space-y-1">
-                <h2 id="next-step-heading" className="text-base font-bold text-[#2C4B7C]">
-                  Passez à l&apos;action sur la plateforme complète PFE CONNECT
-                </h2>
-                <p className="max-w-2xl text-xs leading-relaxed text-slate-600">
-                  Créez votre compte étudiant ou connectez-vous pour former votre équipe (1 à 4
-                  étudiants), envoyer une demande d&apos;encadrement officielle, suivre vos 7 étapes
-                  et préparer votre soutenance.
-                </p>
-              </div>
-              <div className="flex w-full flex-wrap gap-2.5 md:w-auto md:shrink-0">
-                {user ? (
-                  <Link
-                    to={dashboardPath}
-                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-[5px] bg-[#0D6EFD] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#0B5ED7] md:flex-initial"
-                  >
-                    <BookOpen className="h-4 w-4" />
-                    Accéder à mon espace
-                    <ArrowRight className="h-4 w-4" />
-                  </Link>
-                ) : (
-                  <>
-                    <Link
-                      to="/register"
-                      className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-[5px] bg-[#0D6EFD] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#0B5ED7] md:flex-initial"
-                    >
-                      <UserPlus className="h-4 w-4" />
-                      Créer un compte
-                    </Link>
-                    <Link
-                      to="/login"
-                      className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-[5px] border border-[#B8C4D4] bg-white px-5 py-2.5 text-sm font-semibold text-[#374A67] hover:bg-[#F0F4F8] md:flex-initial"
-                    >
-                      <LogIn className="h-4 w-4" />
-                      Se connecter
-                    </Link>
-                  </>
-                )}
-              </div>
-            </div>
-          </Card>
+        {/* Bottom CTA Band */}
+        <section
+          aria-labelledby="next-step-heading"
+          className="rounded-[5px] bg-[#374A67] px-5 py-5 text-white shadow-sm flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div>
+            <h2 id="next-step-heading" className="text-sm font-bold text-white sm:text-base">
+              {user
+                ? 'Prêt à déposer votre choix officiel ?'
+                : 'Prêt pour votre matching personnalisé avec vos propres compétences ?'}
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-200">
+              {user
+                ? 'Retrouvez votre espace étudiant pour former votre équipe et envoyer votre demande d’encadrement.'
+                : 'Créez votre compte ou connectez-vous pour personnaliser votre spécialité, vos intérêts et postuler aux sujets.'}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2 shrink-0">
+            {user ? (
+              <Link
+                to={dashboardPath}
+                className="inline-flex items-center gap-1.5 rounded-[4px] bg-[#0D6EFD] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0B5ED7]"
+              >
+                <BookOpen className="h-3.5 w-3.5" />
+                Mon espace
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            ) : (
+              <>
+                <Link
+                  to="/register"
+                  className="inline-flex items-center gap-1.5 rounded-[4px] bg-[#0D6EFD] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0B5ED7]"
+                >
+                  <UserPlus className="h-3.5 w-3.5" />
+                  Créer un compte
+                </Link>
+                <Link
+                  to="/login"
+                  className="inline-flex items-center gap-1.5 rounded-[4px] border border-white/30 bg-white/10 px-4 py-2 text-xs font-medium text-white hover:bg-white/20"
+                >
+                  <LogIn className="h-3.5 w-3.5" />
+                  Se connecter
+                </Link>
+              </>
+            )}
+          </div>
         </section>
       </main>
 
-      <footer className="border-t border-[#D8DEE6] bg-white py-5 text-center text-xs text-slate-500">
+      <footer className="border-t border-[#D8DEE6] bg-white py-4 text-center text-xs text-slate-500">
         {t.appName} — {t.departmentDefault} · Accès public de découverte des sujets PFE
       </footer>
     </div>
