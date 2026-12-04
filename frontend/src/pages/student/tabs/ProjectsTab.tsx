@@ -1,6 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ExternalLink, Lock, Sparkles } from 'lucide-react';
+import { ExternalLink, Lock, Pencil, Sparkles } from 'lucide-react';
 import { Badge, Button, Card, EmptyState, statusBadgeVariant } from '../../../components/ui';
 import { PhaseDeadlineBanner, PfeCalendarData } from '../../../components/CampaignCalendarCard';
 import { t } from '../../../i18n/fr';
@@ -45,6 +45,7 @@ interface Props {
   onBaseProfMessageChange: (v: string) => void;
   onFillMedical: () => void;
   onFillTrustworthyAi: () => void;
+  onEditProject: (p: ProjectItem) => void;
   onNavigate: (tab: string) => void;
 }
 
@@ -57,7 +58,7 @@ export const ProjectsTab: React.FC<Props> = ({
   onSkillsTextChange, onTechTextChange, onResearchTextChange,
   onProjectTypeChange, onTeamMembersTextChange, onVisibilityChange,
   onAnalyze, onCreateProject, onDetachBaseTopic, onRequestBaseProfChange,
-  onBaseProfMessageChange, onFillMedical, onFillTrustworthyAi, onNavigate,
+  onBaseProfMessageChange, onFillMedical, onFillTrustworthyAi, onEditProject, onNavigate,
 }) => {
   const navigate = useNavigate();
   return (
@@ -274,6 +275,11 @@ export const ProjectsTab: React.FC<Props> = ({
                         {p.supervisor_name ? `Encadrant : ${p.supervisor_name}` : 'Sans encadrant'}
                       </span>
                       <div className="flex flex-wrap gap-1.5">
+                        {p.status !== 'ARCHIVED' && (
+                          <Button size="sm" variant="secondary" onClick={() => onEditProject(p)}>
+                            <Pencil className="h-3.5 w-3.5" /> Modifier
+                          </Button>
+                        )}
                         <Button size="sm" variant="secondary" onClick={() => navigate(`/projects/${p.id}`)}>
                           <ExternalLink className="h-3.5 w-3.5" /> Espace projet
                         </Button>

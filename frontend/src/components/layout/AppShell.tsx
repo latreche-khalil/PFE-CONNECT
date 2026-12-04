@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Bell, ChevronDown, HelpCircle, LogOut, Menu, RefreshCw, ShieldCheck, X } from 'lucide-react';
+import { Bell, ChevronDown, HelpCircle, KeyRound, LogOut, Menu, RefreshCw, ShieldCheck, X } from 'lucide-react';
+import { api, extractErrorMessage } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { t } from '../../i18n/fr';
 import { cleanDisplayName } from '../../utils/format';
-import { UniversityLogo } from '../ui';
+import { AlertBanner, Button, Modal, UniversityLogo } from '../ui';
 
 export interface NavItem {
   id: string;
@@ -53,8 +54,42 @@ export const AppShell: React.FC<{
   const [notifOpen, setNotifOpen] = useState(false);
   const [openGroup, setOpenGroup] = useState<string | null>(null);
   const [switching, setSwitching] = useState(false);
+  const [pwModalOpen, setPwModalOpen] = useState(false);
+  const [currentPw, setCurrentPw] = useState('');
+  const [newPw, setNewPw] = useState('');
+  const [confirmPw, setConfirmPw] = useState('');
+  const [savingPw, setSavingPw] = useState(false);
+  const [pwFeedback, setPwFeedback] = useState<{ type: 'error' | 'success'; message: string } | null>(null);
   const notifRef = useRef<HTMLDivElement | null>(null);
   const navBarRef = useRef<HTMLElement | null>(null);
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPwFeedback(null);
+    if (newPw.length < 6) {
+      setPwFeedback({ type: 'error', message: 'Le nouveau mot de passe doit contenir au moins 6 caractères.' });
+      return;
+    }
+    if (newPw !== confirmPw) {
+      setPwFeedback({ type: 'error', message: 'Les deux nouveaux mots de passe ne correspondent pas.' });
+      return;
+    }
+    setSavingPw(true);
+    try {
+      const res = await api.post('/auth/change-password', {
+        current_password: currentPw,
+        new_password: newPw,
+      });
+      setPwFeedback({ type: 'success', message: res.data?.message || 'Mot de passe mis à jour avec succès.' });
+      setCurrentPw('');
+      setNewPw('');
+      setConfirmPw('');
+    } catch (err) {
+      setPwFeedback({ type: 'error', message: extractErrorMessage(err) });
+    } finally {
+      setSavingPw(false);
+    }
+  };
 
   const flatItems = navGroups ? navGroups.flatMap((g) => g.items) : navItems;
   const hasProfileTab = flatItems.some((n) => n.id === 'profile');
@@ -222,6 +257,17 @@ export const AppShell: React.FC<{
                 <div className="text-[10px] font-medium text-[#F5C518]">
                   {roleSubtitle || (user ? t.roles[user.role] : '')}
                 </div>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPwFeedback(null);
+                  setPwModalOpen(true);
+                }}
+                title="Changer mon mot de passe"
+                className="rounded-[5px] border border-white/25 bg-white/10 p-1.5 text-white transition-colors hover:bg-white/20"
+              >
+                <KeyRound className="h-3.5 w-3.5" />
               </button>
               <button
                 type="button"
@@ -487,13 +533,26 @@ export const AppShell: React.FC<{
                   </select>
                 </div>
               )}
-              <button
-                type="button"
-                onClick={logout}
-                className="mt-2 flex items-center gap-2 rounded border border-white/20 px-3 py-2 text-xs text-slate-200"
-              >
-                <LogOut className="h-3.5 w-3.5" /> Déconnexion
-              </button>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    setPwFeedback(null);
+                    setPwModalOpen(true);
+                  }}
+                  className="flex items-center gap-2 rounded border border-white/20 px-3 py-2 text-xs text-slate-200"
+                >
+                  <KeyRound className="h-3.5 w-3.5" /> Mot de passe
+                </button>
+                <button
+                  type="button"
+                  onClick={logout}
+                  className="flex items-center gap-2 rounded border border-white/20 px-3 py-2 text-xs text-slate-200"
+                >
+                  <LogOut className="h-3.5 w-3.5" /> Déconnexion
+                </button>
+              </div>
             </div>
           </div>
         )}
@@ -523,10 +582,87 @@ export const AppShell: React.FC<{
           <Link to="/faq" className="inline-flex items-center gap-1 font-medium text-[#0D6EFD] hover:underline">
             <HelpCircle className="h-3 w-3" /> Aide &amp; FAQ
           </Link>
-          <span className="text-slate-300">·</span>
-          <span>Données de démonstration pseudonymisées</span>
+          {demoMode && (
+            <>
+              <span className="text-slate-300">·</span>
+              <span>Données de démonstration pseudonymisées</span>
+            </>
+          )}
         </div>
       </footer>
+
+      <Modal
+        open={pwModalOpen}
+        onClose={() => {
+          setPwModalOpen(false);
+          setPwFeedback(null);
+        }}
+        title="Changer mon mot de passe"
+        maxWidth="max-w-md"
+      >
+        <form onSubmit={handleChangePassword} className="space-y-3.5">
+          {pwFeedback && (
+            <AlertBanner
+              type={pwFeedback.type}
+              message={pwFeedback.message}
+              onDismiss={() => setPwFeedback(null)}
+            />
+          )}
+          <div>
+            <label className="label-field">Mot de passe actuel *</label>
+            <input
+              type="password"
+              required
+              value={currentPw}
+              onChange={(e) => setCurrentPw(e.target.value)}
+              className="input-field"
+              autoComplete="current-password"
+            />
+          </div>
+          <div>
+            <label className="label-field">Nouveau mot de passe (min. 6 caractères) *</label>
+            <input
+              type="password"
+              required
+              minLength={6}
+              maxLength={128}
+              value={newPw}
+              onChange={(e) => setNewPw(e.target.value)}
+              className="input-field"
+              autoComplete="new-password"
+            />
+          </div>
+          <div>
+            <label className="label-field">Confirmer le nouveau mot de passe *</label>
+            <input
+              type="password"
+              required
+              minLength={6}
+              maxLength={128}
+              value={confirmPw}
+              onChange={(e) => setConfirmPw(e.target.value)}
+              className="input-field"
+              autoComplete="new-password"
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-1">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setPwModalOpen(false);
+                setPwFeedback(null);
+              }}
+            >
+              Fermer
+            </Button>
+            <Button type="submit" size="sm" disabled={savingPw}>
+              {savingPw ? 'Mise à jour...' : 'Enregistrer le mot de passe'}
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 };

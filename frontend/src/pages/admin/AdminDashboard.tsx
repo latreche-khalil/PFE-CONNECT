@@ -3,10 +3,10 @@ import { BarChart3, Award, Calendar, FileSpreadsheet, FolderKanban, Settings, Sh
 import { api, extractErrorMessage } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { AppShell, NavGroup, NavItem } from '../../components/layout/AppShell';
-import { AlertBanner, Button, DashboardSkeleton, Modal, ToastNotification } from '../../components/ui';
+import { AlertBanner, Button, ConfirmModal, DashboardSkeleton, Modal, ToastNotification } from '../../components/ui';
 import { PfeCalendarPhase } from '../../components/CampaignCalendarCard';
 import { DepartmentDocItem } from '../../components/DepartmentDocumentsCard';
-import { AdminAnalytics, CampaignPhasesState, ProjectItem, ScheduleResponse } from '../../types';
+import { AdminAnalytics, CampaignPhasesState, ProjectItem, ProjectTopicItem, ScheduleResponse } from '../../types';
 import { cleanDisplayName } from '../../utils/format';
 import {
   AnalyticsTab, PeopleTab, ProjectsTab, JuryTab,
@@ -30,6 +30,7 @@ export const AdminDashboard: React.FC = () => {
   const [professorsTotal, setProfessorsTotal] = useState(0);
   const [adminUsers, setAdminUsers] = useState<any[]>([]);
   const [projects, setProjects] = useState<ProjectItem[]>([]);
+  const [adminTopics, setAdminTopics] = useState<ProjectTopicItem[]>([]);
   const [requests, setRequests] = useState<any[]>([]);
   const [rooms, setRooms] = useState<any[]>([]);
   const [slots, setSlots] = useState<any[]>([]);
@@ -70,6 +71,60 @@ export const AdminDashboard: React.FC = () => {
   const [creatingAdminProject, setCreatingAdminProject] = useState(false);
   const [adminProjectModalError, setAdminProjectModalError] = useState<string | null>(null);
   const [pvGradeModalError, setPvGradeModalError] = useState<string | null>(null);
+  const [approvingAll, setApprovingAll] = useState(false);
+
+  // Confirm dialog for destructive & publishing operations
+  const [confirmState, setConfirmState] = useState<{
+    title: string;
+    message: string;
+    confirmLabel: string;
+    variant?: 'danger' | 'primary';
+    onConfirm: () => Promise<void>;
+  } | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
+
+  // Modal: Edit Professor Capacity
+  const [capModalProf, setCapModalProf] = useState<any | null>(null);
+  const [capMaxSup, setCapMaxSup] = useState(4);
+  const [capMaxJury, setCapMaxJury] = useState(6);
+  const [capAvail, setCapAvail] = useState(true);
+  const [capJuryElig, setCapJuryElig] = useState(true);
+  const [savingCap, setSavingCap] = useState(false);
+  const [capModalError, setCapModalError] = useState<string | null>(null);
+
+  // Modal: Edit Project
+  const [editProjectTarget, setEditProjectTarget] = useState<ProjectItem | null>(null);
+  const [editProjTitle, setEditProjTitle] = useState('');
+  const [editProjDesc, setEditProjDesc] = useState('');
+  const [editProjDomain, setEditProjDomain] = useState('');
+  const [editProjSubdomain, setEditProjSubdomain] = useState('');
+  const [editProjSkills, setEditProjSkills] = useState('');
+  const [editProjTechs, setEditProjTechs] = useState('');
+  const [editProjResearch, setEditProjResearch] = useState('');
+  const [editProjVis, setEditProjVis] = useState<'PUBLIC' | 'PRIVATE'>('PUBLIC');
+  const [savingEditProj, setSavingEditProj] = useState(false);
+  const [editProjError, setEditProjError] = useState<string | null>(null);
+
+  // Modal: Edit Topic
+  const [editTopicTarget, setEditTopicTarget] = useState<ProjectTopicItem | null>(null);
+  const [editTopicTitle, setEditTopicTitle] = useState('');
+  const [editTopicDesc, setEditTopicDesc] = useState('');
+  const [editTopicDomain, setEditTopicDomain] = useState('');
+  const [editTopicSkills, setEditTopicSkills] = useState('');
+  const [editTopicTechs, setEditTopicTechs] = useState('');
+  const [editTopicStatus, setEditTopicStatus] = useState<'OPEN' | 'FILLED' | 'CLOSED'>('OPEN');
+  const [editTopicCap, setEditTopicCap] = useState(2);
+  const [savingEditTopic, setSavingEditTopic] = useState(false);
+  const [editTopicError, setEditTopicError] = useState<string | null>(null);
+
+  // Modal: Manual Jury & Defense Schedule Override
+  const [editDefenseTarget, setEditDefenseTarget] = useState<any | null>(null);
+  const [editDefRoomId, setEditDefRoomId] = useState(0);
+  const [editDefSlotId, setEditDefSlotId] = useState(0);
+  const [editDefMembers, setEditDefMembers] = useState<{ professor_id: number; role: string }[]>([]);
+  const [savingEditDef, setSavingEditDef] = useState(false);
+  const [editDefError, setEditDefError] = useState<string | null>(null);
+
   const rubricLevelRef = useRef<'M2' | 'L3'>('M2');
   const calendarLevelRef = useRef<'M2' | 'L3'>('M2');
 
@@ -160,7 +215,7 @@ export const AdminDashboard: React.FC = () => {
     if (!silent) setLoading(true);
     try {
       const [
-        anRes, stRes, prRes, pjRes, rqRes, rmRes, slRes, cfRes,
+        anRes, stRes, prRes, pjRes, tpRes, rqRes, rmRes, slRes, cfRes,
         scRes, jcRes, jbRes, wtRes, rubRes, evAllRes, acadRes,
         auditRes, gradeAuditRes, teamsRes, calRes, docsRes, phasesRes, adminsRes,
       ] = await Promise.all([
@@ -168,6 +223,7 @@ export const AdminDashboard: React.FC = () => {
         api.get('/users/students?limit=500'),
         api.get('/users/professors?limit=500'),
         api.get<ProjectItem[]>('/projects'),
+        api.get<ProjectTopicItem[]>('/topics?only_open=false'),
         api.get('/supervision-requests'),
         api.get('/scheduling/rooms'),
         api.get('/scheduling/slots'),
@@ -217,6 +273,7 @@ export const AdminDashboard: React.FC = () => {
       setProfessors(prRes.data.items || []);
       setProfessorsTotal(Number(prRes.data.total ?? (prRes.data.items || []).length));
       setProjects(pjRes.data);
+      setAdminTopics(tpRes.data || []);
       setRequests(rqRes.data);
       setRooms(rmRes.data);
       setSlots(slRes.data);
@@ -305,19 +362,54 @@ export const AdminDashboard: React.FC = () => {
     finally { setSolving(false); }
   };
 
+  const askConfirm = (
+    title: string,
+    message: string,
+    confirmLabel: string,
+    onConfirm: () => Promise<void>,
+    variant: 'danger' | 'primary' = 'danger'
+  ) => {
+    setConfirmState({ title, message, confirmLabel, variant, onConfirm });
+  };
+
+  const runConfirmedAction = async () => {
+    if (!confirmState) return;
+    setConfirmBusy(true);
+    try {
+      await confirmState.onConfirm();
+      setConfirmState(null);
+    } finally {
+      setConfirmBusy(false);
+    }
+  };
+
   const handleToggleRoom = async (roomId: number) => {
     try { await api.patch(`/scheduling/rooms/${roomId}/toggle`); setBanner({ type: 'info', message: 'Statut de la salle mis à jour.' }); await loadAll(true); }
     catch (err) { setBanner({ type: 'error', message: extractErrorMessage(err) }); }
   };
 
-  const handleDeleteRoom = async (roomId: number) => {
-    try { await api.delete(`/scheduling/rooms/${roomId}`); setBanner({ type: 'info', message: 'Salle supprimée.' }); await loadAll(true); }
-    catch (err) { setBanner({ type: 'error', message: extractErrorMessage(err) }); }
+  const handleDeleteRoom = (roomId: number) => {
+    askConfirm(
+      'Supprimer cette salle',
+      'Voulez-vous vraiment supprimer cette salle de soutenance ? Cette action est irréversible.',
+      'Supprimer la salle',
+      async () => {
+        try { await api.delete(`/scheduling/rooms/${roomId}`); setBanner({ type: 'info', message: 'Salle supprimée.' }); await loadAll(true); }
+        catch (err) { setBanner({ type: 'error', message: extractErrorMessage(err) }); }
+      }
+    );
   };
 
-  const handleDeleteSlot = async (slotId: number) => {
-    try { await api.delete(`/scheduling/slots/${slotId}`); setBanner({ type: 'info', message: 'Créneau supprimé.' }); await loadAll(true); }
-    catch (err) { setBanner({ type: 'error', message: extractErrorMessage(err) }); }
+  const handleDeleteSlot = (slotId: number) => {
+    askConfirm(
+      'Supprimer ce créneau',
+      'Voulez-vous vraiment supprimer ce créneau horaire ? Cette action est irréversible.',
+      'Supprimer le créneau',
+      async () => {
+        try { await api.delete(`/scheduling/slots/${slotId}`); setBanner({ type: 'info', message: 'Créneau supprimé.' }); await loadAll(true); }
+        catch (err) { setBanner({ type: 'error', message: extractErrorMessage(err) }); }
+      }
+    );
   };
 
   const handleAddRoom = async (e: React.FormEvent) => {
@@ -345,9 +437,50 @@ export const AdminDashboard: React.FC = () => {
     catch (err) { setBanner({ type: 'error', message: extractErrorMessage(err) }); }
   };
 
-  const handleDeleteConflict = async (id: number) => {
-    try { await api.delete(`/scheduling/conflicts/${id}`); setBanner({ type: 'info', message: "Restriction supprimée." }); await loadAll(true); }
-    catch (err) { setBanner({ type: 'error', message: extractErrorMessage(err) }); }
+  const handleDeleteConflict = (id: number) => {
+    askConfirm(
+      'Supprimer cette restriction',
+      "Voulez-vous vraiment supprimer cette restriction de conflit d'intérêt ?",
+      'Supprimer',
+      async () => {
+        try { await api.delete(`/scheduling/conflicts/${id}`); setBanner({ type: 'info', message: "Restriction supprimée." }); await loadAll(true); }
+        catch (err) { setBanner({ type: 'error', message: extractErrorMessage(err) }); }
+      }
+    );
+  };
+
+  const handleOpenEditDefense = (d: any) => {
+    setEditDefenseTarget(d);
+    setEditDefRoomId(Number(d.room_id || rooms[0]?.id || 0));
+    setEditDefSlotId(Number(d.slot_id || slots[0]?.id || 0));
+    setEditDefMembers(
+      (d.jury_members || []).map((m: any) => ({
+        professor_id: Number(m.professor_id),
+        role: String(m.role || 'EXAMINER'),
+      }))
+    );
+    setEditDefError(null);
+  };
+
+  const handleSaveEditDefense = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editDefenseTarget) return;
+    setSavingEditDef(true);
+    setEditDefError(null);
+    try {
+      await api.put(`/jury/projects/${editDefenseTarget.project_id}`, {
+        room_id: Number(editDefRoomId),
+        defense_slot_id: Number(editDefSlotId),
+        jury_members: editDefMembers.map((m) => ({ professor_id: Number(m.professor_id), role: m.role })),
+      });
+      setEditDefenseTarget(null);
+      setBanner({ type: 'success', message: `Jury et créneau mis à jour pour « ${editDefenseTarget.project_title} ».` });
+      await loadAll(true);
+    } catch (err) {
+      setEditDefError(extractErrorMessage(err));
+    } finally {
+      setSavingEditDef(false);
+    }
   };
 
   const handleMarkAllSupervisedEligible = async () => {
@@ -360,14 +493,119 @@ export const AdminDashboard: React.FC = () => {
     catch (err) { setBanner({ type: 'error', message: extractErrorMessage(err) }); }
   };
 
-  const handleArchiveProject = async (p: ProjectItem) => {
-    try { await api.post(`/projects/${p.id}/archive`); setBanner({ type: 'success', message: `Projet « ${p.title} » archivé.` }); await loadAll(true); }
-    catch (err) { setBanner({ type: 'error', message: extractErrorMessage(err) }); }
+  const handleArchiveProject = (p: ProjectItem) => {
+    askConfirm(
+      'Archiver le projet PFE',
+      `Voulez-vous archiver définitivement « ${p.title} » ?`,
+      'Archiver',
+      async () => {
+        try { await api.post(`/projects/${p.id}/archive`); setBanner({ type: 'success', message: `Projet « ${p.title} » archivé.` }); await loadAll(true); }
+        catch (err) { setBanner({ type: 'error', message: extractErrorMessage(err) }); }
+      },
+      'primary'
+    );
   };
 
-  const handleAdminRemoveMember = async (teamId: number, studentId: number) => {
-    try { await api.delete(`/teams/admin/${teamId}/members/${studentId}`); setBanner({ type: 'info', message: 'Membre retiré du groupe.' }); await loadAll(true); }
-    catch (err) { setBanner({ type: 'error', message: extractErrorMessage(err) }); }
+  const handleOpenEditProject = (p: ProjectItem) => {
+    setEditProjectTarget(p);
+    setEditProjTitle(p.title || '');
+    setEditProjDesc(p.description || '');
+    setEditProjDomain(p.domain || '');
+    setEditProjSubdomain(p.subdomain || '');
+    setEditProjSkills((p.extracted_skills || []).join(', '));
+    setEditProjTechs((p.preferred_technologies || []).join(', '));
+    setEditProjResearch((p.research_interests || []).join(', '));
+    setEditProjVis(p.visibility === 'PRIVATE' ? 'PRIVATE' : 'PUBLIC');
+    setEditProjError(null);
+  };
+
+  const handleSaveEditProject = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editProjectTarget) return;
+    setSavingEditProj(true);
+    setEditProjError(null);
+    const csv = (v: string) => v.split(',').map((s) => s.trim()).filter(Boolean);
+    try {
+      await api.put(`/projects/${editProjectTarget.id}`, {
+        title: editProjTitle.trim(),
+        description: editProjDesc.trim(),
+        domain: editProjDomain.trim(),
+        subdomain: editProjSubdomain.trim() || null,
+        extracted_skills: csv(editProjSkills),
+        preferred_technologies: csv(editProjTechs),
+        research_interests: csv(editProjResearch),
+        visibility: editProjVis,
+      });
+      setEditProjectTarget(null);
+      setBanner({ type: 'success', message: 'Projet PFE mis à jour.' });
+      await loadAll(true);
+    } catch (err) {
+      setEditProjError(extractErrorMessage(err));
+    } finally {
+      setSavingEditProj(false);
+    }
+  };
+
+  const handleOpenEditTopic = (tp: ProjectTopicItem) => {
+    setEditTopicTarget(tp);
+    setEditTopicTitle(tp.title || '');
+    setEditTopicDesc(tp.description || '');
+    setEditTopicDomain(tp.domain || '');
+    setEditTopicSkills((tp.required_skills || []).join(', '));
+    setEditTopicTechs((tp.required_technologies || []).join(', '));
+    setEditTopicStatus((tp.status as 'OPEN' | 'FILLED' | 'CLOSED') || 'OPEN');
+    setEditTopicCap(Number(tp.available_capacity ?? 1));
+    setEditTopicError(null);
+  };
+
+  const handleSaveEditTopic = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editTopicTarget) return;
+    setSavingEditTopic(true);
+    setEditTopicError(null);
+    const csv = (v: string) => v.split(',').map((s) => s.trim()).filter(Boolean);
+    try {
+      await api.put(`/topics/${editTopicTarget.id}`, {
+        title: editTopicTitle.trim(),
+        description: editTopicDesc.trim(),
+        domain: editTopicDomain.trim(),
+        required_skills: csv(editTopicSkills),
+        required_technologies: csv(editTopicTechs),
+        status: editTopicStatus,
+        available_capacity: Number(editTopicCap),
+      });
+      setEditTopicTarget(null);
+      setBanner({ type: 'success', message: 'Sujet PFE mis à jour.' });
+      await loadAll(true);
+    } catch (err) {
+      setEditTopicError(extractErrorMessage(err));
+    } finally {
+      setSavingEditTopic(false);
+    }
+  };
+
+  const handleDeleteTopic = (tp: ProjectTopicItem) => {
+    askConfirm(
+      'Supprimer ce sujet PFE',
+      `Voulez-vous vraiment supprimer le sujet « ${tp.title} » du catalogue ?`,
+      'Supprimer le sujet',
+      async () => {
+        try { await api.delete(`/topics/${tp.id}`); setBanner({ type: 'info', message: `Sujet « ${tp.title} » supprimé.` }); await loadAll(true); }
+        catch (err) { setBanner({ type: 'error', message: extractErrorMessage(err) }); }
+      }
+    );
+  };
+
+  const handleAdminRemoveMember = (teamId: number, studentId: number) => {
+    askConfirm(
+      'Retirer un membre du groupe',
+      'Voulez-vous retirer cet étudiant du groupe PFE ?',
+      'Retirer',
+      async () => {
+        try { await api.delete(`/teams/admin/${teamId}/members/${studentId}`); setBanner({ type: 'info', message: 'Membre retiré du groupe.' }); await loadAll(true); }
+        catch (err) { setBanner({ type: 'error', message: extractErrorMessage(err) }); }
+      }
+    );
   };
 
   const handleAdminAddMember = async (teamId: number) => {
@@ -439,9 +677,39 @@ export const AdminDashboard: React.FC = () => {
     catch (err) { setBanner({ type: 'error', message: extractErrorMessage(err) }); }
   };
 
-  const handleApproveResult = async (projectId: number) => {
-    try { const res = await api.post(`/evaluations/projects/${projectId}/approve`); setBanner({ type: 'success', message: `Résultat approuvé : ${res.data.final_score.toFixed(2)}/20 (${res.data.mention}).` }); await loadAll(true); }
-    catch (err) { setBanner({ type: 'error', message: extractErrorMessage(err) }); }
+  const handleApproveResult = (projectId: number) => {
+    askConfirm(
+      'Approuver et publier la note',
+      'La note officielle sera immédiatement publiée et notifiée aux étudiants concernés.',
+      'Approuver & Publier',
+      async () => {
+        try { const res = await api.post(`/evaluations/projects/${projectId}/approve`); setBanner({ type: 'success', message: `Résultat approuvé : ${res.data.final_score.toFixed(2)}/20 (${res.data.mention}).` }); await loadAll(true); }
+        catch (err) { setBanner({ type: 'error', message: extractErrorMessage(err) }); }
+      },
+      'primary'
+    );
+  };
+
+  const handleApproveAllResults = () => {
+    const pendingCount = allEvaluations.filter((e) => e.final_score !== null && e.result_status !== 'APPROVED').length;
+    askConfirm(
+      `Approuver toutes les notes (${pendingCount})`,
+      `Voulez-vous approuver et publier officiellement les ${pendingCount} résultat(s) en attente aux étudiants ?`,
+      'Approuver tout',
+      async () => {
+        setApprovingAll(true);
+        try {
+          const res = await api.post('/evaluations/approve-all');
+          setBanner({ type: 'success', message: `${res.data.approved_count} résultat(s) approuvé(s) et publié(s).` });
+          await loadAll(true);
+        } catch (err) {
+          setBanner({ type: 'error', message: extractErrorMessage(err) });
+        } finally {
+          setApprovingAll(false);
+        }
+      },
+      'primary'
+    );
   };
 
   const handleSavePvGrade = async (e: React.FormEvent) => {
@@ -503,9 +771,48 @@ export const AdminDashboard: React.FC = () => {
     finally { setCreatingAdminUser(false); }
   };
 
-  const handleToggleAdminActive = async (adminId: number) => {
-    try { await api.patch(`/users/admins/${adminId}/toggle-active`); setBanner({ type: 'info', message: 'Statut mis à jour.' }); await loadAll(true); }
-    catch (err) { setBanner({ type: 'error', message: extractErrorMessage(err) }); }
+  const handleToggleAdminActive = (adminId: number) => {
+    askConfirm(
+      'Modifier le statut du compte administrateur',
+      'Voulez-vous activer ou désactiver ce compte administrateur ?',
+      'Confirmer',
+      async () => {
+        try { await api.patch(`/users/admins/${adminId}/toggle-active`); setBanner({ type: 'info', message: 'Statut mis à jour.' }); await loadAll(true); }
+        catch (err) { setBanner({ type: 'error', message: extractErrorMessage(err) }); }
+      },
+      'primary'
+    );
+  };
+
+  const handleOpenEditProfCapacity = (prof: any) => {
+    setCapModalProf(prof);
+    setCapMaxSup(Number(prof.maximum_supervision_capacity ?? 4));
+    setCapMaxJury(Number(prof.maximum_jury_capacity ?? 6));
+    setCapAvail(Boolean(prof.availability));
+    setCapJuryElig(Boolean(prof.is_jury_eligible));
+    setCapModalError(null);
+  };
+
+  const handleSaveProfCapacity = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!capModalProf) return;
+    setSavingCap(true);
+    setCapModalError(null);
+    try {
+      await api.patch(`/users/professors/${capModalProf.id}/capacity`, {
+        maximum_supervision_capacity: Number(capMaxSup),
+        maximum_jury_capacity: Number(capMaxJury),
+        availability: capAvail,
+        is_jury_eligible: capJuryElig,
+      });
+      setCapModalProf(null);
+      setBanner({ type: 'success', message: `Capacités mises à jour pour ${capModalProf.full_name}.` });
+      await loadAll(true);
+    } catch (err) {
+      setCapModalError(extractErrorMessage(err));
+    } finally {
+      setSavingCap(false);
+    }
   };
 
   const handleDownloadCsv = async (path: string, filename: string) => {
@@ -545,9 +852,16 @@ export const AdminDashboard: React.FC = () => {
     catch (err) { setBanner({ type: 'error', message: extractErrorMessage(err) }); }
   };
 
-  const handleDeleteDeptDoc = async (docId: number) => {
-    try { await api.delete(`/documents/${docId}`); setBanner({ type: 'info', message: 'Document supprimé.' }); await loadAll(true); }
-    catch (err) { setBanner({ type: 'error', message: extractErrorMessage(err) }); }
+  const handleDeleteDeptDoc = (docId: number) => {
+    askConfirm(
+      'Supprimer ce document officiel',
+      'Voulez-vous vraiment supprimer ce document du département ?',
+      'Supprimer',
+      async () => {
+        try { await api.delete(`/documents/${docId}`); setBanner({ type: 'info', message: 'Document supprimé.' }); await loadAll(true); }
+        catch (err) { setBanner({ type: 'error', message: extractErrorMessage(err) }); }
+      }
+    );
   };
 
   const handleOpenGroupsTopicsImport = () => {
@@ -573,7 +887,7 @@ export const AdminDashboard: React.FC = () => {
       { id: 'jury', label: 'Jurys & Planification', icon: <Calendar className="h-4 w-4" />, badge: schedule?.scheduled_count || 0 },
     ]},
     { section: 'ÉVALUATION', items: [
-      { id: 'evaluations', label: 'Notes & Résultats', icon: <Award className="h-4 w-4" />, badge: allEvaluations.filter((e) => e.result_status === 'DRAFT').length },
+      { id: 'evaluations', label: 'Notes & Résultats', icon: <Award className="h-4 w-4" />, badge: allEvaluations.filter((e) => e.final_score !== null && e.result_status !== 'APPROVED').length },
     ]},
     { section: 'CONFIGURATION', items: [
       { id: 'settings', label: 'Paramètres Académiques', icon: <Settings className="h-4 w-4" /> },
@@ -647,6 +961,7 @@ export const AdminDashboard: React.FC = () => {
               onNewAdminPasswordChange={setNewAdminPassword}
               onCreateAdmin={handleCreateAdminUser}
               onToggleAdminActive={handleToggleAdminActive}
+              onEditProfessorCapacity={handleOpenEditProfCapacity}
               onDownloadCsv={handleDownloadCsv}
             />
           )}
@@ -654,6 +969,7 @@ export const AdminDashboard: React.FC = () => {
           {activeTab === 'projects' && (
             <ProjectsTab
               projects={projects}
+              topics={adminTopics}
               requests={requests}
               adminTeams={adminTeams}
               students={students}
@@ -667,6 +983,9 @@ export const AdminDashboard: React.FC = () => {
               onShowAllRequests={() => setShowAllAdminRequests((v) => !v)}
               onToggleDefense={handleToggleProjectDefense}
               onArchiveProject={handleArchiveProject}
+              onEditProject={handleOpenEditProject}
+              onEditTopic={handleOpenEditTopic}
+              onDeleteTopic={handleDeleteTopic}
               onRemoveMember={handleAdminRemoveMember}
               onAddMember={handleAdminAddMember}
               onTeamStudentSelect={(teamId, studentId) => setTeamAddStudentByTeam((prev) => ({ ...prev, [teamId]: studentId }))}
@@ -716,7 +1035,16 @@ export const AdminDashboard: React.FC = () => {
               onTimeLimitChange={setTimeLimitSec}
               onSaveJuryConfig={handleSaveJuryConfig}
               onRunSolver={() => handleRunSolver(false)}
-              onPublishSchedule={() => handleRunSolver(true)}
+              onPublishSchedule={() =>
+                askConfirm(
+                  'Publier le planning des soutenances',
+                  'Cette opération remplace le planning enregistré et notifie les jurys et étudiants.',
+                  'Publier le planning',
+                  async () => { await handleRunSolver(true); },
+                  'primary'
+                )
+              }
+              onEditDefenseSchedule={handleOpenEditDefense}
               onAddRoom={handleAddRoom}
               onToggleRoom={handleToggleRoom}
               onDeleteRoom={handleDeleteRoom}
@@ -776,10 +1104,12 @@ export const AdminDashboard: React.FC = () => {
               rubricCriteria={rubricCriteria}
               rubricLevel={rubricLevel}
               gradeAuditLogs={gradeAuditLogs}
+              approvingAll={approvingAll}
               onSwitchRubricLevel={handleSwitchRubricLevel}
               onRubricChange={setRubricCriteria}
               onSaveRubric={handleSaveRubric}
               onApproveResult={handleApproveResult}
+              onApproveAllResults={handleApproveAllResults}
               onOpenPvGradeModal={(ev) => {
                 setPvGradeModalTarget({ project_id: ev.project_id, project_title: ev.project_title, current_score: ev.final_score });
                 setPvScore(ev.final_score !== null ? String(ev.final_score) : '14.5');
@@ -969,11 +1299,269 @@ export const AdminDashboard: React.FC = () => {
             Approuver et publier immédiatement aux étudiants
           </label>
           <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="secondary" onClick={() => setPvGradeModalTarget(null)}>Annuler</Button>
+            <Button type="button" variant="secondary" onClick={() => { setPvGradeModalTarget(null); setPvGradeModalError(null); }}>Annuler</Button>
             <Button type="submit" disabled={savingPvGrade}>{savingPvGrade ? 'Enregistrement...' : 'Enregistrer la note PV'}</Button>
           </div>
         </form>
       </Modal>
+
+      {/* Modal: Capacités & Éligibilité Enseignant */}
+      <Modal
+        open={Boolean(capModalProf)}
+        onClose={() => { setCapModalProf(null); setCapModalError(null); }}
+        title={`Capacités — ${capModalProf?.full_name || ''}`}
+        maxWidth="max-w-md"
+      >
+        <form onSubmit={handleSaveProfCapacity} className="space-y-3.5">
+          {capModalError && (
+            <AlertBanner type="error" message={capModalError} onDismiss={() => setCapModalError(null)} />
+          )}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="label-field">Capacité max encadrement *</label>
+              <input
+                type="number"
+                required
+                min={capModalProf?.current_supervision_count || 0}
+                max={20}
+                value={capMaxSup}
+                onChange={(e) => setCapMaxSup(Number(e.target.value))}
+                className="input-field"
+              />
+            </div>
+            <div>
+              <label className="label-field">Capacité max jury *</label>
+              <input
+                type="number"
+                required
+                min={0}
+                max={30}
+                value={capMaxJury}
+                onChange={(e) => setCapMaxJury(Number(e.target.value))}
+                className="input-field"
+              />
+            </div>
+          </div>
+          <label className="flex items-center gap-2 text-xs font-medium text-[#223247] cursor-pointer">
+            <input type="checkbox" checked={capAvail} onChange={(e) => setCapAvail(e.target.checked)} className="h-4 w-4 accent-[#0D6EFD]" />
+            Disponible pour de nouveaux encadrements
+          </label>
+          <label className="flex items-center gap-2 text-xs font-medium text-[#223247] cursor-pointer">
+            <input type="checkbox" checked={capJuryElig} onChange={(e) => setCapJuryElig(e.target.checked)} className="h-4 w-4 accent-[#0D6EFD]" />
+            Éligible aux jurys de soutenance
+          </label>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="secondary" onClick={() => setCapModalProf(null)}>Annuler</Button>
+            <Button type="submit" disabled={savingCap}>{savingCap ? 'Enregistrement...' : 'Enregistrer'}</Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Modal: Modifier Projet PFE */}
+      <Modal
+        open={Boolean(editProjectTarget)}
+        onClose={() => { setEditProjectTarget(null); setEditProjError(null); }}
+        title={`Modifier le projet — ${editProjectTarget?.title || ''}`}
+      >
+        <form onSubmit={handleSaveEditProject} className="space-y-3.5">
+          {editProjError && (
+            <AlertBanner type="error" message={editProjError} onDismiss={() => setEditProjError(null)} />
+          )}
+          <div>
+            <label className="label-field">Titre *</label>
+            <input required minLength={5} maxLength={220} value={editProjTitle} onChange={(e) => setEditProjTitle(e.target.value)} className="input-field" />
+          </div>
+          <div>
+            <label className="label-field">Description *</label>
+            <textarea required minLength={15} rows={3} value={editProjDesc} onChange={(e) => setEditProjDesc(e.target.value)} className="input-field" />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="label-field">Domaine</label>
+              <input value={editProjDomain} onChange={(e) => setEditProjDomain(e.target.value)} className="input-field text-xs" />
+            </div>
+            <div>
+              <label className="label-field">Sous-domaine</label>
+              <input value={editProjSubdomain} onChange={(e) => setEditProjSubdomain(e.target.value)} className="input-field text-xs" />
+            </div>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="label-field">Compétences (virgules)</label>
+              <input value={editProjSkills} onChange={(e) => setEditProjSkills(e.target.value)} className="input-field text-xs" />
+            </div>
+            <div>
+              <label className="label-field">Technologies (virgules)</label>
+              <input value={editProjTechs} onChange={(e) => setEditProjTechs(e.target.value)} className="input-field text-xs" />
+            </div>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="label-field">Axes de recherche (virgules)</label>
+              <input value={editProjResearch} onChange={(e) => setEditProjResearch(e.target.value)} className="input-field text-xs" />
+            </div>
+            <div>
+              <label className="label-field">Visibilité</label>
+              <select value={editProjVis} onChange={(e) => setEditProjVis(e.target.value as 'PUBLIC' | 'PRIVATE')} className="input-field text-xs">
+                <option value="PUBLIC">Public</option>
+                <option value="PRIVATE">Privé</option>
+              </select>
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="secondary" onClick={() => setEditProjectTarget(null)}>Annuler</Button>
+            <Button type="submit" disabled={savingEditProj}>{savingEditProj ? 'Enregistrement...' : 'Enregistrer'}</Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Modal: Modifier Sujet du Catalogue */}
+      <Modal
+        open={Boolean(editTopicTarget)}
+        onClose={() => { setEditTopicTarget(null); setEditTopicError(null); }}
+        title={`Modifier le sujet — ${editTopicTarget?.title || ''}`}
+      >
+        <form onSubmit={handleSaveEditTopic} className="space-y-3.5">
+          {editTopicError && (
+            <AlertBanner type="error" message={editTopicError} onDismiss={() => setEditTopicError(null)} />
+          )}
+          <div>
+            <label className="label-field">Titre du sujet *</label>
+            <input required minLength={5} maxLength={220} value={editTopicTitle} onChange={(e) => setEditTopicTitle(e.target.value)} className="input-field" />
+          </div>
+          <div>
+            <label className="label-field">Description *</label>
+            <textarea required minLength={15} rows={3} value={editTopicDesc} onChange={(e) => setEditTopicDesc(e.target.value)} className="input-field" />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div>
+              <label className="label-field">Domaine *</label>
+              <input required value={editTopicDomain} onChange={(e) => setEditTopicDomain(e.target.value)} className="input-field text-xs" />
+            </div>
+            <div>
+              <label className="label-field">Statut</label>
+              <select value={editTopicStatus} onChange={(e) => setEditTopicStatus(e.target.value as 'OPEN' | 'FILLED' | 'CLOSED')} className="input-field text-xs">
+                <option value="OPEN">Ouvert</option>
+                <option value="FILLED">Pourvu</option>
+                <option value="CLOSED">Clôturé</option>
+              </select>
+            </div>
+            <div>
+              <label className="label-field">Capacité disponible</label>
+              <input type="number" min={0} max={6} value={editTopicCap} onChange={(e) => setEditTopicCap(Number(e.target.value))} className="input-field text-xs" />
+            </div>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="label-field">Compétences requises (virgules)</label>
+              <input value={editTopicSkills} onChange={(e) => setEditTopicSkills(e.target.value)} className="input-field text-xs" />
+            </div>
+            <div>
+              <label className="label-field">Technologies (virgules)</label>
+              <input value={editTopicTechs} onChange={(e) => setEditTopicTechs(e.target.value)} className="input-field text-xs" />
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="secondary" onClick={() => setEditTopicTarget(null)}>Annuler</Button>
+            <Button type="submit" disabled={savingEditTopic}>{savingEditTopic ? 'Enregistrement...' : 'Enregistrer'}</Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Modal: Ajustement Manuel Jury & Créneau */}
+      <Modal
+        open={Boolean(editDefenseTarget)}
+        onClose={() => { setEditDefenseTarget(null); setEditDefError(null); }}
+        title={`Modifier jury / créneau — ${editDefenseTarget?.project_title || ''}`}
+      >
+        <form onSubmit={handleSaveEditDefense} className="space-y-3.5">
+          {editDefError && (
+            <AlertBanner type="error" message={editDefError} onDismiss={() => setEditDefError(null)} />
+          )}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="label-field">Salle *</label>
+              <select value={editDefRoomId} onChange={(e) => setEditDefRoomId(Number(e.target.value))} className="input-field text-xs">
+                {rooms.filter((r) => r.is_active).map((r) => (
+                  <option key={r.id} value={r.id}>{r.name} ({r.capacity} pl.)</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="label-field">Créneau horaire *</label>
+              <select value={editDefSlotId} onChange={(e) => setEditDefSlotId(Number(e.target.value))} className="input-field text-xs">
+                {slots.map((sl) => (
+                  <option key={sl.id} value={sl.id}>{sl.date} · {sl.start_time}–{sl.end_time} ({sl.label})</option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <label className="label-field mb-0">Membres du jury *</label>
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={() => setEditDefMembers((prev) => [...prev, { professor_id: professors[0]?.id || 0, role: 'EXAMINER' }])}
+              >
+                + Membre
+              </Button>
+            </div>
+            {editDefMembers.map((m, idx) => (
+              <div key={idx} className="grid grid-cols-12 items-center gap-2">
+                <select
+                  value={m.role}
+                  onChange={(e) => setEditDefMembers((prev) => prev.map((it, i) => (i === idx ? { ...it, role: e.target.value } : it)))}
+                  className="input-field col-span-4 text-xs"
+                >
+                  <option value="PRESIDENT">Président</option>
+                  <option value="EXAMINER">Examinateur</option>
+                  <option value="RAPPORTEUR">Rapporteur</option>
+                </select>
+                <select
+                  value={m.professor_id}
+                  onChange={(e) => setEditDefMembers((prev) => prev.map((it, i) => (i === idx ? { ...it, professor_id: Number(e.target.value) } : it)))}
+                  className="input-field col-span-6 text-xs"
+                >
+                  {professors.filter((p) => p.is_jury_eligible).map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.full_name} ({p.current_jury_count}/{p.maximum_jury_capacity})
+                    </option>
+                  ))}
+                </select>
+                <div className="col-span-2 text-right">
+                  {editDefMembers.length > 1 && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => setEditDefMembers((prev) => prev.filter((_, i) => i !== idx))}
+                    >
+                      Retirer
+                    </Button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="secondary" onClick={() => setEditDefenseTarget(null)}>Annuler</Button>
+            <Button type="submit" disabled={savingEditDef}>{savingEditDef ? 'Validation...' : 'Enregistrer le jury'}</Button>
+          </div>
+        </form>
+      </Modal>
+
+      <ConfirmModal
+        open={Boolean(confirmState)}
+        title={confirmState?.title || ''}
+        message={confirmState?.message || ''}
+        confirmLabel={confirmState?.confirmLabel}
+        variant={confirmState?.variant}
+        loading={confirmBusy}
+        onConfirm={runConfirmedAction}
+        onCancel={() => { if (!confirmBusy) setConfirmState(null); }}
+      />
     </AppShell>
   );
 };

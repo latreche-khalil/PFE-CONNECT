@@ -283,6 +283,42 @@ export const DashboardSkeleton: React.FC = () => (
   </div>
 );
 
+export const ConfirmModal: React.FC<{
+  open: boolean;
+  title: string;
+  message: string;
+  confirmLabel?: string;
+  cancelLabel?: string;
+  variant?: 'danger' | 'primary';
+  loading?: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}> = ({
+  open,
+  title,
+  message,
+  confirmLabel = 'Confirmer',
+  cancelLabel = 'Annuler',
+  variant = 'danger',
+  loading = false,
+  onConfirm,
+  onCancel,
+}) => (
+  <Modal open={open} onClose={onCancel} title={title} maxWidth="max-w-md">
+    <div className="space-y-4">
+      <p className="text-xs leading-relaxed text-[#223247]">{message}</p>
+      <div className="flex justify-end gap-2 pt-1">
+        <Button type="button" variant="secondary" size="sm" disabled={loading} onClick={onCancel}>
+          {cancelLabel}
+        </Button>
+        <Button type="button" variant={variant} size="sm" disabled={loading} onClick={onConfirm}>
+          {loading ? 'Traitement...' : confirmLabel}
+        </Button>
+      </div>
+    </div>
+  </Modal>
+);
+
 export const UniversityLogo: React.FC<{
   size?: 'sm' | 'nav' | 'md';
   variant?: 'circle' | 'rounded';

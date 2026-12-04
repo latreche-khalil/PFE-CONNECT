@@ -1,5 +1,5 @@
 import React from 'react';
-import { Download } from 'lucide-react';
+import { CheckCircle2, Download } from 'lucide-react';
 import { Badge, Button, Card, EmptyState, statusBadgeVariant } from '../../../components/ui';
 import { t } from '../../../i18n/fr';
 import { cleanDisplayName } from '../../../utils/format';
@@ -9,10 +9,12 @@ interface Props {
   rubricCriteria: { key: string; label: string; weight: number }[];
   rubricLevel: 'M2' | 'L3';
   gradeAuditLogs: any[];
+  approvingAll?: boolean;
   onSwitchRubricLevel: (lvl: 'M2' | 'L3') => void;
   onRubricChange: (criteria: { key: string; label: string; weight: number }[]) => void;
   onSaveRubric: (e: React.FormEvent) => void;
   onApproveResult: (projectId: number) => void;
+  onApproveAllResults: () => void;
   onOpenPvGradeModal: (ev: any) => void;
   onDownloadCsv: (path: string, filename: string) => void;
 }
@@ -22,14 +24,19 @@ export const EvaluationsTab: React.FC<Props> = ({
   rubricCriteria,
   rubricLevel,
   gradeAuditLogs,
+  approvingAll = false,
   onSwitchRubricLevel,
   onRubricChange,
   onSaveRubric,
   onApproveResult,
+  onApproveAllResults,
   onOpenPvGradeModal,
   onDownloadCsv,
 }) => {
   const totalWeight = rubricCriteria.reduce((acc, c) => acc + Number(c.weight || 0), 0);
+  const pendingApprovalCount = allEvaluations.filter(
+    (e) => e.final_score !== null && e.result_status !== 'APPROVED'
+  ).length;
 
   return (
     <div className="space-y-5">
@@ -87,12 +94,20 @@ export const EvaluationsTab: React.FC<Props> = ({
       <Card
         title={`Évaluations & Validation (${allEvaluations.length})`}
         actions={
-          <Button
-            size="sm" variant="secondary"
-            onClick={() => onDownloadCsv('/reporting/grades.xlsx', 'pv_notes_soutenances_pfe.xlsx')}
-          >
-            <Download className="h-3.5 w-3.5" /> Exporter PV Notes
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {pendingApprovalCount > 0 && (
+              <Button size="sm" disabled={approvingAll} onClick={onApproveAllResults}>
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                {approvingAll ? 'Validation...' : `Approuver tout (${pendingApprovalCount})`}
+              </Button>
+            )}
+            <Button
+              size="sm" variant="secondary"
+              onClick={() => onDownloadCsv('/reporting/grades.xlsx', 'pv_notes_soutenances_pfe.xlsx')}
+            >
+              <Download className="h-3.5 w-3.5" /> Exporter PV Notes
+            </Button>
+          </div>
         }
       >
         {allEvaluations.length === 0 ? (

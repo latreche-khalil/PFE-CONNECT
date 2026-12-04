@@ -5,7 +5,7 @@ import {
 } from 'recharts';
 import {
   AlertTriangle, Calendar, CheckCircle2, Download,
-  Play, Plus, ShieldAlert, Upload,
+  Pencil, Play, Plus, ShieldAlert, Upload,
 } from 'lucide-react';
 import { Badge, Button, Card, EmptyState, statusBadgeVariant } from '../../../components/ui';
 import { t } from '../../../i18n/fr';
@@ -51,6 +51,7 @@ interface Props {
   onSaveJuryConfig: () => void;
   onRunSolver: () => void;
   onPublishSchedule: () => void;
+  onEditDefenseSchedule: (defense: any) => void;
   onAddRoom: (e: React.FormEvent) => void;
   onToggleRoom: (id: number) => void;
   onDeleteRoom: (id: number) => void;
@@ -89,7 +90,7 @@ export const JuryTab: React.FC<Props> = ({
   batchStartDate, batchEndDate, batchDailyStart, batchDailyEnd,
   batchDuration, batchBreak, generatingSlots,
   onLicenceEvalChange, onMasterEvalChange,
-  onExcludeSupChange, onTimeLimitChange, onSaveJuryConfig, onRunSolver, onPublishSchedule,
+  onExcludeSupChange, onTimeLimitChange, onSaveJuryConfig, onRunSolver, onPublishSchedule, onEditDefenseSchedule,
   onAddRoom, onToggleRoom, onDeleteRoom, onAddSlot, onDeleteSlot, onBatchGenerateSlots, onAddConflict, onDeleteConflict,
   onMarkAllEligible, onOpenImport, onDownloadCsv,
   onNewRoomNameChange, onNewRoomCapChange, onNewRoomLocChange,
@@ -299,6 +300,9 @@ export const JuryTab: React.FC<Props> = ({
                       <strong>{d.supervisor_name || '—'}</strong>
                     </div>
                   </div>
+                  <Button size="sm" variant="secondary" onClick={() => onEditDefenseSchedule(d)}>
+                    <Pencil className="h-3.5 w-3.5" /> Modifier jury / créneau
+                  </Button>
                 </div>
                 <div className="mt-3 grid gap-3 md:grid-cols-2">
                   {d.jury_members.map((m) => (

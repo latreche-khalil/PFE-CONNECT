@@ -1,13 +1,14 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Download, ExternalLink, Plus, Upload } from 'lucide-react';
+import { Download, ExternalLink, Pencil, Plus, Trash2, Upload } from 'lucide-react';
 import { Badge, Button, Card, EmptyState, statusBadgeVariant } from '../../../components/ui';
 import { t } from '../../../i18n/fr';
 import { cleanDisplayName } from '../../../utils/format';
-import { CampaignPhasesState, ProjectItem } from '../../../types';
+import { CampaignPhasesState, ProjectItem, ProjectTopicItem } from '../../../types';
 
 interface Props {
   projects: ProjectItem[];
+  topics: ProjectTopicItem[];
   requests: any[];
   adminTeams: any[];
   students: any[];
@@ -21,6 +22,9 @@ interface Props {
   onShowAllRequests: () => void;
   onToggleDefense: (p: ProjectItem) => void;
   onArchiveProject: (p: ProjectItem) => void;
+  onEditProject: (p: ProjectItem) => void;
+  onEditTopic: (tp: ProjectTopicItem) => void;
+  onDeleteTopic: (tp: ProjectTopicItem) => void;
   onRemoveMember: (teamId: number, studentId: number) => void;
   onAddMember: (teamId: number) => void;
   onTeamStudentSelect: (teamId: number, studentId: number) => void;
@@ -31,6 +35,7 @@ interface Props {
 
 export const ProjectsTab: React.FC<Props> = ({
   projects,
+  topics,
   requests,
   adminTeams,
   students,
@@ -44,6 +49,9 @@ export const ProjectsTab: React.FC<Props> = ({
   onShowAllRequests,
   onToggleDefense,
   onArchiveProject,
+  onEditProject,
+  onEditTopic,
+  onDeleteTopic,
   onRemoveMember,
   onAddMember,
   onTeamStudentSelect,
@@ -52,6 +60,17 @@ export const ProjectsTab: React.FC<Props> = ({
   onDownloadCsv,
 }) => {
   const navigate = useNavigate();
+  const [showAllTopics, setShowAllTopics] = useState(false);
+  const [topicSearch, setTopicSearch] = useState('');
+  const filteredTopics = topics.filter((tp) => {
+    const q = topicSearch.trim().toLowerCase();
+    return (
+      !q ||
+      tp.title.toLowerCase().includes(q) ||
+      tp.domain.toLowerCase().includes(q) ||
+      (tp.professor_name || '').toLowerCase().includes(q)
+    );
+  });
   const busyIds = new Set(
     adminTeams.flatMap((tm) => (tm.members || []).map((m: any) => m.student_id))
   );
@@ -135,6 +154,13 @@ export const ProjectsTab: React.FC<Props> = ({
                       <Button
                         size="sm"
                         variant="ghost"
+                        onClick={() => onEditProject(p)}
+                      >
+                        <Pencil className="h-3.5 w-3.5" /> Modifier
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
                         onClick={() => navigate(`/projects/${p.id}`)}
                       >
                         <ExternalLink className="h-3.5 w-3.5" /> Espace projet
@@ -150,6 +176,73 @@ export const ProjectsTab: React.FC<Props> = ({
           <div className="mt-3 flex justify-center border-t border-slate-100 pt-3">
             <Button size="sm" variant="secondary" onClick={onShowAllProjects}>
               {showAllProjects ? 'Afficher moins (4 premiers)' : `Voir tout (${projects.length})`}
+            </Button>
+          </div>
+        )}
+      </Card>
+
+      <Card
+        title={`Catalogue des Sujets Proposés (${filteredTopics.length})`}
+        actions={
+          <input
+            value={topicSearch}
+            onChange={(e) => setTopicSearch(e.target.value)}
+            placeholder="Filtrer sujets (titre, domaine, enseignant)..."
+            className="input-field max-w-xs text-xs"
+          />
+        }
+      >
+        {filteredTopics.length === 0 ? (
+          <EmptyState
+            title="Aucun sujet trouvé"
+            description="Aucun sujet proposé ne correspond au filtre actuel."
+          />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="univ-table-head text-white">
+                  <th className="p-2.5">Sujet</th>
+                  <th className="p-2.5">Domaine</th>
+                  <th className="p-2.5">Enseignant</th>
+                  <th className="p-2.5">Statut</th>
+                  <th className="p-2.5 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200">
+                {(showAllTopics ? filteredTopics : filteredTopics.slice(0, 6)).map((tp) => (
+                  <tr key={tp.id} className="hover:bg-[#F8FAFC]">
+                    <td className="p-2.5 font-semibold text-[#2C4B7C] max-w-xs">
+                      {tp.code ? <span className="mr-1.5 font-mono text-[10px] text-slate-500">[{tp.code}]</span> : null}
+                      {tp.title}
+                    </td>
+                    <td className="p-2.5"><Badge variant="teal">{tp.domain}</Badge></td>
+                    <td className="p-2.5">{cleanDisplayName(tp.professor_name || '')}</td>
+                    <td className="p-2.5">
+                      <Badge variant={tp.status === 'OPEN' ? 'green' : tp.status === 'FILLED' ? 'amber' : 'neutral'}>
+                        {tp.status === 'OPEN' ? 'Ouvert' : tp.status === 'FILLED' ? 'Pourvu' : 'Clôturé'}
+                      </Badge>
+                    </td>
+                    <td className="p-2.5 text-right">
+                      <div className="inline-flex items-center gap-1.5">
+                        <Button size="sm" variant="secondary" onClick={() => onEditTopic(tp)}>
+                          <Pencil className="h-3 w-3" /> Modifier
+                        </Button>
+                        <Button size="sm" variant="ghost" onClick={() => onDeleteTopic(tp)}>
+                          <Trash2 className="h-3 w-3 text-red-600" />
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {filteredTopics.length > 6 && (
+          <div className="mt-3 flex justify-center border-t border-slate-100 pt-3">
+            <Button size="sm" variant="secondary" onClick={() => setShowAllTopics((v) => !v)}>
+              {showAllTopics ? 'Afficher moins (6 premiers)' : `Voir tout (${filteredTopics.length})`}
             </Button>
           </div>
         )}

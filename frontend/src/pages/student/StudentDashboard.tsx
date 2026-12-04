@@ -8,7 +8,7 @@ import {
 import { api, extractErrorMessage } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { AppShell, NavItem } from '../../components/layout/AppShell';
-import { AlertBanner, Badge, Button, DashboardSkeleton, Modal, ToastNotification } from '../../components/ui';
+import { AlertBanner, Badge, Button, ConfirmModal, DashboardSkeleton, Modal, ToastNotification } from '../../components/ui';
 import { PfeCalendarData } from '../../components/CampaignCalendarCard';
 import {
   CampaignPhasesState, MatchingResponse, ProfessorProfile,
@@ -63,6 +63,27 @@ export const StudentDashboard: React.FC = () => {
   const [editSpec, setEditSpec] = useState('');
   const [editSkills, setEditSkills] = useState('');
   const [editResearch, setEditResearch] = useState('');
+
+  // ─── Edit existing project modal & confirm guard ───────────────────────────
+  const [editProjectTarget, setEditProjectTarget] = useState<ProjectItem | null>(null);
+  const [editProjTitle, setEditProjTitle] = useState('');
+  const [editProjDesc, setEditProjDesc] = useState('');
+  const [editProjDomain, setEditProjDomain] = useState('');
+  const [editProjSubdomain, setEditProjSubdomain] = useState('');
+  const [editProjSkills, setEditProjSkills] = useState('');
+  const [editProjTech, setEditProjTech] = useState('');
+  const [editProjResearch, setEditProjResearch] = useState('');
+  const [editProjVisibility, setEditProjVisibility] = useState<'PRIVATE' | 'PUBLIC'>('PRIVATE');
+  const [savingEditProj, setSavingEditProj] = useState(false);
+  const [editProjError, setEditProjError] = useState<string | null>(null);
+  const [confirmAction, setConfirmAction] = useState<{
+    title: string;
+    message: string;
+    confirmLabel?: string;
+    variant?: 'danger' | 'primary';
+    onConfirm: () => Promise<void>;
+  } | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
   const [editBio, setEditBio] = useState('');
   const [editProfileVisibility, setEditProfileVisibility] = useState<'PUBLIC' | 'PRIVATE'>('PUBLIC');
   const [savingProfile, setSavingProfile] = useState(false);
@@ -323,9 +344,62 @@ export const StudentDashboard: React.FC = () => {
     finally { setSendingRequest(false); }
   };
 
+  const openEditProjectModal = (p: ProjectItem) => {
+    setEditProjError(null);
+    setEditProjectTarget(p);
+    setEditProjTitle(p.title);
+    setEditProjDesc(p.description);
+    setEditProjDomain(p.domain || '');
+    setEditProjSubdomain(p.subdomain || '');
+    setEditProjSkills((p.extracted_skills || []).join(', '));
+    setEditProjTech((p.preferred_technologies || []).join(', '));
+    setEditProjResearch((p.research_interests || []).join(', '));
+    setEditProjVisibility(p.visibility || 'PRIVATE');
+  };
+
+  const handleSaveEditProject = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editProjectTarget) return;
+    setSavingEditProj(true);
+    setEditProjError(null);
+    const csv = (v: string) => v.split(',').map((x) => x.trim()).filter(Boolean);
+    try {
+      await api.put(`/projects/${editProjectTarget.id}`, {
+        title: editProjTitle.trim(),
+        description: editProjDesc.trim(),
+        domain: editProjDomain.trim() || undefined,
+        subdomain: editProjSubdomain.trim() || undefined,
+        extracted_skills: csv(editProjSkills),
+        preferred_technologies: csv(editProjTech),
+        research_interests: csv(editProjResearch),
+        visibility: editProjVisibility,
+      });
+      setEditProjectTarget(null);
+      setBanner({ type: 'success', message: 'Projet PFE mis à jour avec succès.' });
+      await loadAll(true);
+    } catch (err) {
+      setEditProjError(extractErrorMessage(err));
+    } finally {
+      setSavingEditProj(false);
+    }
+  };
+
   const handleCancelRequest = async (reqId: number) => {
-    try { await api.post(`/supervision-requests/${reqId}/cancel`); setBanner({ type: 'info', message: "Demande annulée." }); await loadAll(true); }
-    catch (err) { setBanner({ type: 'error', message: extractErrorMessage(err) }); }
+    setConfirmAction({
+      title: "Annuler cette demande d'encadrement ?",
+      message: "Votre demande en attente sera retirée et l'enseignant ne pourra plus l'accepter.",
+      confirmLabel: 'Annuler la demande',
+      variant: 'danger',
+      onConfirm: async () => {
+        try {
+          await api.post(`/supervision-requests/${reqId}/cancel`);
+          setBanner({ type: 'info', message: 'Demande annulée.' });
+          await loadAll(true);
+        } catch (err) {
+          setBanner({ type: 'error', message: extractErrorMessage(err) });
+        }
+      },
+    });
   };
 
   const handleResubmitRequest = async () => {
@@ -397,13 +471,27 @@ export const StudentDashboard: React.FC = () => {
     finally { setInvitingStudentId(null); }
   };
 
-  const handleRespondTeamInvitation = async (invitationId: number, decision: 'ACCEPTED' | 'DECLINED') => {
+  const executeRespondTeamInvitation = async (invitationId: number, decision: 'ACCEPTED' | 'DECLINED') => {
     setBanner(null);
     try {
       await api.post(`/teams/invitations/${invitationId}/respond`, { decision });
       setBanner({ type: decision === 'ACCEPTED' ? 'success' : 'info', message: decision === 'ACCEPTED' ? 'Invitation acceptée ! Vous faites désormais partie de ce groupe PFE.' : 'Invitation déclinée.' });
       await loadAll(true); await refreshNotifications();
     } catch (err) { setBanner({ type: 'error', message: extractErrorMessage(err) }); }
+  };
+
+  const handleRespondTeamInvitation = async (invitationId: number, decision: 'ACCEPTED' | 'DECLINED') => {
+    if (decision === 'ACCEPTED') {
+      setConfirmAction({
+        title: 'Rejoindre définitivement ce groupe PFE ?',
+        message: "Une fois l'invitation acceptée, votre appartenance au groupe est verrouillée et les autres invitations en attente seront annulées.",
+        confirmLabel: 'Accepter et rejoindre',
+        variant: 'primary',
+        onConfirm: () => executeRespondTeamInvitation(invitationId, 'ACCEPTED'),
+      });
+      return;
+    }
+    await executeRespondTeamInvitation(invitationId, decision);
   };
 
   const handleCancelTeamInvitation = async (invitationId: number) => {
@@ -524,6 +612,7 @@ export const StudentDashboard: React.FC = () => {
               onBaseProfMessageChange={setBaseProfMessage}
               onFillMedical={() => { setBaseTopic(null); setTitle("Classification d'images médicales par Deep Learning et IA explicable"); setDescription('Develop a deep learning application for medical image classification using CNN architectures, PyTorch, and explainable AI (Grad-CAM) to assist clinicians in diagnostic interpretation.'); }}
               onFillTrustworthyAi={() => { setBaseTopic(null); setTitle('Trustworthy AI : Audit de biais, robustesse adversariale et apprentissage fédéré'); setDescription("Conception d'un framework Trustworthy AI (IA de confiance) en Python et PyTorch évaluant l'équité algorithmique (fairness), la robustesse adversariale, la confidentialité différentielle (privacy-preserving AI) et l'explicabilité SHAP."); }}
+              onEditProject={openEditProjectModal}
               onNavigate={setActiveTab}
             />
           )}
@@ -1098,6 +1187,142 @@ export const StudentDashboard: React.FC = () => {
           </table>
         </div>
       </Modal>
+
+      {/* Edit Student Project Modal */}
+      <Modal
+        open={Boolean(editProjectTarget)}
+        title="Modifier mon projet PFE"
+        onClose={() => {
+          setEditProjectTarget(null);
+          setEditProjError(null);
+        }}
+        maxWidth="max-w-xl"
+      >
+        <form onSubmit={handleSaveEditProject} className="space-y-3.5">
+          {editProjError && (
+            <AlertBanner
+              type="error"
+              message={editProjError}
+              onDismiss={() => setEditProjError(null)}
+            />
+          )}
+          <div>
+            <label className="label-field">Titre du projet *</label>
+            <input
+              required
+              minLength={5}
+              maxLength={220}
+              value={editProjTitle}
+              onChange={(e) => setEditProjTitle(e.target.value)}
+              className="input-field"
+            />
+          </div>
+          <div>
+            <label className="label-field">Description détaillée *</label>
+            <textarea
+              required
+              minLength={15}
+              rows={4}
+              value={editProjDesc}
+              onChange={(e) => setEditProjDesc(e.target.value)}
+              className="input-field"
+            />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="label-field">Domaine principal</label>
+              <input
+                value={editProjDomain}
+                onChange={(e) => setEditProjDomain(e.target.value)}
+                className="input-field"
+              />
+            </div>
+            <div>
+              <label className="label-field">Sous-domaine</label>
+              <input
+                value={editProjSubdomain}
+                onChange={(e) => setEditProjSubdomain(e.target.value)}
+                className="input-field"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="label-field">Compétences techniques (virgules)</label>
+            <input
+              value={editProjSkills}
+              onChange={(e) => setEditProjSkills(e.target.value)}
+              className="input-field"
+            />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="label-field">Technologies préférées (virgules)</label>
+              <input
+                value={editProjTech}
+                onChange={(e) => setEditProjTech(e.target.value)}
+                className="input-field"
+              />
+            </div>
+            <div>
+              <label className="label-field">Axes de recherche (virgules)</label>
+              <input
+                value={editProjResearch}
+                onChange={(e) => setEditProjResearch(e.target.value)}
+                className="input-field"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="label-field">Visibilité auprès des enseignants</label>
+            <select
+              value={editProjVisibility}
+              onChange={(e) => setEditProjVisibility(e.target.value as 'PRIVATE' | 'PUBLIC')}
+              className="input-field"
+            >
+              <option value="PUBLIC">Public (visible dans la découverte enseignants)</option>
+              <option value="PRIVATE">Privé (visible uniquement sur demande)</option>
+            </select>
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={savingEditProj}
+              onClick={() => {
+                setEditProjectTarget(null);
+                setEditProjError(null);
+              }}
+            >
+              Annuler
+            </Button>
+            <Button type="submit" disabled={savingEditProj}>
+              {savingEditProj ? 'Enregistrement...' : 'Enregistrer les modifications'}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      <ConfirmModal
+        open={Boolean(confirmAction)}
+        title={confirmAction?.title || ''}
+        message={confirmAction?.message || ''}
+        confirmLabel={confirmAction?.confirmLabel}
+        variant={confirmAction?.variant}
+        loading={confirmBusy}
+        onCancel={() => {
+          if (!confirmBusy) setConfirmAction(null);
+        }}
+        onConfirm={async () => {
+          if (!confirmAction) return;
+          setConfirmBusy(true);
+          try {
+            await confirmAction.onConfirm();
+          } finally {
+            setConfirmBusy(false);
+            setConfirmAction(null);
+          }
+        }}
+      />
     </AppShell>
   );
 };

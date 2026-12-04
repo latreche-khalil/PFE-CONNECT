@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight, Download, Plus } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, Plus, SlidersHorizontal } from 'lucide-react';
 import { Badge, Button, Card } from '../../../components/ui';
 
 interface Props {
@@ -20,6 +20,7 @@ interface Props {
   onNewAdminPasswordChange: (v: string) => void;
   onCreateAdmin: (e: React.FormEvent) => void;
   onToggleAdminActive: (id: number) => void;
+  onEditProfessorCapacity: (prof: any) => void;
   onDownloadCsv: (path: string, filename: string) => void;
 }
 
@@ -41,6 +42,7 @@ export const PeopleTab: React.FC<Props> = ({
   onNewAdminPasswordChange,
   onCreateAdmin,
   onToggleAdminActive,
+  onEditProfessorCapacity,
   onDownloadCsv,
 }) => {
   const PAGE_SIZE = 25;
@@ -191,6 +193,7 @@ export const PeopleTab: React.FC<Props> = ({
                 <th className="p-2.5">Encadrement</th>
                 <th className="p-2.5">Jurys</th>
                 <th className="p-2.5">Statut</th>
+                <th className="p-2.5 text-right">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
@@ -214,9 +217,17 @@ export const PeopleTab: React.FC<Props> = ({
                     {p.current_jury_count} / {p.maximum_jury_capacity}
                   </td>
                   <td className="p-2.5">
-                    <Badge variant={p.availability ? 'teal' : 'neutral'}>
-                      {p.availability ? 'Disponible' : 'Indisponible'}
-                    </Badge>
+                    <div className="flex flex-wrap items-center gap-1">
+                      <Badge variant={p.availability ? 'teal' : 'neutral'}>
+                        {p.availability ? 'Disponible' : 'Indisponible'}
+                      </Badge>
+                      {!p.is_jury_eligible && <Badge variant="amber">Hors jury</Badge>}
+                    </div>
+                  </td>
+                  <td className="p-2.5 text-right">
+                    <Button size="sm" variant="secondary" onClick={() => onEditProfessorCapacity(p)}>
+                      <SlidersHorizontal className="h-3 w-3" /> Capacités
+                    </Button>
                   </td>
                 </tr>
               ))}

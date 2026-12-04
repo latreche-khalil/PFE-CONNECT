@@ -26,6 +26,7 @@ import {
   Badge,
   Button,
   Card,
+  ConfirmModal,
   DashboardSkeleton,
   EmptyState,
   Modal,
@@ -57,6 +58,14 @@ export const ProjectWorkspacePage: React.FC = () => {
   const { projectId } = useParams<{ projectId: string }>();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const [confirmAction, setConfirmAction] = useState<{
+    title: string;
+    message: string;
+    confirmLabel?: string;
+    variant?: 'danger' | 'primary';
+    onConfirm: () => Promise<void>;
+  } | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<any | null>(null);
@@ -485,7 +494,19 @@ export const ProjectWorkspacePage: React.FC = () => {
                     </Button>
                   )}
                   {perms.can_archive && proj.status !== 'ARCHIVED' && (
-                    <Button size="sm" variant="secondary" onClick={handleArchiveProject}>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() =>
+                        setConfirmAction({
+                          title: 'Archiver officiellement ce projet PFE ?',
+                          message: `Le projet « ${proj.title} » passera en lecture seule et ses livrables finaux seront archivés.`,
+                          confirmLabel: 'Archiver le projet',
+                          variant: 'danger',
+                          onConfirm: handleArchiveProject,
+                        })
+                      }
+                    >
                       Archiver le projet
                     </Button>
                   )}
@@ -870,7 +891,15 @@ export const ProjectWorkspacePage: React.FC = () => {
                                       )}
                                     </div>
                                     <button
-                                      onClick={() => handleDeleteTask(tk.id)}
+                                      onClick={() =>
+                                        setConfirmAction({
+                                          title: 'Supprimer cette tâche ?',
+                                          message: `La tâche « ${tk.title} » sera retirée du tableau Kanban.`,
+                                          confirmLabel: 'Supprimer',
+                                          variant: 'danger',
+                                          onConfirm: () => handleDeleteTask(tk.id),
+                                        })
+                                      }
                                       className="text-slate-400 hover:text-red-600"
                                       title="Supprimer"
                                     >
@@ -1596,6 +1625,28 @@ export const ProjectWorkspacePage: React.FC = () => {
           </div>
         </div>
       )}
+
+      <ConfirmModal
+        open={Boolean(confirmAction)}
+        title={confirmAction?.title || ''}
+        message={confirmAction?.message || ''}
+        confirmLabel={confirmAction?.confirmLabel}
+        variant={confirmAction?.variant}
+        loading={confirmBusy}
+        onCancel={() => {
+          if (!confirmBusy) setConfirmAction(null);
+        }}
+        onConfirm={async () => {
+          if (!confirmAction) return;
+          setConfirmBusy(true);
+          try {
+            await confirmAction.onConfirm();
+          } finally {
+            setConfirmBusy(false);
+            setConfirmAction(null);
+          }
+        }}
+      />
     </div>
   );
 };

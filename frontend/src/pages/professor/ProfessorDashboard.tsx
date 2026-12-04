@@ -11,8 +11,10 @@ import {
   FolderCheck,
   Inbox,
   LayoutDashboard,
+  Pencil,
   SlidersHorizontal,
   Sparkles,
+  Trash2,
   X,
 } from 'lucide-react';
 import { api, extractErrorMessage } from '../../api/client';
@@ -23,6 +25,7 @@ import {
   Badge,
   Button,
   Card,
+  ConfirmModal,
   DashboardSkeleton,
   EmptyState,
   Modal,
@@ -122,16 +125,43 @@ export const ProfessorDashboard: React.FC = () => {
   const [discoverOnlyRecommended, setDiscoverOnlyRecommended] = useState(false);
 
   // Profile edit fields
+  const [editGrade, setEditGrade] = useState('');
   const [editSpec, setEditSpec] = useState('');
+  const [editDomains, setEditDomains] = useState('');
   const [editSkills, setEditSkills] = useState('');
   const [editLangs, setEditLangs] = useState('');
   const [editFrameworks, setEditFrameworks] = useState('');
   const [editResearch, setEditResearch] = useState('');
+  const [editPrevExp, setEditPrevExp] = useState('');
+  const [editSupHistory, setEditSupHistory] = useState('');
   const [editMaxSup, setEditMaxSup] = useState(4);
   const [editMaxJury, setEditMaxJury] = useState(5);
   const [editAvail, setEditAvail] = useState(true);
   const [savingProfile, setSavingProfile] = useState(false);
   const [togglingSlotId, setTogglingSlotId] = useState<number | null>(null);
+
+  // Edit published topic modal
+  const [editTopicTarget, setEditTopicTarget] = useState<ProjectTopicItem | null>(null);
+  const [editTopicTitle, setEditTopicTitle] = useState('');
+  const [editTopicDesc, setEditTopicDesc] = useState('');
+  const [editTopicDomain, setEditTopicDomain] = useState('');
+  const [editTopicSkills, setEditTopicSkills] = useState('');
+  const [editTopicTech, setEditTopicTech] = useState('');
+  const [editTopicDifficulty, setEditTopicDifficulty] = useState('Intermédiaire');
+  const [editTopicCapacity, setEditTopicCapacity] = useState(1);
+  const [editTopicStatus, setEditTopicStatus] = useState('OPEN');
+  const [savingEditTopic, setSavingEditTopic] = useState(false);
+  const [editTopicError, setEditTopicError] = useState<string | null>(null);
+
+  // Confirm modal for destructive / deliberation actions
+  const [confirmAction, setConfirmAction] = useState<{
+    title: string;
+    message: string;
+    confirmLabel?: string;
+    variant?: 'danger' | 'primary';
+    onConfirm: () => Promise<void>;
+  } | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
 
   const loadAll = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -152,11 +182,15 @@ export const ProfessorDashboard: React.FC = () => {
       if (phasesRes?.data) setCampaignPhases(phasesRes.data);
       const p = profRes.data;
       setProfile(p);
+      setEditGrade(p.academic_grade || '');
       setEditSpec(p.academic_specialization);
+      setEditDomains((p.domains || []).join(', '));
       setEditSkills(p.technical_skills.join(', '));
       setEditLangs(p.programming_languages.join(', '));
       setEditFrameworks(p.frameworks.join(', '));
       setEditResearch(p.research_interests.join(', '));
+      setEditPrevExp(p.previous_experience || '');
+      setEditSupHistory((p.supervision_history || []).join('\n'));
       setEditMaxSup(p.maximum_supervision_capacity);
       setEditMaxJury(p.maximum_jury_capacity);
       setEditAvail(p.availability);
@@ -339,12 +373,20 @@ export const ProfessorDashboard: React.FC = () => {
         .map((x) => x.trim())
         .filter(Boolean);
     try {
+      const historyLines = editSupHistory
+        .split(/\r?\n/)
+        .map((x) => x.trim())
+        .filter(Boolean);
       await api.put('/professors/me', {
+        academic_grade: editGrade.trim() || undefined,
         academic_specialization: editSpec,
+        domains: csv(editDomains),
         technical_skills: csv(editSkills),
         programming_languages: csv(editLangs),
         frameworks: csv(editFrameworks),
         research_interests: csv(editResearch),
+        previous_experience: editPrevExp.trim(),
+        supervision_history: historyLines,
         maximum_supervision_capacity: Number(editMaxSup),
         maximum_jury_capacity: Number(editMaxJury),
         availability: editAvail,
@@ -356,6 +398,68 @@ export const ProfessorDashboard: React.FC = () => {
     } finally {
       setSavingProfile(false);
     }
+  };
+
+  const openEditTopicModal = (tp: ProjectTopicItem) => {
+    setEditTopicError(null);
+    setEditTopicTarget(tp);
+    setEditTopicTitle(tp.title);
+    setEditTopicDesc(tp.description);
+    setEditTopicDomain(tp.domain);
+    setEditTopicSkills((tp.required_skills || []).join(', '));
+    setEditTopicTech((tp.required_technologies || []).join(', '));
+    setEditTopicDifficulty(tp.difficulty_level || 'Intermédiaire');
+    setEditTopicCapacity(tp.available_capacity ?? 1);
+    setEditTopicStatus(tp.status || 'OPEN');
+  };
+
+  const handleSaveEditTopic = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editTopicTarget) return;
+    setSavingEditTopic(true);
+    setEditTopicError(null);
+    const csv = (v: string) =>
+      v
+        .split(',')
+        .map((x) => x.trim())
+        .filter(Boolean);
+    try {
+      await api.put(`/topics/${editTopicTarget.id}`, {
+        title: editTopicTitle.trim(),
+        description: editTopicDesc.trim(),
+        domain: editTopicDomain.trim(),
+        required_skills: csv(editTopicSkills),
+        required_technologies: csv(editTopicTech),
+        difficulty_level: editTopicDifficulty,
+        available_capacity: Number(editTopicCapacity),
+        status: editTopicStatus,
+      });
+      setEditTopicTarget(null);
+      setBanner({ type: 'success', message: 'Sujet PFE mis à jour avec succès.' });
+      await loadAll(true);
+    } catch (err) {
+      setEditTopicError(extractErrorMessage(err));
+    } finally {
+      setSavingEditTopic(false);
+    }
+  };
+
+  const handleRequestDeleteTopic = (tp: ProjectTopicItem) => {
+    setConfirmAction({
+      title: 'Supprimer ce sujet PFE ?',
+      message: `Le sujet « ${tp.title} » sera définitivement retiré du catalogue. Cette action est irréversible.`,
+      confirmLabel: 'Supprimer',
+      variant: 'danger',
+      onConfirm: async () => {
+        try {
+          await api.delete(`/topics/${tp.id}`);
+          setBanner({ type: 'info', message: `Sujet « ${tp.title} » supprimé du catalogue.` });
+          await loadAll(true);
+        } catch (err) {
+          setBanner({ type: 'error', message: extractErrorMessage(err) });
+        }
+      },
+    });
   };
 
   const handleToggleAvailabilitySlot = async (slot: any) => {
@@ -1039,7 +1143,15 @@ export const ProfessorDashboard: React.FC = () => {
                                     size="sm"
                                     variant="secondary"
                                     disabled={verifyingProjId === ja.project_id}
-                                    onClick={() => handlePresidentVerify(ja.project_id)}
+                                    onClick={() =>
+                                      setConfirmAction({
+                                        title: 'Valider la délibération du jury ?',
+                                        message: `Vous confirmez la moyenne de ${ja.defense_result.final_score.toFixed(2)}/20 pour « ${ja.project_title} » en tant que Président du Jury. La note sera transmise à l'administration pour publication officielle.`,
+                                        confirmLabel: 'Valider la délibération',
+                                        variant: 'primary',
+                                        onConfirm: () => handlePresidentVerify(ja.project_id),
+                                      })
+                                    }
                                   >
                                     {verifyingProjId === ja.project_id
                                       ? '...'
@@ -1319,6 +1431,21 @@ export const ProfessorDashboard: React.FC = () => {
                                 <div className="mb-1 flex flex-wrap items-center gap-1.5">
                                   {tp.code && <Badge variant="navy">{tp.code}</Badge>}
                                   <Badge variant="teal">{tp.domain}</Badge>
+                                  <Badge
+                                    variant={
+                                      tp.status === 'OPEN'
+                                        ? 'green'
+                                        : tp.status === 'FILLED'
+                                        ? 'amber'
+                                        : 'neutral'
+                                    }
+                                  >
+                                    {tp.status === 'OPEN'
+                                      ? 'Ouvert'
+                                      : tp.status === 'FILLED'
+                                      ? 'Pourvu'
+                                      : 'Clôturé'}
+                                  </Badge>
                                   {extraDomains.map((d) => (
                                     <Badge key={d} variant="neutral">
                                       {d}
@@ -1327,6 +1454,23 @@ export const ProfessorDashboard: React.FC = () => {
                                   {teamLabel && <Badge variant="neutral">Équipe : {teamLabel}</Badge>}
                                 </div>
                                 <h4 className="text-sm font-bold text-[#2C4B7C]">{tp.title}</h4>
+                              </div>
+                              <div className="flex shrink-0 items-center gap-1">
+                                <Button
+                                  size="sm"
+                                  variant="secondary"
+                                  onClick={() => openEditTopicModal(tp)}
+                                >
+                                  <Pencil className="h-3 w-3" /> Modifier
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="danger"
+                                  onClick={() => handleRequestDeleteTopic(tp)}
+                                  aria-label="Supprimer le sujet"
+                                >
+                                  <Trash2 className="h-3 w-3" />
+                                </Button>
                               </div>
                             </div>
                             {tp.problem_statement && tp.problem_statement !== tp.description && (
@@ -1510,11 +1654,41 @@ export const ProfessorDashboard: React.FC = () => {
               <div className="lg:col-span-7">
                 <Card title="Mon profil technique & capacité d'encadrement">
                   <form onSubmit={handleSaveProfile} className="space-y-3.5">
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div>
+                        <label className="label-field">Grade académique</label>
+                        <select
+                          value={editGrade}
+                          onChange={(e) => setEditGrade(e.target.value)}
+                          className="input-field"
+                        >
+                          <option value="">— Sélectionner —</option>
+                          <option value="Professeur">Professeur</option>
+                          <option value="MCA">MCA (Maître de Conférences A)</option>
+                          <option value="MCB">MCB (Maître de Conférences B)</option>
+                          <option value="MAA">MAA (Maître Assistant A)</option>
+                          <option value="MAB">MAB (Maître Assistant B)</option>
+                          {editGrade &&
+                            !['Professeur', 'MCA', 'MCB', 'MAA', 'MAB'].includes(editGrade) && (
+                              <option value={editGrade}>{editGrade}</option>
+                            )}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="label-field">Spécialisation académique</label>
+                        <input
+                          value={editSpec}
+                          onChange={(e) => setEditSpec(e.target.value)}
+                          className="input-field"
+                        />
+                      </div>
+                    </div>
                     <div>
-                      <label className="label-field">Spécialisation académique</label>
+                      <label className="label-field">Domaines académiques (virgules)</label>
                       <input
-                        value={editSpec}
-                        onChange={(e) => setEditSpec(e.target.value)}
+                        value={editDomains}
+                        onChange={(e) => setEditDomains(e.target.value)}
+                        placeholder="Ex. Intelligence Artificielle, Génie Logiciel, Sécurité"
                         className="input-field"
                       />
                     </div>
@@ -1536,7 +1710,7 @@ export const ProfessorDashboard: React.FC = () => {
                         />
                       </div>
                       <div>
-                        <label className="label-field">Frameworks & Outils</label>
+                        <label className="label-field">Frameworks &amp; Outils</label>
                         <input
                           value={editFrameworks}
                           onChange={(e) => setEditFrameworks(e.target.value)}
@@ -1549,6 +1723,26 @@ export const ProfessorDashboard: React.FC = () => {
                       <input
                         value={editResearch}
                         onChange={(e) => setEditResearch(e.target.value)}
+                        className="input-field"
+                      />
+                    </div>
+                    <div>
+                      <label className="label-field">Expérience antérieure &amp; bio académique</label>
+                      <textarea
+                        rows={2}
+                        value={editPrevExp}
+                        onChange={(e) => setEditPrevExp(e.target.value)}
+                        placeholder="Ex. 12 ans d'enseignement en apprentissage automatique et systèmes distribués..."
+                        className="input-field"
+                      />
+                    </div>
+                    <div>
+                      <label className="label-field">Historique d&apos;encadrement (un sujet par ligne)</label>
+                      <textarea
+                        rows={3}
+                        value={editSupHistory}
+                        onChange={(e) => setEditSupHistory(e.target.value)}
+                        placeholder="Ex. Détection d'anomalies réseau par Deep Learning (2025)"
                         className="input-field"
                       />
                     </div>
@@ -1569,7 +1763,7 @@ export const ProfessorDashboard: React.FC = () => {
                         <input
                           type="number"
                           min={0}
-                          max={20}
+                          max={30}
                           value={editMaxJury}
                           onChange={(e) => setEditMaxJury(Number(e.target.value))}
                           className="input-field"
@@ -1955,6 +2149,153 @@ export const ProfessorDashboard: React.FC = () => {
           </div>
         </div>
       </Modal>
+
+      {/* Edit Published Topic Modal */}
+      <Modal
+        open={Boolean(editTopicTarget)}
+        title="Modifier le sujet PFE"
+        onClose={() => {
+          setEditTopicTarget(null);
+          setEditTopicError(null);
+        }}
+        maxWidth="max-w-xl"
+      >
+        <form onSubmit={handleSaveEditTopic} className="space-y-3.5">
+          {editTopicError && (
+            <AlertBanner
+              type="error"
+              message={editTopicError}
+              onDismiss={() => setEditTopicError(null)}
+            />
+          )}
+          <div>
+            <label className="label-field">Titre du sujet *</label>
+            <input
+              required
+              minLength={5}
+              value={editTopicTitle}
+              onChange={(e) => setEditTopicTitle(e.target.value)}
+              className="input-field"
+            />
+          </div>
+          <div>
+            <label className="label-field">Description *</label>
+            <textarea
+              required
+              minLength={15}
+              rows={3}
+              value={editTopicDesc}
+              onChange={(e) => setEditTopicDesc(e.target.value)}
+              className="input-field"
+            />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="label-field">Domaine principal *</label>
+              <input
+                required
+                value={editTopicDomain}
+                onChange={(e) => setEditTopicDomain(e.target.value)}
+                className="input-field"
+              />
+            </div>
+            <div>
+              <label className="label-field">Statut</label>
+              <select
+                value={editTopicStatus}
+                onChange={(e) => setEditTopicStatus(e.target.value)}
+                className="input-field"
+              >
+                <option value="OPEN">Ouvert (OPEN)</option>
+                <option value="FILLED">Pourvu (FILLED)</option>
+                <option value="CLOSED">Clôturé (CLOSED)</option>
+              </select>
+            </div>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="label-field">Compétences requises (virgules)</label>
+              <input
+                value={editTopicSkills}
+                onChange={(e) => setEditTopicSkills(e.target.value)}
+                className="input-field"
+              />
+            </div>
+            <div>
+              <label className="label-field">Technologies requises (virgules)</label>
+              <input
+                value={editTopicTech}
+                onChange={(e) => setEditTopicTech(e.target.value)}
+                className="input-field"
+              />
+            </div>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="label-field">Niveau de difficulté</label>
+              <select
+                value={editTopicDifficulty}
+                onChange={(e) => setEditTopicDifficulty(e.target.value)}
+                className="input-field"
+              >
+                <option value="Intermédiaire">Intermédiaire</option>
+                <option value="Master 2">Master 2</option>
+                <option value="Avancé">Avancé</option>
+                <option value="Recherche">Recherche</option>
+              </select>
+            </div>
+            <div>
+              <label className="label-field">Capacité disponible</label>
+              <input
+                type="number"
+                min={0}
+                max={6}
+                value={editTopicCapacity}
+                onChange={(e) => setEditTopicCapacity(Number(e.target.value))}
+                className="input-field"
+              />
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={savingEditTopic}
+              onClick={() => {
+                setEditTopicTarget(null);
+                setEditTopicError(null);
+              }}
+            >
+              Annuler
+            </Button>
+            <Button type="submit" disabled={savingEditTopic}>
+              {savingEditTopic ? 'Enregistrement...' : 'Enregistrer les modifications'}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      <ConfirmModal
+        open={Boolean(confirmAction)}
+        title={confirmAction?.title || ''}
+        message={confirmAction?.message || ''}
+        confirmLabel={confirmAction?.confirmLabel}
+        variant={confirmAction?.variant}
+        loading={confirmBusy}
+        onCancel={() => {
+          if (!confirmBusy) setConfirmAction(null);
+        }}
+        onConfirm={async () => {
+          if (!confirmAction) return;
+          setConfirmBusy(true);
+          try {
+            await confirmAction.onConfirm();
+          } finally {
+            setConfirmBusy(false);
+            setConfirmAction(null);
+          }
+        }}
+      />
     </AppShell>
   );
 };

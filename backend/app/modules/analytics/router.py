@@ -451,6 +451,8 @@ def list_audit_logs(
                     "JURY_EVALUATION_UPDATED",
                     "DEFENSE_RESULT_PRESIDENT_VERIFIED",
                     "DEFENSE_RESULT_APPROVED",
+                    "ADMIN_DEFENSE_GRADE_RECORDED",
+                    "BULK_DEFENSE_RESULTS_APPROVED",
                     "EVALUATION_RUBRIC_UPDATED",
                 ]
             )
