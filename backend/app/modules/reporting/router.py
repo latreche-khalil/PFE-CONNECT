@@ -1,4 +1,38 @@
-"""Academic Reporting, CSV Export & Zero-Redesign CSV Import module (Intégration sans refonte)."""
+"""
+Academic Reporting Module - Exports, Imports & Analytics
+
+This comprehensive module provides complete reporting functionality for PFE CONNECT:
+
+📊 **CSV Exports** (Excel-compatible):
+   - Defense schedules with jury assignments
+   - Supervision summaries and workload
+   - Official grade reports (Procès-Verbal)
+   - Complete project listings (L3 & M2)
+
+📈 **Excel Exports** (Styled .xlsx):
+   - Multi-sheet workbooks with university branding
+   - Defense schedules with auto-filters
+   - Professor workload breakdown with formulas
+   - Official grade documents
+
+📥 **CSV Imports** (Bulk data import):
+   - Students with skills and profiles
+   - Professors with specializations
+   - Project topics with requirements
+   - Rooms and defense slots
+   - Complete project groups with assignments
+
+📋 **Templates**:
+   - Downloadable CSV/Excel import templates
+   - Pre-filled examples and instructions
+   - Field validation helpers
+
+**Note:** This is a large module (~2300 lines) handling multiple export formats and import workflows.
+The module is organized into logical sections marked with separator comments.
+Future refactoring may split this into: csv_exports.py, xlsx_exports.py, csv_imports.py, templates.py
+
+**Utilities:** Helper functions extracted to csv_utils.py and excel_utils.py for reusability.
+"""
 from __future__ import annotations
 
 import csv
@@ -34,42 +68,58 @@ from app.models.entities import (
 )
 from app.modules.academic_config.service import load_department_taxonomy, sync_project_taxonomies
 from app.modules.jury_management.service import get_persisted_schedule
+from app.modules.reporting.csv_utils import clean_name, parse_csv_rows, split_list_field
+from app.modules.reporting.excel_utils import style_xlsx_sheet
 
 router = APIRouter(prefix="/reporting", tags=["Rapports, Exports & Intégration CSV"])
 _import_analyzer = ProjectAnalyzer()
 
 
+# =============================================================================
+# SCHEMAS & MODELS
+# =============================================================================
+
 class CsvImportPayload(BaseModel):
+    """Payload for CSV import operations."""
     filename: str = Field(default="import.csv", max_length=200)
     csv_content: str = Field(min_length=5)
 
 
+# =============================================================================
+# HELPER FUNCTIONS (Legacy - moved to utils)
+# =============================================================================
+
 def _parse_csv_rows(raw_text: str) -> List[dict]:
-    cleaned = raw_text.lstrip("\ufeff").strip()
-    if not cleaned:
-        return []
-    first_line = cleaned.splitlines()[0]
-    delimiter = ";" if first_line.count(";") >= first_line.count(",") else ","
-    reader = csv.DictReader(io.StringIO(cleaned), delimiter=delimiter)
-    rows = []
-    for r in reader:
-        normalized = {(k or "").strip().lower(): (v or "").strip() for k, v in r.items() if k}
-        if any(normalized.values()):
-            rows.append(normalized)
-    return rows
+    """Legacy wrapper for parse_csv_rows utility."""
+    return parse_csv_rows(raw_text)
 
 
 def _split_list(val: str) -> List[str]:
-    if not val:
-        return []
-    return [x.strip() for x in val.replace("|", ",").split(",") if x.strip()]
+    """Legacy wrapper for split_list_field utility."""
+    return split_list_field(val)
 
+
+def _clean_name(name: Optional[str]) -> str:
+    """Legacy wrapper for clean_name utility."""
+    return clean_name(name)
+
+
+
+
+# =============================================================================
+# CSV EXPORT ENDPOINTS
+# =============================================================================
 
 @router.get("/schedule.csv")
 def export_defense_schedule_csv(
     db: Session = Depends(get_db),
     _admin: User = Depends(require_roles(UserRole.ADMIN)),
 ) -> StreamingResponse:
+    """Export defense schedule as CSV (Excel-compatible with UTF-8 BOM).
+    
+    Returns:
+        CSV file with defense date, time, room, project, student, supervisor, and jury
+    """
     schedule_data = get_persisted_schedule(db)
     output = io.StringIO()
     # UTF-8 BOM for clean French accents in Excel
@@ -116,11 +166,18 @@ def export_defense_schedule_csv(
     )
 
 
+
+
 @router.get("/supervision-summary.csv")
 def export_supervision_summary_csv(
     db: Session = Depends(get_db),
     _admin: User = Depends(require_roles(UserRole.ADMIN)),
 ) -> StreamingResponse:
+    """Export supervision summary showing all projects and their supervisors.
+    
+    Returns:
+        CSV with project info, students, supervisors, and defense eligibility
+    """
     projects = (
         db.query(Project)
         .options(
@@ -401,6 +458,12 @@ def export_all_projects_complete_csv(
     )
 
 
+
+
+# =============================================================================
+# EXCEL/XLSX EXPORT ENDPOINTS
+# =============================================================================
+
 def _style_xlsx_sheet(
     ws,
     title_text: str,
@@ -411,103 +474,13 @@ def _style_xlsx_sheet(
     center_cols: Optional[set] = None,
     totals_row: Optional[List] = None,
 ) -> None:
-    """Apply clean official university styling to an openpyxl worksheet."""
-    from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
-    from openpyxl.utils import get_column_letter
-
-    n_cols = len(headers)
-    last_col = get_column_letter(n_cols)
-    center_cols = center_cols or set()
-
-    navy_fill = PatternFill("solid", fgColor="374A67")
-    sub_fill = PatternFill("solid", fgColor="EFF6FF")
-    head_fill = PatternFill("solid", fgColor="3B4C66")
-    zebra_fill = PatternFill("solid", fgColor="F4F7FA")
-    white_fill = PatternFill("solid", fgColor="FFFFFF")
-    total_fill = PatternFill("solid", fgColor="E2E8F0")
-    green_fill = PatternFill("solid", fgColor="DCFCE7")
-    amber_fill = PatternFill("solid", fgColor="FEF3C7")
-    blue_fill = PatternFill("solid", fgColor="DBEAFE")
-
-    thin_side = Side(style="thin", color="CBD5E1")
-    border = Border(left=thin_side, right=thin_side, top=thin_side, bottom=thin_side)
-
-    # Row 1: Title banner
-    ws.merge_cells(f"A1:{last_col}1")
-    c1 = ws["A1"]
-    c1.value = title_text
-    c1.font = Font(name="Calibri", size=13, bold=True, color="FFFFFF")
-    c1.fill = navy_fill
-    c1.alignment = Alignment(horizontal="center", vertical="center")
-    ws.row_dimensions[1].height = 30
-
-    # Row 2: Subtitle summary
-    ws.merge_cells(f"A2:{last_col}2")
-    c2 = ws["A2"]
-    c2.value = subtitle_text
-    c2.font = Font(name="Calibri", size=10, italic=True, color="1E3A5F")
-    c2.fill = sub_fill
-    c2.alignment = Alignment(horizontal="center", vertical="center")
-    ws.row_dimensions[2].height = 22
-
-    # Row 3: Column headers
-    ws.row_dimensions[3].height = 26
-    for idx, h in enumerate(headers, 1):
-        cell = ws.cell(row=3, column=idx, value=h)
-        cell.font = Font(name="Calibri", size=10, bold=True, color="FFFFFF")
-        cell.fill = head_fill
-        cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
-        cell.border = border
-
-    # Data rows starting at row 4
-    for r_offset, row_vals in enumerate(rows):
-        excel_row = 4 + r_offset
-        row_fill = zebra_fill if r_offset % 2 == 1 else white_fill
-        ws.row_dimensions[excel_row].height = 24
-        for c_idx, val in enumerate(row_vals, 1):
-            cell = ws.cell(row=excel_row, column=c_idx, value=val)
-            cell.font = Font(name="Calibri", size=10, color="1E293B")
-            cell.fill = row_fill
-            cell.border = border
-            cell.alignment = Alignment(
-                horizontal="center" if c_idx in center_cols else "left",
-                vertical="center",
-                wrap_text=True,
-            )
-            # Subtle semantic highlights
-            if val == "Licence 3":
-                cell.fill = blue_fill
-                cell.font = Font(name="Calibri", size=10, bold=True, color="1D4ED8")
-            elif val == "Master 2":
-                cell.fill = PatternFill("solid", fgColor="EDE9FE")
-                cell.font = Font(name="Calibri", size=10, bold=True, color="5B21B6")
-            elif val == "Oui":
-                cell.fill = green_fill
-                cell.font = Font(name="Calibri", size=10, bold=True, color="166534")
-            elif val == "En attente":
-                cell.fill = amber_fill
-                cell.font = Font(name="Calibri", size=10, color="92400E")
-
-    if totals_row:
-        tot_r = 4 + len(rows)
-        ws.row_dimensions[tot_r].height = 25
-        for c_idx, val in enumerate(totals_row, 1):
-            cell = ws.cell(row=tot_r, column=c_idx, value=val)
-            cell.font = Font(name="Calibri", size=10, bold=True, color="0F172A")
-            cell.fill = total_fill
-            cell.border = border
-            cell.alignment = Alignment(
-                horizontal="center" if c_idx in center_cols else "left",
-                vertical="center",
-            )
-
-    # Set column widths, freeze header, add AutoFilter
-    for idx, w in enumerate(col_widths, 1):
-        ws.column_dimensions[get_column_letter(idx)].width = w
-    ws.freeze_panes = "A4"
-    last_data_row = max(3, 3 + len(rows))
-    ws.auto_filter.ref = f"A3:{last_col}{last_data_row}"
-    ws.views.sheetView[0].showGridLines = True
+    """Legacy wrapper for excel_utils.style_xlsx_sheet.
+    
+    TODO: Replace all calls with direct import from excel_utils.
+    """
+    return style_xlsx_sheet(
+        ws, title_text, subtitle_text, headers, rows, col_widths, center_cols, totals_row
+    )
 
 
 @router.get("/all-projects-complete.xlsx")

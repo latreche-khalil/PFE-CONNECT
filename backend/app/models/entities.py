@@ -1,4 +1,28 @@
-"""Relational SQLAlchemy ORM models for PFE CONNECT."""
+"""
+Relational SQLAlchemy ORM Models for PFE CONNECT
+
+This module contains all database models for the PFE project management system.
+
+**Models Organization:**
+1. Association Tables (Many-to-Many relationships)
+2. Taxonomy & Configuration (Skills, Domains, Academic Levels)
+3. User & Authentication (User base model)
+4. Academic Profiles (Student, Professor, Company)
+5. Projects & Topics (Project, ProjectTopic, ProjectTeam)
+6. Defense & Jury (DefenseSlot, JuryAssignment, DefenseResult)
+7. Administrative (Department, Room, Availability)
+8. System (AuditLog, Notifications)
+
+**Note:** This file contains 30+ models (~1000 lines). Models are grouped by domain
+with clear section markers for easy navigation.
+
+Future refactoring may split into:
+- user_models.py (User, Student, Professor, Company)
+- project_models.py (Project, ProjectTopic, ProjectTeam, TeamMember)
+- defense_models.py (DefenseSlot, JuryAssignment, DefenseResult)
+- academic_models.py (Department, AcademicLevel, Room, AvailabilitySlot)
+- taxonomy_models.py (Skill, ResearchInterest, AcademicDomain, AcademicProgram)
+"""
 from __future__ import annotations
 
 from datetime import date, datetime, time, timezone
@@ -44,12 +68,13 @@ from app.domain.enums import (
 
 
 def utcnow() -> datetime:
+    """Return current UTC datetime."""
     return datetime.now(timezone.utc)
 
 
-# ---------------------------------------------------------------------------
-# Many-to-Many Association Tables (Shared & Department Taxonomies)
-# ---------------------------------------------------------------------------
+# =============================================================================
+# ASSOCIATION TABLES (Many-to-Many Relationships)
+# =============================================================================
 
 student_skills = Table(
     "student_skills",
@@ -129,10 +154,10 @@ project_topic_domains = Table(
 )
 
 
-# ---------------------------------------------------------------------------
-# Academic Organizational Hierarchy
-# ---------------------------------------------------------------------------
-
+# =============================================================================
+# TAXONOMY & CONFIGURATION MODELS  
+# =============================================================================
+# Skills, Research Interests, Academic Domains, Programs, Levels
 
 class University(Base):
     __tablename__ = "universities"
