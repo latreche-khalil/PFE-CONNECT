@@ -7,11 +7,11 @@ venv/
 *.egg-info/
 .pytest_cache/
 
-# Databases (EXCEPT the main pfe_connect.db which we keep for demos)
+# Databases
 *.db-wal
 *.db-shm
 *.sqlite3
-# backend/*.db  # Commented out to allow pfe_connect.db in git
+backend/*.db
 backend/backups/*.db
 backend/uploads/
 
@@ -35,3 +35,14 @@ frontend/dist/
 Thumbs.db
 .vscode/
 .idea/
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Testing
+coverage/
+*.coverage
+.pytest_cache/
