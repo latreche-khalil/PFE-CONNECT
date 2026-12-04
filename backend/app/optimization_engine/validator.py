@@ -18,6 +18,7 @@ from app.optimization_engine.models import (
     ValidationCheck,
     ValidationReport,
     resolve_project_roles,
+    slots_overlap,
 )
 
 
@@ -35,7 +36,8 @@ def validate_jury_schedule(
     proj_map: Dict[int, ProjectForJury] = {p.project_id: p for p in projects}
     prof_map: Dict[int, ProfessorForJury] = {p.professor_id: p for p in professors}
     room_ids = {r.room_id for r in rooms}
-    slot_ids = {s.slot_id for s in slots}
+    slot_map: Dict[int, DefenseSlotInput] = {s.slot_id: s for s in slots}
+    slot_ids = set(slot_map.keys())
     conflict_pairs = {(c.project_id, c.professor_id) for c in conflicts}
 
     checks: List[ValidationCheck] = []
@@ -109,23 +111,29 @@ def validate_jury_schedule(
         )
     )
 
-    # Rule 4: No professor attends two defenses simultaneously
+    # Rule 4: No professor attends two defenses simultaneously (exact slot OR overlapping time interval)
     v_prof_overlap: List[str] = []
-    prof_slot_usage: Dict[Tuple[int, int], List[int]] = defaultdict(list)
+    prof_defenses: Dict[int, List[ScheduledDefenseOut]] = defaultdict(list)
     for d in scheduled_defenses:
-        for m in d.jury_members:
-            prof_slot_usage[(m.professor_id, d.slot_id)].append(d.project_id)
+        involved_profs: Set[int] = {m.professor_id for m in d.jury_members}
         if config.check_supervisor_slot_conflict and d.supervisor_id is not None:
-            # Avoid double counting if supervisor was also explicitly a jury member
-            jury_ids = {m.professor_id for m in d.jury_members}
-            if d.supervisor_id not in jury_ids:
-                prof_slot_usage[(d.supervisor_id, d.slot_id)].append(d.project_id)
-    for (prof_id, slot_id), p_ids in prof_slot_usage.items():
-        if len(p_ids) > 1:
-            p_name = prof_map[prof_id].full_name if prof_id in prof_map else f"#{prof_id}"
-            v_prof_overlap.append(
-                f"{p_name} affecté simultanément aux projets {p_ids} sur le créneau #{slot_id}."
-            )
+            involved_profs.add(d.supervisor_id)
+        for pid in involved_profs:
+            prof_defenses[pid].append(d)
+    for prof_id, d_list in prof_defenses.items():
+        p_name = prof_map[prof_id].full_name if prof_id in prof_map else f"#{prof_id}"
+        for i in range(len(d_list)):
+            sl_a = slot_map.get(d_list[i].slot_id)
+            for j in range(i + 1, len(d_list)):
+                sl_b = slot_map.get(d_list[j].slot_id)
+                overlaps = (d_list[i].slot_id == d_list[j].slot_id) or (
+                    sl_a is not None and sl_b is not None and slots_overlap(sl_a, sl_b)
+                )
+                if overlaps:
+                    v_prof_overlap.append(
+                        f"{p_name} affecté simultanément aux projets [{d_list[i].project_id}, {d_list[j].project_id}] "
+                        f"({d_list[i].date} {d_list[i].start_time}–{d_list[i].end_time} / {d_list[j].start_time}–{d_list[j].end_time})."
+                    )
     checks.append(
         ValidationCheck(
             rule_code="NO_PROFESSOR_OVERLAP",
@@ -135,16 +143,27 @@ def validate_jury_schedule(
         )
     )
 
-    # Rule 5: No room double-booking
+    # Rule 5: No room double-booking (exact slot OR overlapping time interval)
     v_room: List[str] = []
-    room_slot_usage: Dict[Tuple[int, int], List[int]] = defaultdict(list)
+    room_defenses: Dict[int, List[ScheduledDefenseOut]] = defaultdict(list)
     for d in scheduled_defenses:
         if d.room_id not in room_ids:
             v_room.append(f"Salle #{d.room_id} invalide pour le projet #{d.project_id}.")
-        room_slot_usage[(d.room_id, d.slot_id)].append(d.project_id)
-    for (room_id, slot_id), p_ids in room_slot_usage.items():
-        if len(p_ids) > 1:
-            v_room.append(f"Salle #{room_id} réservée plusieurs fois sur le créneau #{slot_id} (projets {p_ids}).")
+        room_defenses[d.room_id].append(d)
+    for room_id, d_list in room_defenses.items():
+        for i in range(len(d_list)):
+            sl_a = slot_map.get(d_list[i].slot_id)
+            for j in range(i + 1, len(d_list)):
+                sl_b = slot_map.get(d_list[j].slot_id)
+                overlaps = (d_list[i].slot_id == d_list[j].slot_id) or (
+                    sl_a is not None and sl_b is not None and slots_overlap(sl_a, sl_b)
+                )
+                if overlaps:
+                    v_room.append(
+                        f"Salle #{room_id} réservée sur des créneaux qui se chevauchent "
+                        f"(projets [{d_list[i].project_id}, {d_list[j].project_id}] : "
+                        f"{d_list[i].start_time}–{d_list[i].end_time} / {d_list[j].start_time}–{d_list[j].end_time})."
+                    )
     checks.append(
         ValidationCheck(
             rule_code="NO_ROOM_DOUBLE_BOOKING",
@@ -210,6 +229,36 @@ def validate_jury_schedule(
             rule_name="Respect de la charge maximale de jurys par enseignant",
             passed=len(v_workload) == 0,
             violations=v_workload,
+        )
+    )
+
+    # Rule 9: No student (owner or team member) attends two simultaneous/overlapping defenses
+    v_student_overlap: List[str] = []
+    student_defenses: Dict[int, List[ScheduledDefenseOut]] = defaultdict(list)
+    for d in scheduled_defenses:
+        proj_ref = proj_map.get(d.project_id)
+        sids = list(d.student_ids) if d.student_ids else (list(proj_ref.student_ids) if proj_ref else [])
+        for sid in set(sids):
+            student_defenses[sid].append(d)
+    for sid, d_list in student_defenses.items():
+        for i in range(len(d_list)):
+            sl_a = slot_map.get(d_list[i].slot_id)
+            for j in range(i + 1, len(d_list)):
+                sl_b = slot_map.get(d_list[j].slot_id)
+                overlaps = (d_list[i].slot_id == d_list[j].slot_id) or (
+                    sl_a is not None and sl_b is not None and slots_overlap(sl_a, sl_b)
+                )
+                if overlaps:
+                    v_student_overlap.append(
+                        f"Étudiant #{sid} convoqué simultanément aux projets [{d_list[i].project_id}, {d_list[j].project_id}] "
+                        f"({d_list[i].date} {d_list[i].start_time}–{d_list[i].end_time} / {d_list[j].start_time}–{d_list[j].end_time})."
+                    )
+    checks.append(
+        ValidationCheck(
+            rule_code="NO_STUDENT_OVERLAP",
+            rule_name="Aucun chevauchement horaire pour un étudiant",
+            passed=len(v_student_overlap) == 0,
+            violations=v_student_overlap,
         )
     )
 

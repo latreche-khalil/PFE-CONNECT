@@ -125,3 +125,93 @@ def test_global_allocator_preserves_confirmed_and_respects_capacity():
     assert out["suggested_count"] == 2
     # Prof 1 is full (1/1) so both unassigned projects must go to Prof 2 (capacity 2)
     assert all(s["suggested_professor_id"] == 2 for s in out["suggestions"])
+
+
+def test_ortools_prevents_overlapping_time_slot_room_and_professor_conflicts():
+    """Two overlapping slots (09:00-10:00 vs 09:30-10:30) in a single room must be INFEASIBLE for 2 projects."""
+    projects, profs, rooms, _slots, _avail, _conflicts, compat = _build_base_problem()
+    ov_slots = [
+        DefenseSlotInput(1, date(2027, 6, 20), time(9, 0), time(10, 0), "OV1"),
+        DefenseSlotInput(2, date(2027, 6, 20), time(9, 30), time(10, 30), "OV2"),
+    ]
+    avail = {(p.professor_id, s.slot_id) for p in profs for s in ov_slots}
+    scheduler = JuryAndDefenseScheduler()
+    res = scheduler.solve(
+        projects=projects[:2],
+        professors=profs,
+        rooms=[rooms[0]],  # Only 1 room for 2 overlapping slots!
+        slots=ov_slots,
+        available_prof_slots=avail,
+        conflicts=[],
+        compatibility_scores=compat,
+        config=JuryConfig(required_roles=["PRESIDENT", "EXAMINER"], exclude_supervisor=True, time_limit_seconds=5),
+    )
+    assert res.solver_status == "INFEASIBLE"
+    assert res.scheduled_count == 0
+
+
+def test_ortools_prevents_student_simultaneous_defense_conflict():
+    """Two projects sharing the same student_id cannot be scheduled into a single time slot even with 2 rooms."""
+    projects, profs, rooms, slots, avail, _conflicts, compat = _build_base_problem()
+    p1 = ProjectForJury(10, "P1", "Intelligence Artificielle", ["Python"], supervisor_id=1, department_id=1, student_name="Etud 1", student_ids=[42])
+    p2 = ProjectForJury(11, "P2", "Cybersécurité", ["SIEM"], supervisor_id=3, department_id=1, student_name="Etud 1", student_ids=[42])
+    scheduler = JuryAndDefenseScheduler()
+    res = scheduler.solve(
+        projects=[p1, p2],
+        professors=profs,
+        rooms=rooms,  # 2 rooms available
+        slots=[slots[0]],  # Only 1 time slot!
+        available_prof_slots=avail,
+        conflicts=[],
+        compatibility_scores=compat,
+        config=JuryConfig(required_roles=["PRESIDENT", "EXAMINER"], exclude_supervisor=True, time_limit_seconds=5),
+    )
+    assert res.solver_status == "INFEASIBLE"
+    assert res.scheduled_count == 0
+
+
+def test_global_allocator_refuses_unsuitable_low_compatibility_match():
+    """Global allocator must leave projects unassigned when no professor meets min_compatibility_score."""
+    allocator = GlobalSupervisorAllocator()
+    projects = [
+        AllocationProjectInput(100, "Quantum Cryogenic Qubits", "S1", "Physique Quantique", confirmed_supervisor_id=None),
+    ]
+    profs = [
+        AllocationProfessorInput(1, "Prof Networks", maximum_supervision_capacity=3, current_confirmed_count=0, availability=True),
+    ]
+    out = allocator.solve(projects, profs, {(100, 1): 3.8}, min_compatibility_score=20.0)
+    assert out["suggested_count"] == 0
+    assert out["unassigned_count"] == 1
+    assert 100 in out["unassigned_project_ids"]
+    assert 100 in out["unassigned_reasons"]
+
+
+def test_matcher_applies_cross_department_penalty_and_missing_skills_warning():
+    """Cross-department penalty reduces cross-dept score and missing skills emits an explicit note."""
+    from app.ai.matcher import ProfessorCandidate, ProjectMatchInput, SupervisorMatcher
+
+    m = SupervisorMatcher()
+    prof_bio = ProfessorCandidate(
+        professor_id=9, user_id=99, full_name="Prof Bio", email="bio@univ.dz",
+        department_name="Biologie", department_id=2, academic_grade="Professeur",
+        academic_specialization="Bioinformatics", domains=["Bioinformatique"],
+        technical_skills=["Python", "Bioinformatics"], programming_languages=[], frameworks=[],
+        research_interests=["Genomics"], previous_experience="", supervision_history=[],
+        maximum_supervision_capacity=3, current_supervision_count=0, availability=True,
+    )
+    proj = ProjectMatchInput(
+        title="Genomic AI", description="Bioinformatics Python genomics",
+        domain="Bioinformatique", technical_skills=["Python", "Bioinformatics"],
+        research_interests=["Genomics"], department_id=1,
+    )
+    res_p0 = m.match(proj, [prof_bio], cross_department_penalty=0.0)
+    res_p25 = m.match(proj, [prof_bio], cross_department_penalty=0.25)
+    assert res_p25["recommendations"][0]["overall_score"] < res_p0["recommendations"][0]["overall_score"]
+
+    proj_empty = ProjectMatchInput(
+        title="Generic Web App", description="Simple app", domain="Informatique",
+        technical_skills=[], research_interests=[], department_id=1,
+    )
+    res_empty = m.match(proj_empty, [prof_bio])
+    expl_text = " ".join(res_empty["recommendations"][0]["explanations"])
+    assert "non renseignées" in expl_text

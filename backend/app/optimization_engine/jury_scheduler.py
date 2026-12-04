@@ -23,6 +23,7 @@ from app.optimization_engine.models import (
     RoomInput,
     ScheduledDefenseOut,
     resolve_project_roles,
+    slots_overlap,
 )
 from app.optimization_engine.validator import validate_jury_schedule
 
@@ -154,10 +155,83 @@ class JuryAndDefenseScheduler:
         conflicts: List[ConflictInput],
         compatibility_scores: Dict[Tuple[int, int], float],
         config: Optional[JuryConfig] = None,
+        occupied_room_slots: Optional[Set[Tuple[int, int]]] = None,
+        occupied_prof_slots: Optional[Set[Tuple[int, int]]] = None,
     ) -> JurySolveResult:
-        """Solve joint jury assignment and defense scheduling using OR-Tools CP-SAT."""
+        """Solve joint jury assignment and defense scheduling using OR-Tools CP-SAT.
+
+        Automatically retries without candidate pruning if a pruned solve reports INFEASIBLE.
+        """
+        res, was_pruned = self._solve_internal(
+            projects=projects,
+            professors=professors,
+            rooms=rooms,
+            slots=slots,
+            available_prof_slots=available_prof_slots,
+            conflicts=conflicts,
+            compatibility_scores=compatibility_scores,
+            config=config,
+            occupied_room_slots=occupied_room_slots,
+            occupied_prof_slots=occupied_prof_slots,
+            prune_candidates=True,
+        )
+        if was_pruned and res.solver_status == "INFEASIBLE":
+            res_full, _ = self._solve_internal(
+                projects=projects,
+                professors=professors,
+                rooms=rooms,
+                slots=slots,
+                available_prof_slots=available_prof_slots,
+                conflicts=conflicts,
+                compatibility_scores=compatibility_scores,
+                config=config,
+                occupied_room_slots=occupied_room_slots,
+                occupied_prof_slots=occupied_prof_slots,
+                prune_candidates=False,
+            )
+            return res_full
+        return res
+
+    def _solve_internal(
+        self,
+        projects: List[ProjectForJury],
+        professors: List[ProfessorForJury],
+        rooms: List[RoomInput],
+        slots: List[DefenseSlotInput],
+        available_prof_slots: Set[Tuple[int, int]],
+        conflicts: List[ConflictInput],
+        compatibility_scores: Dict[Tuple[int, int], float],
+        config: Optional[JuryConfig] = None,
+        occupied_room_slots: Optional[Set[Tuple[int, int]]] = None,
+        occupied_prof_slots: Optional[Set[Tuple[int, int]]] = None,
+        prune_candidates: bool = True,
+    ) -> Tuple[JurySolveResult, bool]:
         start_ts = time_mod.perf_counter()
         cfg = config or JuryConfig()
+        occ_rooms = occupied_room_slots or set()
+        occ_profs = occupied_prof_slots or set()
+        # Exclude any slot occupied by existing persisted defenses for a professor
+        effective_avail: Set[Tuple[int, int]] = set(available_prof_slots)
+        if occ_profs:
+            for prof_id, occ_sid in occ_profs:
+                occ_sl = next((s for s in slots if s.slot_id == occ_sid), None)
+                if occ_sl is None:
+                    effective_avail.discard((prof_id, occ_sid))
+                else:
+                    for sl in slots:
+                        if slots_overlap(occ_sl, sl):
+                            effective_avail.discard((prof_id, sl.slot_id))
+
+        # Expand occupied room-slots to overlapping slots as well
+        effective_occ_rooms: Set[Tuple[int, int]] = set(occ_rooms)
+        if occ_rooms:
+            for rm_id, occ_sid in occ_rooms:
+                occ_sl = next((s for s in slots if s.slot_id == occ_sid), None)
+                if occ_sl is not None:
+                    for sl in slots:
+                        if slots_overlap(occ_sl, sl):
+                            effective_occ_rooms.add((rm_id, sl.slot_id))
+
         roles_by_project: Dict[int, List[str]] = {
             p.project_id: resolve_project_roles(cfg, p.academic_level) for p in projects
         }
@@ -165,21 +239,25 @@ class JuryAndDefenseScheduler:
         room_map = {r.room_id: r for r in rooms}
         slot_map = {s.slot_id: s for s in slots}
         conflict_pairs = {(c.project_id, c.professor_id) for c in conflicts}
+        was_pruned = False
 
         if not projects:
-            empty_val = validate_jury_schedule([], [], professors, rooms, slots, available_prof_slots, conflicts, cfg)
-            return JurySolveResult(
-                solver_status="OPTIMAL",
-                is_optimal=True,
-                execution_time_seconds=round(time_mod.perf_counter() - start_ts, 4),
-                scheduled_count=0,
-                unscheduled_project_ids=[],
-                scheduled_defenses=[],
-                workload_distribution=[],
-                objective_value=0.0,
-                objective_breakdown={"compatibility_component": 0.0, "workload_balance_penalty": 0.0, "slot_compactness_penalty": 0.0},
-                validation_report=empty_val,
-                diagnostics=["Aucun projet éligible à la soutenance n'a été fourni."],
+            empty_val = validate_jury_schedule([], [], professors, rooms, slots, effective_avail, conflicts, cfg)
+            return (
+                JurySolveResult(
+                    solver_status="OPTIMAL",
+                    is_optimal=True,
+                    execution_time_seconds=round(time_mod.perf_counter() - start_ts, 4),
+                    scheduled_count=0,
+                    unscheduled_project_ids=[],
+                    scheduled_defenses=[],
+                    workload_distribution=[],
+                    objective_value=0.0,
+                    objective_breakdown={"compatibility_component": 0.0, "workload_balance_penalty": 0.0, "slot_compactness_penalty": 0.0},
+                    validation_report=empty_val,
+                    diagnostics=["Aucun projet éligible à la soutenance n'a été fourni."],
+                ),
+                False,
             )
 
         # Pre-filter eligible professors per project to keep search space tight
@@ -198,11 +276,10 @@ class JuryAndDefenseScheduler:
                 if prof.maximum_jury_capacity - prof.existing_jury_count <= 0:
                     continue
                 elig.append(prof)
-            # Prune search space for large university-scale instances (>20 eligible professors):
-            # keep top compatible candidates per project so CP-SAT scales cleanly to 200+ projects.
             p_roles = roles_by_project[proj.project_id]
             max_candidates_per_project = max(18, len(p_roles) * 6)
-            if len(elig) > max_candidates_per_project:
+            if prune_candidates and len(elig) > max_candidates_per_project:
+                was_pruned = True
                 elig.sort(
                     key=lambda pr: (
                         -compatibility_scores.get((proj.project_id, pr.professor_id), 50.0),
@@ -221,13 +298,15 @@ class JuryAndDefenseScheduler:
                 if (
                     cfg.check_supervisor_slot_conflict
                     and proj.supervisor_id is not None
-                    and (proj.supervisor_id, sl.slot_id) not in available_prof_slots
+                    and (proj.supervisor_id, sl.slot_id) not in effective_avail
                 ):
+                    continue
+                if not any((rm.room_id, sl.slot_id) not in effective_occ_rooms for rm in rooms):
                     continue
                 avail_here = sum(
                     1
                     for prof in eligible_profs_by_project[proj.project_id]
-                    if (prof.professor_id, sl.slot_id) in available_prof_slots
+                    if (prof.professor_id, sl.slot_id) in effective_avail
                 )
                 if avail_here >= len(p_roles):
                     f_slots.append(sl)
@@ -258,6 +337,8 @@ class JuryAndDefenseScheduler:
                 ps[(p_id, s_id)] = model.NewBoolVar(f"ps_{p_id}_{s_id}")
                 room_vars_here = []
                 for rm in rooms:
+                    if (rm.room_id, s_id) in effective_occ_rooms:
+                        continue
                     v = model.NewBoolVar(f"prs_{p_id}_{rm.room_id}_{s_id}")
                     prs[(p_id, rm.room_id, s_id)] = v
                     room_vars_here.append(v)
@@ -266,23 +347,26 @@ class JuryAndDefenseScheduler:
             if not f_slots:
                 # Immediately infeasible: force impossible constraint and report clean diagnostics
                 diag = self._build_infeasibility_diagnostics(
-                    projects, professors, rooms, slots, available_prof_slots, conflicts, cfg
+                    projects, professors, rooms, slots, effective_avail, conflicts, cfg
                 )
                 val_report = validate_jury_schedule(
-                    [], projects, professors, rooms, slots, available_prof_slots, conflicts, cfg
+                    [], projects, professors, rooms, slots, effective_avail, conflicts, cfg
                 )
-                return JurySolveResult(
-                    solver_status="INFEASIBLE",
-                    is_optimal=False,
-                    execution_time_seconds=round(time_mod.perf_counter() - start_ts, 4),
-                    scheduled_count=0,
-                    unscheduled_project_ids=[p.project_id for p in projects],
-                    scheduled_defenses=[],
-                    workload_distribution=[],
-                    objective_value=None,
-                    objective_breakdown={},
-                    validation_report=val_report,
-                    diagnostics=diag,
+                return (
+                    JurySolveResult(
+                        solver_status="INFEASIBLE",
+                        is_optimal=False,
+                        execution_time_seconds=round(time_mod.perf_counter() - start_ts, 4),
+                        scheduled_count=0,
+                        unscheduled_project_ids=[p.project_id for p in projects],
+                        scheduled_defenses=[],
+                        workload_distribution=[],
+                        objective_value=None,
+                        objective_breakdown={},
+                        validation_report=val_report,
+                        diagnostics=diag,
+                    ),
+                    was_pruned,
                 )
 
             model.Add(sum(ps[(p_id, sl.slot_id)] for sl in f_slots) == 1)
@@ -303,7 +387,7 @@ class JuryAndDefenseScheduler:
                 # Link jury membership with slot availability and simultaneous defense conflict
                 for sl in f_slots:
                     s_id = sl.slot_id
-                    if (prof.professor_id, s_id) not in available_prof_slots:
+                    if (prof.professor_id, s_id) not in effective_avail:
                         # Hard constraint: unavailable professor cannot sit on a project scheduled in this slot
                         model.Add(m_var + ps[(p_id, s_id)] <= 1)
                     else:
@@ -318,34 +402,66 @@ class JuryAndDefenseScheduler:
             for role in p_roles:
                 model.Add(sum(pj[(p_id, prof.professor_id, role)] for prof in e_profs) == 1)
 
-        # Hard constraint: No room double-booking in any slot
-        for rm in rooms:
-            for sl in slots:
-                vars_in_room_slot = [
-                    prs[(proj.project_id, rm.room_id, sl.slot_id)]
-                    for proj in projects
-                    if (proj.project_id, rm.room_id, sl.slot_id) in prs
-                ]
-                if len(vars_in_room_slot) > 1:
-                    model.Add(sum(vars_in_room_slot) <= 1)
+        # Precompute exact interval-overlap cliques at every unique (date, start_time) instant.
+        # On an interval graph, constraining every slot start instant is mathematically exact for ALL overlaps!
+        time_cliques: List[List[int]] = []
+        seen_instants = sorted({(sl.date, sl.start_time) for sl in slots})
+        for inst_date, inst_start in seen_instants:
+            clique = [
+                sl.slot_id
+                for sl in slots
+                if sl.date == inst_date and sl.start_time <= inst_start < sl.end_time
+            ]
+            if clique:
+                time_cliques.append(clique)
 
-        # Hard constraint: No professor attends two defenses simultaneously (as jury OR as supervisor)
+        # Hard constraint: No room double-booking in any slot OR overlapping time interval
+        for rm in rooms:
+            for clique in time_cliques:
+                vars_in_room_clique = [
+                    prs[(proj.project_id, rm.room_id, s_id)]
+                    for proj in projects
+                    for s_id in clique
+                    if (proj.project_id, rm.room_id, s_id) in prs
+                ]
+                if len(vars_in_room_clique) > 1:
+                    model.Add(sum(vars_in_room_clique) <= 1)
+
+        # Hard constraint: No professor attends two defenses simultaneously (exact OR overlapping intervals, jury OR supervisor)
         for prof in professors:
-            for sl in slots:
-                s_id = sl.slot_id
+            for clique in time_cliques:
                 busy_vars = []
                 for proj in projects:
                     p_id = proj.project_id
-                    if (p_id, prof.professor_id, s_id) in pms:
-                        busy_vars.append(pms[(p_id, prof.professor_id, s_id)])
-                    if (
-                        cfg.check_supervisor_slot_conflict
-                        and proj.supervisor_id == prof.professor_id
-                        and (p_id, s_id) in ps
-                    ):
-                        busy_vars.append(ps[(p_id, s_id)])
+                    for s_id in clique:
+                        if (p_id, prof.professor_id, s_id) in pms:
+                            busy_vars.append(pms[(p_id, prof.professor_id, s_id)])
+                        if (
+                            cfg.check_supervisor_slot_conflict
+                            and proj.supervisor_id == prof.professor_id
+                            and (p_id, s_id) in ps
+                        ):
+                            busy_vars.append(ps[(p_id, s_id)])
                 if len(busy_vars) > 1:
                     model.Add(sum(busy_vars) <= 1)
+
+        # Hard constraint: No student attends two simultaneous or overlapping defenses
+        projs_by_student: Dict[int, List[int]] = {}
+        for proj in projects:
+            for sid in proj.student_ids:
+                projs_by_student.setdefault(sid, []).append(proj.project_id)
+        for _sid, st_proj_ids in projs_by_student.items():
+            if len(st_proj_ids) <= 1:
+                continue
+            for clique in time_cliques:
+                st_vars = [
+                    ps[(p_id, s_id)]
+                    for p_id in st_proj_ids
+                    for s_id in clique
+                    if (p_id, s_id) in ps
+                ]
+                if len(st_vars) > 1:
+                    model.Add(sum(st_vars) <= 1)
 
         # Hard constraint: Max jury workload per professor + track workload for balancing
         workload_vars: Dict[int, cp_model.IntVar] = {}
@@ -417,23 +533,26 @@ class JuryAndDefenseScheduler:
 
         if status_code not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
             diag = self._build_infeasibility_diagnostics(
-                projects, professors, rooms, slots, available_prof_slots, conflicts, cfg
+                projects, professors, rooms, slots, effective_avail, conflicts, cfg
             )
             val_report = validate_jury_schedule(
-                [], projects, professors, rooms, slots, available_prof_slots, conflicts, cfg
+                [], projects, professors, rooms, slots, effective_avail, conflicts, cfg
             )
-            return JurySolveResult(
-                solver_status=status_str,
-                is_optimal=False,
-                execution_time_seconds=elapsed,
-                scheduled_count=0,
-                unscheduled_project_ids=[p.project_id for p in projects],
-                scheduled_defenses=[],
-                workload_distribution=[],
-                objective_value=None,
-                objective_breakdown={},
-                validation_report=val_report,
-                diagnostics=diag,
+            return (
+                JurySolveResult(
+                    solver_status=status_str,
+                    is_optimal=False,
+                    execution_time_seconds=elapsed,
+                    scheduled_count=0,
+                    unscheduled_project_ids=[p.project_id for p in projects],
+                    scheduled_defenses=[],
+                    workload_distribution=[],
+                    objective_value=None,
+                    objective_breakdown={},
+                    validation_report=val_report,
+                    diagnostics=diag,
+                ),
+                was_pruned,
             )
 
         # Extract solution
@@ -455,7 +574,7 @@ class JuryAndDefenseScheduler:
                     chosen_slot_id = sl.slot_id
                     slot_pen_actual += slot_order[sl.slot_id]
                     for rm in rooms:
-                        if solver.Value(prs[(p_id, rm.room_id, sl.slot_id)]) == 1:
+                        if (p_id, rm.room_id, sl.slot_id) in prs and solver.Value(prs[(p_id, rm.room_id, sl.slot_id)]) == 1:
                             chosen_room_id = rm.room_id
                             break
                     break
@@ -507,6 +626,7 @@ class JuryAndDefenseScheduler:
                     end_time=sl_obj.end_time.strftime("%H:%M"),
                     slot_label=sl_obj.label or f"{sl_obj.date.isoformat()} {sl_obj.start_time.strftime('%H:%M')}",
                     jury_members=members,
+                    student_ids=list(proj.student_ids),
                 )
             )
 
@@ -520,7 +640,7 @@ class JuryAndDefenseScheduler:
             professors=professors,
             rooms=rooms,
             slots=slots,
-            available_prof_slots=available_prof_slots,
+            available_prof_slots=effective_avail,
             conflicts=conflicts,
             config=cfg,
         )
@@ -548,24 +668,27 @@ class JuryAndDefenseScheduler:
         avg_compat = round(compat_sum_actual / max(1, total_assigned_seats), 1)
         spread_val = int(solver.Value(spread_var))
 
-        return JurySolveResult(
-            solver_status=status_str,
-            is_optimal=(status_code == cp_model.OPTIMAL),
-            execution_time_seconds=elapsed,
-            scheduled_count=len(scheduled_defenses),
-            unscheduled_project_ids=[],
-            scheduled_defenses=scheduled_defenses,
-            workload_distribution=workload_dist,
-            objective_value=round(float(solver.ObjectiveValue()), 2),
-            objective_breakdown={
-                "average_jury_compatibility_pct": avg_compat,
-                "compatibility_weighted_gain": round(cfg.weight_compatibility * compat_sum_actual, 1),
-                "workload_spread": spread_val,
-                "workload_balance_penalty": round(cfg.weight_workload_balance * 100 * spread_val, 1),
-                "slot_compactness_penalty": round(cfg.weight_slot_compactness * slot_pen_actual, 1),
-            },
-            validation_report=validation_report,
-            diagnostics=[],
+        return (
+            JurySolveResult(
+                solver_status=status_str,
+                is_optimal=(status_code == cp_model.OPTIMAL),
+                execution_time_seconds=elapsed,
+                scheduled_count=len(scheduled_defenses),
+                unscheduled_project_ids=[],
+                scheduled_defenses=scheduled_defenses,
+                workload_distribution=workload_dist,
+                objective_value=round(float(solver.ObjectiveValue()), 2),
+                objective_breakdown={
+                    "average_jury_compatibility_pct": avg_compat,
+                    "compatibility_weighted_gain": round(cfg.weight_compatibility * compat_sum_actual, 1),
+                    "workload_spread": spread_val,
+                    "workload_balance_penalty": round(cfg.weight_workload_balance * 100 * spread_val, 1),
+                    "slot_compactness_penalty": round(cfg.weight_slot_compactness * slot_pen_actual, 1),
+                },
+                validation_report=validation_report,
+                diagnostics=[],
+            ),
+            was_pruned,
         )
 
 

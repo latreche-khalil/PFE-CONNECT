@@ -160,9 +160,23 @@ export const AllocationTab: React.FC<Props> = ({
               </Badge>
               <Badge variant="green">Encadrements préservés : {allocPreview.preserved_confirmed_count}</Badge>
               <Badge variant="teal">Nouvelles propositions : {allocPreview.suggested_count}</Badge>
+              {allocPreview.unassigned_count > 0 && (
+                <Badge variant="amber">Non affectés : {allocPreview.unassigned_count}</Badge>
+              )}
               <Badge variant="neutral">Temps : {allocPreview.execution_time_seconds}s</Badge>
             </div>
             <p className="text-xs text-slate-600">{allocPreview.objective_explanation}</p>
+
+            {allocPreview.unassigned_reasons && Object.keys(allocPreview.unassigned_reasons).length > 0 && (
+              <div className="rounded border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
+                <div className="font-semibold mb-1">Projets sans encadrant compatible :</div>
+                <ul className="list-disc pl-5 space-y-0.5 text-[11px]">
+                  {Object.entries(allocPreview.unassigned_reasons).map(([pid, reason]: [string, any]) => (
+                    <li key={pid}>Projet #{pid} : {String(reason)}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             {allocPreview.suggestions.length > 0 ? (
               <>

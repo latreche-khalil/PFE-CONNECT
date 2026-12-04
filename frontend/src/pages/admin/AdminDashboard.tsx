@@ -243,8 +243,8 @@ export const AdminDashboard: React.FC = () => {
         licence_evaluators_count: Math.max(1, Math.min(4, licenceEvalCount)),
         master_evaluators_count: Math.max(1, Math.min(4, masterEvalCount)),
         exclude_supervisor: excludeSup,
-        check_supervisor_slot_conflict: true,
-        enforce_department_match: false,
+        check_supervisor_slot_conflict: juryConfig?.check_supervisor_slot_conflict ?? true,
+        enforce_department_match: juryConfig?.enforce_department_match ?? false,
         default_time_limit_seconds: timeLimitSec,
         weight_compatibility: juryConfig?.weight_compatibility ?? 100,
         weight_workload_balance: juryConfig?.weight_workload_balance ?? 40,
@@ -255,22 +255,61 @@ export const AdminDashboard: React.FC = () => {
     } catch (err) { setBanner({ type: 'error', message: extractErrorMessage(err) }); }
   };
 
-  const handleRunSolver = async () => {
+  const handleRunSolver = async (persist = false) => {
     const roles = rolesInput.split(',').map((r) => r.trim().toUpperCase()).filter(Boolean);
     setSolving(true); setBanner(null);
     try {
-      await api.put('/jury/config', { required_roles: roles.length > 0 ? roles : ['PRESIDENT', 'EXAMINER'], licence_evaluators_count: licenceEvalCount, master_evaluators_count: masterEvalCount, exclude_supervisor: excludeSup, check_supervisor_slot_conflict: true, enforce_department_match: false, default_time_limit_seconds: timeLimitSec, weight_compatibility: juryConfig?.weight_compatibility ?? 100, weight_workload_balance: juryConfig?.weight_workload_balance ?? 40, weight_slot_compactness: juryConfig?.weight_slot_compactness ?? 5 });
-      const res = await api.post('/jury/optimize', { required_roles: roles.length > 0 ? roles : ['PRESIDENT', 'EXAMINER'], licence_evaluators_count: licenceEvalCount, master_evaluators_count: masterEvalCount, exclude_supervisor: excludeSup, time_limit_seconds: timeLimitSec, persist: true, run_async: false });
-      const result = res.data.result;
+      await api.put('/jury/config', {
+        required_roles: roles.length > 0 ? roles : ['PRESIDENT', 'EXAMINER'],
+        licence_evaluators_count: licenceEvalCount,
+        master_evaluators_count: masterEvalCount,
+        exclude_supervisor: excludeSup,
+        check_supervisor_slot_conflict: juryConfig?.check_supervisor_slot_conflict ?? true,
+        enforce_department_match: juryConfig?.enforce_department_match ?? false,
+        default_time_limit_seconds: timeLimitSec,
+        weight_compatibility: juryConfig?.weight_compatibility ?? 100,
+        weight_workload_balance: juryConfig?.weight_workload_balance ?? 40,
+        weight_slot_compactness: juryConfig?.weight_slot_compactness ?? 5,
+      });
+      const res = await api.post('/jury/optimize', {
+        required_roles: roles.length > 0 ? roles : ['PRESIDENT', 'EXAMINER'],
+        licence_evaluators_count: licenceEvalCount,
+        master_evaluators_count: masterEvalCount,
+        exclude_supervisor: excludeSup,
+        time_limit_seconds: timeLimitSec,
+        persist,
+        run_async: false,
+      });
+      const result = { ...res.data.result, is_preview: !persist };
       setLastSolveResult(result);
       if (result.solver_status === 'OPTIMAL' || result.solver_status === 'FEASIBLE') {
-        setBanner({ type: 'success', message: `Planification terminée (${result.solver_status}) en ${result.execution_time_seconds}s : ${result.scheduled_count} soutenance(s). Validation : ${result.validation_report.is_valid ? 'CONFORME' : 'CONFLITS DÉTECTÉS'}.` });
+        setBanner({
+          type: 'success',
+          message: persist
+            ? `Planning publié (${result.solver_status}) en ${result.execution_time_seconds}s : ${result.scheduled_count} soutenance(s) enregistrée(s).`
+            : `Simulation prête (${result.solver_status}) en ${result.execution_time_seconds}s : ${result.scheduled_count} soutenance(s). Vérifiez puis cliquez sur « Publier le planning ».`,
+        });
       } else {
         setBanner({ type: 'warning', message: `Planification : ${result.solver_status}. Consultez le diagnostic.` });
       }
       await loadAll(true);
     } catch (err) { setBanner({ type: 'error', message: extractErrorMessage(err) }); }
     finally { setSolving(false); }
+  };
+
+  const handleToggleRoom = async (roomId: number) => {
+    try { await api.patch(`/scheduling/rooms/${roomId}/toggle`); setBanner({ type: 'info', message: 'Statut de la salle mis à jour.' }); await loadAll(true); }
+    catch (err) { setBanner({ type: 'error', message: extractErrorMessage(err) }); }
+  };
+
+  const handleDeleteRoom = async (roomId: number) => {
+    try { await api.delete(`/scheduling/rooms/${roomId}`); setBanner({ type: 'info', message: 'Salle supprimée.' }); await loadAll(true); }
+    catch (err) { setBanner({ type: 'error', message: extractErrorMessage(err) }); }
+  };
+
+  const handleDeleteSlot = async (slotId: number) => {
+    try { await api.delete(`/scheduling/slots/${slotId}`); setBanner({ type: 'info', message: 'Créneau supprimé.' }); await loadAll(true); }
+    catch (err) { setBanner({ type: 'error', message: extractErrorMessage(err) }); }
   };
 
   const handleAddRoom = async (e: React.FormEvent) => {
@@ -660,9 +699,13 @@ export const AdminDashboard: React.FC = () => {
               onExcludeSupChange={setExcludeSup}
               onTimeLimitChange={setTimeLimitSec}
               onSaveJuryConfig={handleSaveJuryConfig}
-              onRunSolver={handleRunSolver}
+              onRunSolver={() => handleRunSolver(false)}
+              onPublishSchedule={() => handleRunSolver(true)}
               onAddRoom={handleAddRoom}
+              onToggleRoom={handleToggleRoom}
+              onDeleteRoom={handleDeleteRoom}
               onAddSlot={handleAddSlot}
+              onDeleteSlot={handleDeleteSlot}
               onBatchGenerateSlots={handleBatchGenerateSlots}
               onAddConflict={handleAddConflict}
               onDeleteConflict={handleDeleteConflict}

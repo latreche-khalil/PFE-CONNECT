@@ -7,7 +7,7 @@ Admin always reviews suggested allocations before confirmation.
 from __future__ import annotations
 
 import time as time_mod
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Set, Tuple
 
 from ortools.sat.python import cp_model
 
@@ -23,6 +23,8 @@ class GlobalSupervisorAllocator:
         professors: List[AllocationProfessorInput],
         compatibility_scores: Dict[Tuple[int, int], float],
         time_limit_seconds: int = 10,
+        min_compatibility_score: float = 20.0,
+        allowed_pairs: Optional[Set[Tuple[int, int]]] = None,
     ) -> Dict[str, object]:
         start_ts = time_mod.perf_counter()
 
@@ -37,6 +39,8 @@ class GlobalSupervisorAllocator:
                 "preserved_confirmed_count": len(preserved),
                 "suggested_count": 0,
                 "unassigned_count": 0,
+                "unassigned_project_ids": [],
+                "unassigned_reasons": {},
                 "suggestions": [],
                 "objective_explanation": "Tous les projets disposent déjà d'un encadrant confirmé.",
             }
@@ -46,29 +50,48 @@ class GlobalSupervisorAllocator:
             for prof in professors
             if prof.availability and prof.current_confirmed_count < prof.maximum_supervision_capacity
         ]
-        prof_map = {p.professor_id: p for p in professors}
 
         model = cp_model.CpModel()
         x: Dict[Tuple[int, int], cp_model.IntVar] = {}
+        eligible_profs_for_project: Dict[int, List[AllocationProfessorInput]] = {}
 
         for proj in unassigned:
+            proj_elig: List[AllocationProfessorInput] = []
             for prof in eligible_profs:
-                x[(proj.project_id, prof.professor_id)] = model.NewBoolVar(
-                    f"alloc_{proj.project_id}_{prof.professor_id}"
+                pair = (proj.project_id, prof.professor_id)
+                if allowed_pairs is not None and pair not in allowed_pairs:
+                    continue
+                compat = compatibility_scores.get(pair, 0.0)
+                has_explicit_pref = (
+                    prof.professor_id in proj.preferred_professor_ids
+                    or proj.project_id in prof.preferred_project_ids
                 )
-            # Hard constraint: assign each project to at most one supervisor
-            if eligible_profs:
-                model.Add(sum(x[(proj.project_id, prof.professor_id)] for prof in eligible_profs) <= 1)
+                if compat < min_compatibility_score and not has_explicit_pref:
+                    continue
+                x[pair] = model.NewBoolVar(f"alloc_{proj.project_id}_{prof.professor_id}")
+                proj_elig.append(prof)
+            eligible_profs_for_project[proj.project_id] = proj_elig
+            # Hard constraint: assign each project to at most one eligible & suitable supervisor
+            if proj_elig:
+                model.Add(sum(x[(proj.project_id, prof.professor_id)] for prof in proj_elig) <= 1)
 
         # Hard constraint: respect remaining professor capacity
         total_load_vars: Dict[int, cp_model.IntVar] = {}
         max_cap_overall = max((p.maximum_supervision_capacity for p in professors), default=1)
         for prof in eligible_profs:
             rem = prof.maximum_supervision_capacity - prof.current_confirmed_count
-            assigned_here = [x[(proj.project_id, prof.professor_id)] for proj in unassigned]
-            model.Add(sum(assigned_here) <= rem)
+            assigned_here = [
+                x[(proj.project_id, prof.professor_id)]
+                for proj in unassigned
+                if (proj.project_id, prof.professor_id) in x
+            ]
+            if assigned_here:
+                model.Add(sum(assigned_here) <= rem)
             tl = model.NewIntVar(0, prof.maximum_supervision_capacity, f"sup_load_{prof.professor_id}")
-            model.Add(tl == prof.current_confirmed_count + sum(assigned_here))
+            if assigned_here:
+                model.Add(tl == prof.current_confirmed_count + sum(assigned_here))
+            else:
+                model.Add(tl == prof.current_confirmed_count)
             total_load_vars[prof.professor_id] = tl
 
         max_load = model.NewIntVar(0, max_cap_overall, "max_sup_load")
@@ -81,15 +104,15 @@ class GlobalSupervisorAllocator:
             model.Add(max_load == 0)
             model.Add(min_load == 0)
 
-        # Objective: maximize assigned projects + technical compatibility + preferences - workload spread
+        # Objective: maximize assigned suitable projects + compatibility + preferences - workload spread
         obj_terms = []
-        for proj in unassigned:
-            for prof in eligible_profs:
-                compat = int(round(compatibility_scores.get((proj.project_id, prof.professor_id), 40.0)))
-                pref_bonus = 15 if prof.professor_id in proj.preferred_professor_ids else 0
-                prof_pref_bonus = 10 if proj.project_id in prof.preferred_project_ids else 0
-                # Large assignment reward (500) ensures matching as many students as capacity permits
-                obj_terms.append((500 + compat * 3 + pref_bonus + prof_pref_bonus) * x[(proj.project_id, prof.professor_id)])
+        for (proj_id, prof_id), var in x.items():
+            proj = next(p for p in unassigned if p.project_id == proj_id)
+            prof = next(p for p in eligible_profs if p.professor_id == prof_id)
+            compat = int(round(compatibility_scores.get((proj_id, prof_id), 0.0)))
+            pref_bonus = 15 if prof_id in proj.preferred_professor_ids else 0
+            prof_pref_bonus = 10 if proj_id in prof.preferred_project_ids else 0
+            obj_terms.append((500 + compat * 3 + pref_bonus + prof_pref_bonus) * var)
 
         model.Maximize(sum(obj_terms) - 80 * (max_load - min_load))
 
@@ -108,15 +131,16 @@ class GlobalSupervisorAllocator:
 
         suggestions = []
         unassigned_after = []
+        unassigned_reasons: Dict[int, str] = {}
         if status_code in (cp_model.OPTIMAL, cp_model.FEASIBLE):
             for proj in unassigned:
                 chosen = None
-                for prof in eligible_profs:
+                for prof in eligible_profs_for_project.get(proj.project_id, []):
                     if solver.Value(x[(proj.project_id, prof.professor_id)]) == 1:
                         chosen = prof
                         break
                 if chosen:
-                    score = round(compatibility_scores.get((proj.project_id, chosen.professor_id), 40.0), 1)
+                    score = round(compatibility_scores.get((proj.project_id, chosen.professor_id), 0.0), 1)
                     reasons = [f"Compatibilité technique calculée : {score}%."]
                     if chosen.professor_id in proj.preferred_professor_ids:
                         reasons.append("Correspond à une préférence exprimée par l'étudiant.")
@@ -139,6 +163,14 @@ class GlobalSupervisorAllocator:
                     )
                 else:
                     unassigned_after.append(proj.project_id)
+                    if not eligible_profs_for_project.get(proj.project_id):
+                        unassigned_reasons[proj.project_id] = (
+                            f"Aucun encadrant éligible ne dépasse le seuil minimal de compatibilité ({int(min_compatibility_score)}%)."
+                        )
+                    else:
+                        unassigned_reasons[proj.project_id] = (
+                            "Capacité maximale atteinte chez tous les encadrants compatibles."
+                        )
 
         return {
             "solver_status": status_str,
@@ -148,10 +180,11 @@ class GlobalSupervisorAllocator:
             "suggested_count": len(suggestions),
             "unassigned_count": len(unassigned_after),
             "unassigned_project_ids": unassigned_after,
+            "unassigned_reasons": unassigned_reasons,
             "suggestions": suggestions,
             "objective_explanation": (
-                "Maximisation du nombre de projets affectés, de la compatibilité technique globale (×3), "
-                "des préférences mutuelles et équilibrage de la charge d'encadrement, tout en préservant "
-                "l'intégralité des encadrements déjà confirmés."
+                f"Maximisation du nombre de projets affectés (seuil minimal {int(min_compatibility_score)}%), "
+                "de la compatibilité technique globale (×3), des préférences mutuelles et équilibrage de la charge, "
+                "tout en préservant les encadrements confirmés."
             ),
         }

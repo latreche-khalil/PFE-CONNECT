@@ -48,6 +48,7 @@ class ProjectForJury:
     department_id: int
     student_name: str = ""
     academic_level: str = "M2"
+    student_ids: List[int] = field(default_factory=list)
 
 
 @dataclass
@@ -79,6 +80,11 @@ class DefenseSlotInput:
     start_time: time
     end_time: time
     label: str = ""
+
+
+def slots_overlap(a: DefenseSlotInput, b: DefenseSlotInput) -> bool:
+    """Return True iff two defense slots share the same date and have overlapping time intervals."""
+    return a.date == b.date and a.start_time < b.end_time and b.start_time < a.end_time
 
 
 @dataclass
@@ -114,6 +120,7 @@ class ScheduledDefenseOut:
     slot_label: str
     jury_members: List[JuryMemberAssignmentOut]
     academic_level: str = "M2"
+    student_ids: List[int] = field(default_factory=list)
 
 
 @dataclass

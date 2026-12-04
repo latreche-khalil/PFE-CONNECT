@@ -50,8 +50,12 @@ interface Props {
   onTimeLimitChange: (v: number) => void;
   onSaveJuryConfig: () => void;
   onRunSolver: () => void;
+  onPublishSchedule: () => void;
   onAddRoom: (e: React.FormEvent) => void;
+  onToggleRoom: (id: number) => void;
+  onDeleteRoom: (id: number) => void;
   onAddSlot: (e: React.FormEvent) => void;
+  onDeleteSlot: (id: number) => void;
   onBatchGenerateSlots: (e: React.FormEvent) => void;
   onAddConflict: (e: React.FormEvent) => void;
   onDeleteConflict: (id: number) => void;
@@ -85,8 +89,8 @@ export const JuryTab: React.FC<Props> = ({
   batchStartDate, batchEndDate, batchDailyStart, batchDailyEnd,
   batchDuration, batchBreak, generatingSlots,
   onLicenceEvalChange, onMasterEvalChange,
-  onExcludeSupChange, onTimeLimitChange, onSaveJuryConfig, onRunSolver,
-  onAddRoom, onAddSlot, onBatchGenerateSlots, onAddConflict, onDeleteConflict,
+  onExcludeSupChange, onTimeLimitChange, onSaveJuryConfig, onRunSolver, onPublishSchedule,
+  onAddRoom, onToggleRoom, onDeleteRoom, onAddSlot, onDeleteSlot, onBatchGenerateSlots, onAddConflict, onDeleteConflict,
   onMarkAllEligible, onOpenImport, onDownloadCsv,
   onNewRoomNameChange, onNewRoomCapChange, onNewRoomLocChange,
   onNewSlotDateChange, onNewSlotStartChange, onNewSlotEndChange, onNewSlotLabelChange,
@@ -119,10 +123,18 @@ export const JuryTab: React.FC<Props> = ({
             >
               <Download className="h-3.5 w-3.5" /> Exporter planning
             </Button>
-            <Button disabled={solving} onClick={onRunSolver}>
+            <Button disabled={solving} variant="secondary" onClick={onRunSolver}>
               <Play className="h-4 w-4" />
-              {solving ? 'Planification...' : 'Lancer la planification'}
+              {solving ? 'Calcul...' : 'Simuler le planning'}
             </Button>
+            {lastSolveResult?.is_preview &&
+              (lastSolveResult.solver_status === 'OPTIMAL' || lastSolveResult.solver_status === 'FEASIBLE') &&
+              lastSolveResult.validation_report?.is_valid && (
+                <Button disabled={solving} onClick={onPublishSchedule}>
+                  <CheckCircle2 className="h-4 w-4" />
+                  Publier le planning ({lastSolveResult.scheduled_count})
+                </Button>
+              )}
           </div>
         }
       >
@@ -351,12 +363,29 @@ export const JuryTab: React.FC<Props> = ({
         <Card title={`Salles (${rooms.length})`}>
           <div className="space-y-2 mb-3">
             {rooms.map((r) => (
-              <div key={r.id} className="flex items-center justify-between rounded border border-slate-200 px-3 py-2 text-xs">
-                <div>
-                  <div className="font-semibold text-[#2C4B7C]">{r.name}</div>
+              <div key={r.id} className="flex items-center justify-between gap-2 rounded border border-slate-200 px-3 py-2 text-xs">
+                <div className="min-w-0">
+                  <div className="font-semibold text-[#2C4B7C] truncate">{r.name}</div>
                   <div className="text-[11px] text-slate-500">{r.location} · {r.capacity} places</div>
                 </div>
-                <Badge variant={r.is_active ? 'green' : 'neutral'}>{r.is_active ? 'Active' : 'Inactive'}</Badge>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => onToggleRoom(r.id)}
+                    title={r.is_active ? 'Désactiver la salle' : 'Activer la salle'}
+                    className="cursor-pointer"
+                  >
+                    <Badge variant={r.is_active ? 'green' : 'neutral'}>{r.is_active ? 'Active' : 'Inactive'}</Badge>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onDeleteRoom(r.id)}
+                    className="text-slate-400 hover:text-red-700 px-1"
+                    title="Supprimer la salle"
+                  >
+                    ✕
+                  </button>
+                </div>
               </div>
             ))}
           </div>
@@ -385,9 +414,19 @@ export const JuryTab: React.FC<Props> = ({
         <Card title={`Créneaux (${slots.length})`}>
           <div className="space-y-2 mb-3 max-h-52 overflow-y-auto">
             {slots.map((s) => (
-              <div key={s.id} className="rounded border border-slate-200 px-3 py-2 text-xs">
-                <div className="font-semibold text-[#2C4B7C]">{s.date} · {s.start_time}–{s.end_time}</div>
-                <div className="text-[11px] text-slate-500">{s.label}</div>
+              <div key={s.id} className="flex items-start justify-between gap-2 rounded border border-slate-200 px-3 py-2 text-xs">
+                <div className="min-w-0">
+                  <div className="font-semibold text-[#2C4B7C]">{s.date} · {s.start_time}–{s.end_time}</div>
+                  <div className="text-[11px] text-slate-500 truncate">{s.label}</div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onDeleteSlot(s.id)}
+                  className="text-slate-400 hover:text-red-700 px-1 shrink-0"
+                  title="Supprimer le créneau"
+                >
+                  ✕
+                </button>
               </div>
             ))}
           </div>

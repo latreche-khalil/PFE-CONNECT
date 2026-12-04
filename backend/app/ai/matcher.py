@@ -47,6 +47,7 @@ class ProjectMatchInput:
     technical_skills: List[str] = field(default_factory=list)
     preferred_technologies: List[str] = field(default_factory=list)
     research_interests: List[str] = field(default_factory=list)
+    department_id: Optional[int] = None
 
     def all_required_skills(self) -> List[str]:
         seen: Set[str] = set()
@@ -91,6 +92,7 @@ class ProfessorCandidate:
     maximum_supervision_capacity: int
     current_supervision_count: int
     availability: bool
+    department_id: Optional[int] = None
 
     @property
     def remaining_capacity(self) -> int:
@@ -341,6 +343,7 @@ class SupervisorMatcher:
         mode: str = "combined",
         related_domains: Optional[Dict[str, Set[str]]] = None,
         concept_bridges: Optional[List[Tuple[str, str]]] = None,
+        cross_department_penalty: float = 0.0,
     ) -> Dict[str, object]:
         """Rank professors for a project with full score breakdowns and grounded explanations.
 
@@ -393,15 +396,32 @@ class SupervisorMatcher:
             elif mode == "structured_skills_only":
                 overall = skill_score
             else:
-                overall = (
-                    w.technical_skills * skill_score
-                    + w.semantic_similarity * sem_sim
-                    + w.academic_domain * domain_score
-                    + w.research_interests * research_score
-                )
+                # Re-normalize active weights when required skills are absent so missing input doesn't inject a fake 50% floor
+                w_sk = w.technical_skills if required_skills else 0.0
+                w_sem = w.semantic_similarity
+                w_dom = w.academic_domain
+                w_ri = w.research_interests if (project.research_interests or matched_research) else 0.0
+                w_sum = w_sk + w_sem + w_dom + w_ri
+                if w_sum > 0:
+                    overall = (
+                        (w_sk / w_sum) * skill_score
+                        + (w_sem / w_sum) * sem_sim
+                        + (w_dom / w_sum) * domain_score
+                        + (w_ri / w_sum) * research_score
+                    )
+                else:
+                    overall = sem_sim
                 # Penalize cross-domain false positives when neither skills nor domain match
-                if domain_score <= 0.2 and skill_score < 0.25:
+                if domain_score <= 0.2 and (not required_skills or skill_score < 0.25):
                     overall *= 0.65
+                # Apply configured cross-department proximity penalty when project & professor departments differ
+                is_cross_dept = (
+                    project.department_id is not None
+                    and prof.department_id is not None
+                    and prof.department_id != project.department_id
+                )
+                if is_cross_dept and cross_department_penalty > 0.0:
+                    overall *= max(0.1, 1.0 - min(0.9, float(cross_department_penalty)))
 
             explanations: List[str] = []
             if domain_reason:
@@ -416,6 +436,20 @@ class SupervisorMatcher:
                 )
             if best_hist and best_overlap >= 1:
                 explanations.append(f"Expérience d'encadrement pertinente : « {best_hist} ».")
+            if (
+                mode == "combined"
+                and project.department_id is not None
+                and prof.department_id is not None
+                and prof.department_id != project.department_id
+                and cross_department_penalty > 0.0
+            ):
+                explanations.append(
+                    f"Profil inter-département ({prof.department_name}) : pénalité de proximité de {int(round(cross_department_penalty * 100))}% appliquée."
+                )
+            if not required_skills:
+                explanations.append(
+                    "Note : compétences techniques du projet non renseignées — score calculé sur le domaine, le titre et la description."
+                )
             if not explanations:
                 explanations.append(
                     "Compatibilité sémantique partielle basée sur le profil académique général."
@@ -487,6 +521,9 @@ class SupervisorMatcher:
         projects: List[Tuple[int, ProjectMatchInput]],
         professors: List[ProfessorCandidate],
         weights: Optional[MatchingWeights] = None,
+        related_domains: Optional[Dict[str, Set[str]]] = None,
+        concept_bridges: Optional[List[Tuple[str, str]]] = None,
+        cross_department_penalty: float = 0.0,
     ) -> Dict[Tuple[int, int], float]:
         """Compute pairwise compatibility scores (0..100) for optimization engines."""
         matrix: Dict[Tuple[int, int], float] = {}
@@ -499,6 +536,9 @@ class SupervisorMatcher:
                 weights=weights,
                 include_ineligible=True,
                 force_tfidf=True,
+                related_domains=related_domains,
+                concept_bridges=concept_bridges,
+                cross_department_penalty=cross_department_penalty,
             )
             for item in res["recommendations"] + res["filtered_out"]:
                 matrix[(project_id, item["professor_id"])] = float(item["overall_score"])

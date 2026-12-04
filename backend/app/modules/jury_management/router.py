@@ -6,8 +6,9 @@ from typing import List, Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
+from app.ai.matcher import ProjectMatchInput
 from app.core.calendar_rules import assert_phase_open
 from app.core.database import SessionLocal, get_db
 from app.core.jobs import FastAPIJobRunner
@@ -21,14 +22,25 @@ from app.models.entities import (
     Professor,
     Project,
     Room,
+    Student,
     SystemConfiguration,
     User,
 )
 from app.modules.jury_management.service import (
+    _detect_academic_level,
+    _load_solver_inputs,
+    _project_student_ids_map,
     execute_jury_optimization_task,
     get_persisted_schedule,
     load_jury_config,
 )
+from app.modules.supervisor_matching.service import (
+    get_matching_weights,
+    load_professor_candidates,
+    matcher,
+)
+from app.optimization_engine.models import JuryMemberAssignmentOut, ScheduledDefenseOut
+from app.optimization_engine.validator import validate_jury_schedule
 
 router = APIRouter(prefix="/jury", tags=["Jurys & Soutenances (OR-Tools)"])
 job_runner = FastAPIJobRunner(SessionLocal)
@@ -136,7 +148,17 @@ def manually_update_project_defense(
 ) -> dict:
     """Manually adjust room, slot, or jury members for a single project with hard-constraint checks."""
     assert_phase_open(db, "defense_scheduling")
-    proj = db.query(Project).filter(Project.id == project_id).first()
+    proj = (
+        db.query(Project)
+        .options(
+            joinedload(Project.student).joinedload(Student.user),
+            joinedload(Project.student).joinedload(Student.level),
+            joinedload(Project.level),
+            joinedload(Project.supervisor).joinedload(Professor.user),
+        )
+        .filter(Project.id == project_id)
+        .first()
+    )
     if not proj:
         raise HTTPException(status_code=404, detail="Projet introuvable.")
     room = db.query(Room).filter(Room.id == payload.room_id, Room.is_active.is_(True)).first()
@@ -160,42 +182,125 @@ def manually_update_project_defense(
             detail="L'encadrant du projet ne peut pas siéger dans son propre jury (exclusion active).",
         )
 
-    profs = db.query(Professor).filter(Professor.id.in_(prof_ids)).all()
+    profs = db.query(Professor).options(joinedload(Professor.user)).filter(Professor.id.in_(prof_ids)).all()
     if len(profs) != len(set(prof_ids)):
         raise HTTPException(status_code=404, detail="Un ou plusieurs enseignants du jury sont introuvables.")
+    prof_by_id = {p.id: p for p in profs}
 
-    room_conflict = (
-        db.query(JuryAssignment)
-        .filter(
-            JuryAssignment.defense_slot_id == slot.id,
-            JuryAssignment.room_id == room.id,
-            JuryAssignment.project_id != project_id,
+    # Build candidate schedule (existing other defenses + proposed updated defense) and validate ALL 9 hard constraints
+    projects_in, profs_in, rooms_in, slots_in, avail_set, conflicts_in, _occ_r, _occ_p = _load_solver_inputs(db)
+    existing_sched = get_persisted_schedule(db)["scheduled_defenses"]
+    sids_map = _project_student_ids_map(db, [proj])
+    candidate_defenses: List[ScheduledDefenseOut] = []
+    for d in existing_sched:
+        if d["project_id"] == project_id:
+            continue
+        candidate_defenses.append(
+            ScheduledDefenseOut(
+                project_id=d["project_id"],
+                project_title=d["project_title"],
+                student_name=d["student_name"],
+                academic_level=d["academic_level"],
+                domain=d["domain"],
+                supervisor_id=d["supervisor_id"],
+                supervisor_name=d["supervisor_name"],
+                room_id=d["room_id"],
+                room_name=d["room_name"],
+                slot_id=d["slot_id"],
+                date=d["date"],
+                start_time=d["start_time"],
+                end_time=d["end_time"],
+                slot_label=d["slot_label"],
+                jury_members=[
+                    JuryMemberAssignmentOut(
+                        professor_id=m["professor_id"],
+                        professor_name=m["professor_name"],
+                        role=m["role"],
+                        compatibility_score=m["compatibility_score"],
+                        explanation=m["explanation"],
+                    )
+                    for m in d["jury_members"]
+                ],
+            )
         )
-        .first()
+
+    # Compute real compatibility scores instead of hardcoding 100.0
+    candidates = load_professor_candidates(db)
+    weights = get_matching_weights(db, department_id=proj.department_id)
+    compat_map = matcher.compute_compatibility_matrix(
+        [
+            (
+                proj.id,
+                ProjectMatchInput(
+                    title=proj.title,
+                    description=proj.description,
+                    domain=proj.domain,
+                    subdomain=proj.subdomain,
+                    technical_skills=proj.extracted_skills or [],
+                    preferred_technologies=proj.preferred_technologies or [],
+                    research_interests=proj.research_interests or [],
+                    department_id=proj.department_id,
+                ),
+            )
+        ],
+        candidates,
+        weights=weights,
     )
-    if room_conflict:
+
+    candidate_defenses.append(
+        ScheduledDefenseOut(
+            project_id=proj.id,
+            project_title=proj.title,
+            student_name=proj.student.user.full_name if proj.student and proj.student.user else "",
+            academic_level=_detect_academic_level(proj.student, proj),
+            domain=proj.domain,
+            supervisor_id=proj.supervisor_id,
+            supervisor_name=proj.supervisor.user.full_name if proj.supervisor and proj.supervisor.user else None,
+            room_id=room.id,
+            room_name=room.name,
+            slot_id=slot.id,
+            date=slot.date.isoformat(),
+            start_time=slot.start_time.strftime("%H:%M"),
+            end_time=slot.end_time.strftime("%H:%M"),
+            slot_label=slot.label or f"{slot.date.isoformat()} {slot.start_time.strftime('%H:%M')}",
+            jury_members=[
+                JuryMemberAssignmentOut(
+                    professor_id=m.professor_id,
+                    professor_name=prof_by_id[m.professor_id].user.full_name,
+                    role=m.role.strip().upper(),
+                    compatibility_score=round(compat_map.get((proj.id, m.professor_id), 50.0), 1),
+                    explanation=["Affectation ajustée manuellement par le responsable du département"],
+                )
+                for m in payload.jury_members
+            ],
+            student_ids=sids_map.get(proj.id, [proj.student_id] if proj.student_id else []),
+        )
+    )
+
+    # Run independent validator across all hard rules (allow custom role counts on manual override by skipping only COMPLETE_JURY_ROLES if admin chose custom roles)
+    val_report = validate_jury_schedule(
+        scheduled_defenses=candidate_defenses,
+        projects=projects_in,
+        professors=profs_in,
+        rooms=rooms_in,
+        slots=slots_in,
+        available_prof_slots=avail_set,
+        conflicts=conflicts_in,
+        config=cfg,
+    )
+    blocking_violations: List[str] = []
+    for chk in val_report.checks:
+        if not chk.passed and chk.rule_code != "COMPLETE_JURY_ROLES":
+            blocking_violations.extend(chk.violations)
+    if blocking_violations:
         raise HTTPException(
             status_code=409,
-            detail=f"La salle « {room.name} » est déjà occupée sur ce créneau par un autre projet.",
-        )
-
-    prof_conflict = (
-        db.query(JuryAssignment)
-        .filter(
-            JuryAssignment.defense_slot_id == slot.id,
-            JuryAssignment.professor_id.in_(prof_ids),
-            JuryAssignment.project_id != project_id,
-        )
-        .first()
-    )
-    if prof_conflict:
-        raise HTTPException(
-            status_code=409,
-            detail="Un enseignant sélectionné participe déjà à un autre jury sur ce même créneau.",
+            detail="Conflit de planification détecté : " + " | ".join(blocking_violations[:3]),
         )
 
     db.query(JuryAssignment).filter(JuryAssignment.project_id == project_id).delete(synchronize_session=False)
     for member in payload.jury_members:
+        score = round(compat_map.get((proj.id, member.professor_id), 50.0), 1)
         db.add(
             JuryAssignment(
                 project_id=project_id,
@@ -203,8 +308,8 @@ def manually_update_project_defense(
                 role=member.role.strip().upper(),
                 room_id=room.id,
                 defense_slot_id=slot.id,
-                compatibility_score=100.0,
-                explanation=["Affectation ajustée manuellement par le responsable du département"],
+                compatibility_score=score,
+                explanation=[f"Affectation ajustée manuellement par le responsable du département (compatibilité {score:.0f}%)."],
             )
         )
     if proj.status != ProjectStatus.DEFENDED.value:

@@ -107,12 +107,21 @@ def create_room(
 def toggle_room(
     room_id: int,
     db: Session = Depends(get_db),
-    _admin: User = Depends(require_roles(UserRole.ADMIN)),
+    admin: User = Depends(require_roles(UserRole.ADMIN)),
 ) -> dict:
     room = db.query(Room).filter(Room.id == room_id).first()
     if not room:
         raise HTTPException(status_code=404, detail="Salle introuvable.")
     room.is_active = not room.is_active
+    db.add(
+        AuditLog(
+            user_id=admin.id,
+            action="ROOM_TOGGLED",
+            entity_type="Room",
+            entity_id=room.id,
+            details={"name": room.name, "is_active": room.is_active},
+        )
+    )
     db.commit()
     return {"id": room.id, "is_active": room.is_active}
 
@@ -121,12 +130,22 @@ def toggle_room(
 def delete_room(
     room_id: int,
     db: Session = Depends(get_db),
-    _admin: User = Depends(require_roles(UserRole.ADMIN)),
+    admin: User = Depends(require_roles(UserRole.ADMIN)),
 ) -> None:
     room = db.query(Room).filter(Room.id == room_id).first()
     if not room:
         raise HTTPException(status_code=404, detail="Salle introuvable.")
+    room_name = room.name
     db.delete(room)
+    db.add(
+        AuditLog(
+            user_id=admin.id,
+            action="ROOM_DELETED",
+            entity_type="Room",
+            entity_id=room_id,
+            details={"name": room_name},
+        )
+    )
     db.commit()
 
 
@@ -285,12 +304,22 @@ def generate_defense_slots_batch(
 def delete_defense_slot(
     slot_id: int,
     db: Session = Depends(get_db),
-    _admin: User = Depends(require_roles(UserRole.ADMIN)),
+    admin: User = Depends(require_roles(UserRole.ADMIN)),
 ) -> None:
     slot = db.query(DefenseSlot).filter(DefenseSlot.id == slot_id).first()
     if not slot:
         raise HTTPException(status_code=404, detail="Créneau introuvable.")
+    label = slot.label or f"{slot.date.isoformat()} {slot.start_time.strftime('%H:%M')}"
     db.delete(slot)
+    db.add(
+        AuditLog(
+            user_id=admin.id,
+            action="DEFENSE_SLOT_DELETED",
+            entity_type="DefenseSlot",
+            entity_id=slot_id,
+            details={"label": label},
+        )
+    )
     db.commit()
 
 
@@ -350,12 +379,22 @@ def create_conflict(
 def delete_conflict(
     conflict_id: int,
     db: Session = Depends(get_db),
-    _admin: User = Depends(require_roles(UserRole.ADMIN)),
+    admin: User = Depends(require_roles(UserRole.ADMIN)),
 ) -> None:
     c = db.query(ConflictRestriction).filter(ConflictRestriction.id == conflict_id).first()
     if not c:
         raise HTTPException(status_code=404, detail="Restriction introuvable.")
+    details = {"project_id": c.project_id, "professor_id": c.professor_id}
     db.delete(c)
+    db.add(
+        AuditLog(
+            user_id=admin.id,
+            action="CONFLICT_DELETED",
+            entity_type="ConflictRestriction",
+            entity_id=conflict_id,
+            details=details,
+        )
+    )
     db.commit()
 
 
@@ -363,7 +402,7 @@ def delete_conflict(
 def admin_update_professor_availability(
     payload: AdminAvailabilityToggle,
     db: Session = Depends(get_db),
-    _admin: User = Depends(require_roles(UserRole.ADMIN)),
+    admin: User = Depends(require_roles(UserRole.ADMIN)),
 ) -> dict:
     existing = (
         db.query(AvailabilitySlot)
@@ -379,5 +418,19 @@ def admin_update_professor_availability(
         existing.is_available = payload.is_available
     else:
         db.add(AvailabilitySlot(**payload.model_dump()))
+    db.add(
+        AuditLog(
+            user_id=admin.id,
+            action="PROFESSOR_AVAILABILITY_UPDATED",
+            entity_type="AvailabilitySlot",
+            details={
+                "professor_id": payload.professor_id,
+                "date": payload.date.isoformat(),
+                "start_time": payload.start_time.strftime("%H:%M"),
+                "end_time": payload.end_time.strftime("%H:%M"),
+                "is_available": payload.is_available,
+            },
+        )
+    )
     db.commit()
     return {"updated": True}

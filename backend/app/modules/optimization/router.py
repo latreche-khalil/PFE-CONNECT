@@ -15,6 +15,7 @@ from app.core.security import require_roles
 from app.domain.enums import JobStatus, ProjectStatus, RequestStatus, UserRole
 from app.models.entities import (
     AuditLog,
+    DepartmentMatchingConfig,
     Notification,
     OptimizationJob,
     Professor,
@@ -27,6 +28,7 @@ from app.modules.supervisor_matching.service import (
     get_matching_weights,
     load_professor_candidates,
     matcher,
+    recommend_for_project,
 )
 from app.optimization_engine.allocation_solver import GlobalSupervisorAllocator
 from app.optimization_engine.models import AllocationProfessorInput, AllocationProjectInput
@@ -57,10 +59,20 @@ def preview_global_allocation(
             joinedload(Project.student).joinedload(Student.user),
             joinedload(Project.supervision_requests),
             joinedload(Project.professor_interests),
+            joinedload(Project.skills_rel),
+            joinedload(Project.research_interests_rel),
+            joinedload(Project.domain_rel),
         )
+        .filter(~Project.status.in_([ProjectStatus.ARCHIVED.value, ProjectStatus.DEFENDED.value]))
         .all()
     )
-    db_profs = db.query(Professor).options(joinedload(Professor.user)).all()
+    db_profs = (
+        db.query(Professor)
+        .join(User, Professor.user_id == User.id)
+        .options(joinedload(Professor.user))
+        .filter(User.is_active.is_(True))
+        .all()
+    )
 
     prof_interests_map = {p.id: [] for p in db_profs}
     for proj in db_projects:
@@ -96,31 +108,25 @@ def preview_global_allocation(
         for p in db_profs
     ]
 
-    proj_match_inputs = [
-        (
-            p.id,
-            ProjectMatchInput(
-                title=p.title,
-                description=p.description,
-                domain=p.domain,
-                subdomain=p.subdomain,
-                technical_skills=p.extracted_skills or [],
-                preferred_technologies=p.preferred_technologies or [],
-                research_interests=p.research_interests or [],
-            ),
-        )
-        for p in db_projects
-        if p.supervisor_id is None
-    ]
-    candidates = load_professor_candidates(db)
-    weights = get_matching_weights(db)
-    compat_matrix = matcher.compute_compatibility_matrix(proj_match_inputs, candidates, weights=weights)
+    # Compute compatibility AND department-respecting allowed pairs via recommend_for_project()
+    # so cross-department policies, cross_department_penalty, M:N taxonomies, and DB concept bridges are honored!
+    compat_matrix = {}
+    allowed_pairs = set()
+    for p in db_projects:
+        if p.supervisor_id is not None:
+            continue
+        rec = recommend_for_project(db, p, include_ineligible=False)
+        for item in rec["recommendations"]:
+            pair = (p.id, item["professor_id"])
+            compat_matrix[pair] = float(item["overall_score"])
+            allowed_pairs.add(pair)
 
     result = allocator.solve(
         projects=alloc_projects,
         professors=alloc_profs,
         compatibility_scores=compat_matrix,
         time_limit_seconds=time_limit_seconds,
+        allowed_pairs=allowed_pairs,
     )
 
     job = OptimizationJob(
@@ -164,24 +170,51 @@ def confirm_global_allocation(
         if not proj or not prof:
             skipped.append({"project_id": item.project_id, "reason": "Projet ou enseignant introuvable."})
             continue
+        if not prof.user or not prof.user.is_active:
+            skipped.append({"project_id": item.project_id, "reason": "Compte enseignant désactivé."})
+            continue
+        if not prof.availability:
+            skipped.append({"project_id": item.project_id, "reason": f"{prof.user.full_name} est actuellement indisponible."})
+            continue
         if proj.supervisor_id is not None:
             skipped.append({"project_id": item.project_id, "reason": "Encadrement déjà confirmé (préservé)."})
             continue
+
+        proj_dept_id = proj.department_id or (proj.student.department_id if proj.student else None)
+        if proj_dept_id is not None and prof.department_id != proj_dept_id:
+            dmc = db.query(DepartmentMatchingConfig).filter_by(department_id=proj_dept_id).first()
+            if dmc and not dmc.allow_cross_department_supervisors:
+                skipped.append({"project_id": item.project_id, "reason": "Encadrement inter-département désactivé pour ce département."})
+                continue
 
         cap_upd = db.execute(
             update(Professor)
             .where(
                 Professor.id == prof.id,
+                Professor.availability.is_(True),
                 Professor.current_supervision_count < Professor.maximum_supervision_capacity,
             )
             .values(current_supervision_count=Professor.current_supervision_count + 1)
         )
         if cap_upd.rowcount != 1:
-            skipped.append({"project_id": item.project_id, "reason": f"Capacité maximale atteinte pour {prof.user.full_name}."})
+            skipped.append({"project_id": item.project_id, "reason": f"Capacité maximale atteinte ou indisponibilité pour {prof.user.full_name}."})
             continue
 
         proj.supervisor_id = prof.id
         proj.status = ProjectStatus.SUPERVISED.value
+        # Cancel competing pending requests on the same project
+        db.execute(
+            update(SupervisionRequest)
+            .where(
+                SupervisionRequest.project_id == proj.id,
+                SupervisionRequest.status == RequestStatus.PENDING.value,
+            )
+            .values(
+                status=RequestStatus.CANCELLED.value,
+                professor_response_note="Annulée automatiquement suite à l'affectation globale validée.",
+                response_at=now,
+            )
+        )
         db.add(
             SupervisionRequest(
                 project_id=proj.id,
