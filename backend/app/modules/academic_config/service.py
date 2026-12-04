@@ -520,16 +520,33 @@ def _get_or_create_research_interest(
     if not norm:
         return None
 
+    # Prefer shared university-wide research interest first, then department-specific, then alias match
     ri = (
         db.query(ResearchInterest)
-        .filter(
-            or_(ResearchInterest.department_id.is_(None), ResearchInterest.department_id == department_id),
-            ResearchInterest.normalized_name == norm,
-        )
+        .filter(ResearchInterest.department_id.is_(None), ResearchInterest.normalized_name == norm)
         .first()
     )
     if ri:
         return ri
+
+    if department_id is not None:
+        ri = (
+            db.query(ResearchInterest)
+            .filter(ResearchInterest.department_id == department_id, ResearchInterest.normalized_name == norm)
+            .first()
+        )
+        if ri:
+            return ri
+
+    candidates = (
+        db.query(ResearchInterest)
+        .filter(or_(ResearchInterest.department_id.is_(None), ResearchInterest.department_id == department_id))
+        .all()
+    )
+    for cand in candidates:
+        alias_norms = {normalize_text(a) for a in (cand.aliases or [])}
+        if norm in alias_norms:
+            return cand
 
     ri = ResearchInterest(
         department_id=department_id,
@@ -548,17 +565,31 @@ def _get_or_create_research_interest(
 def resolve_academic_domain(
     db: Session, domain_name: Optional[str], department_id: Optional[int]
 ) -> Optional[AcademicDomain]:
+    """Resolve an input domain label against active curated AcademicDomain records without auto-creating duplicates.
+
+    Prefers department-scoped active domains over shared university-wide domains and normalizes
+    case, accents, whitespace, and punctuation/apostrophes via canonical slug comparison.
+    Returns None for custom/unrecognized domains so existing raw profile strings are preserved
+    without polluting the academic_domains catalog.
+    """
     cleaned = (domain_name or "").strip()
     if not cleaned:
         return None
-    norm = normalize_text(cleaned)
+    target_slug = _slugify(cleaned)
+    norm = re.sub(r"\s+", " ", normalize_text(cleaned)).strip()
     rows = (
         db.query(AcademicDomain)
-        .filter(or_(AcademicDomain.department_id.is_(None), AcademicDomain.department_id == department_id))
+        .filter(
+            AcademicDomain.is_active.is_(True),
+            or_(AcademicDomain.department_id.is_(None), AcademicDomain.department_id == department_id),
+        )
         .all()
     )
-    for row in rows:
-        if normalize_text(row.name) == norm or row.slug == _slugify(cleaned):
+    # Deterministic precedence: department-specific match before shared (department_id IS NULL)
+    ordered_rows = sorted(rows, key=lambda r: (0 if (department_id is not None and r.department_id == department_id) else 1, r.id))
+    for row in ordered_rows:
+        row_norm = re.sub(r"\s+", " ", normalize_text(row.name or "")).strip()
+        if row_norm == norm or row.slug == target_slug or _slugify(row.name or "") == target_slug:
             return row
     return None
 

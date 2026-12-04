@@ -273,15 +273,20 @@ export const StudentDashboard: React.FC = () => {
         team_member_names: projectType === 'TEAM' ? csv(teamMembersText) : [], visibility,
       });
       let sentDirectly = false;
+      let directRequestError: string | null = null;
       if (baseTopic && requestBaseProfDirectly && baseTopic.professor_remaining_capacity > 0) {
         try {
           await api.post('/supervision-requests', { project_id: res.data.id, professor_id: baseTopic.professor_id, message: baseProfMessage.trim() || `Bonjour ${baseTopic.professor_name}, je souhaite travailler avec vous sur votre sujet proposé « ${baseTopic.title} ».` });
           sentDirectly = true;
         } catch (reqErr) {
-          setBanner({ type: 'error', message: `Projet enregistré, mais la demande directe a échoué : ${extractErrorMessage(reqErr)}` });
+          directRequestError = `Projet enregistré, mais la demande directe a échoué : ${extractErrorMessage(reqErr)}`;
         }
       }
-      setBanner({ type: 'success', message: sentDirectly && baseTopic ? `Projet enregistré et demande envoyée à ${baseTopic.professor_name} !` : `Projet « ${res.data.title} » enregistré avec succès. Découvrez les encadrants recommandés !` });
+      if (directRequestError) {
+        setBanner({ type: 'error', message: directRequestError });
+      } else {
+        setBanner({ type: 'success', message: sentDirectly && baseTopic ? `Projet enregistré et demande envoyée à ${baseTopic.professor_name} !` : `Projet « ${res.data.title} » enregistré avec succès. Découvrez les encadrants recommandés !` });
+      }
       setSelectedProjectId(res.data.id); setTitle(''); setDescription(''); setDomain(''); setSubdomain(''); setSkillsText(''); setTechText(''); setResearchText(''); setAnalysis(null); setBaseTopic(null); setBaseProfMessage('');
       await loadAll(true); await refreshNotifications();
       if (sentDirectly) { setActiveTab('requests'); } else { setActiveTab('find-supervisor'); await loadRecommendations(res.data.id); }
@@ -475,7 +480,7 @@ export const StudentDashboard: React.FC = () => {
         <>
           {activeTab === 'overview' && (
             <OverviewTab
-              projects={projects} requests={requests} teamState={teamState}
+              projects={projects} topicsCount={topics.length} requests={requests} teamState={teamState}
               defenseSchedule={defenseSchedule} pfeCalendar={pfeCalendar}
               campaignPhases={campaignPhases} supervisedProject={supervisedProject}
               pendingTeamInvitesCount={pendingTeamInvitesCount} onNavigate={setActiveTab}

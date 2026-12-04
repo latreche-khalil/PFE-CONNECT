@@ -16,7 +16,7 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-const PUBLIC_PATHS = new Set(['/', '/catalog', '/matching', '/faq', '/login', '/register']);
+const PUBLIC_PATHS = new Set(['/', '/explore', '/catalog', '/matching', '/faq', '/login', '/register']);
 
 api.interceptors.response.use(
   (response) => response,

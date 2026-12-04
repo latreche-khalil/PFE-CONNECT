@@ -1,10 +1,12 @@
-import React from 'react';
-import { Download, Plus } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { ChevronLeft, ChevronRight, Download, Plus } from 'lucide-react';
 import { Badge, Button, Card } from '../../../components/ui';
 
 interface Props {
   students: any[];
+  studentsTotal?: number;
   professors: any[];
+  professorsTotal?: number;
   adminUsers: any[];
   currentUserId?: number;
   searchPeople: string;
@@ -23,7 +25,9 @@ interface Props {
 
 export const PeopleTab: React.FC<Props> = ({
   students,
+  studentsTotal,
   professors,
+  professorsTotal,
   adminUsers,
   currentUserId,
   searchPeople,
@@ -39,19 +43,39 @@ export const PeopleTab: React.FC<Props> = ({
   onToggleAdminActive,
   onDownloadCsv,
 }) => {
+  const PAGE_SIZE = 25;
+  const [studentPage, setStudentPage] = useState(1);
+  const [profPage, setProfPage] = useState(1);
+
+  useEffect(() => {
+    setStudentPage(1);
+    setProfPage(1);
+  }, [searchPeople]);
+
   const qLower = searchPeople.toLowerCase().trim();
   const filteredStudents = students.filter(
     (s) =>
       !qLower ||
-      s.full_name.toLowerCase().includes(qLower) ||
-      s.student_number.toLowerCase().includes(qLower)
+      (s.full_name || '').toLowerCase().includes(qLower) ||
+      (s.student_number || '').toLowerCase().includes(qLower) ||
+      (s.specialization || '').toLowerCase().includes(qLower) ||
+      (s.email || '').toLowerCase().includes(qLower)
   );
   const filteredProfs = professors.filter(
     (p) =>
       !qLower ||
-      p.full_name.toLowerCase().includes(qLower) ||
-      p.academic_specialization.toLowerCase().includes(qLower)
+      (p.full_name || '').toLowerCase().includes(qLower) ||
+      (p.academic_specialization || '').toLowerCase().includes(qLower) ||
+      (p.email || '').toLowerCase().includes(qLower)
   );
+
+  const profTotalPages = Math.max(1, Math.ceil(filteredProfs.length / PAGE_SIZE));
+  const safeProfPage = Math.min(profPage, profTotalPages);
+  const pagedProfs = filteredProfs.slice((safeProfPage - 1) * PAGE_SIZE, safeProfPage * PAGE_SIZE);
+
+  const studentTotalPages = Math.max(1, Math.ceil(filteredStudents.length / PAGE_SIZE));
+  const safeStudentPage = Math.min(studentPage, studentTotalPages);
+  const pagedStudents = filteredStudents.slice((safeStudentPage - 1) * PAGE_SIZE, safeStudentPage * PAGE_SIZE);
 
   return (
     <div className="space-y-5">
@@ -155,7 +179,9 @@ export const PeopleTab: React.FC<Props> = ({
         </div>
       </Card>
 
-      <Card title={`Enseignants du département (${filteredProfs.length})`}>
+      <Card
+        title={`Enseignants du département (${filteredProfs.length}${professorsTotal && professorsTotal > professors.length ? ` / ${professorsTotal}` : ''})`}
+      >
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
@@ -168,7 +194,7 @@ export const PeopleTab: React.FC<Props> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
-              {filteredProfs.map((p) => (
+              {pagedProfs.map((p) => (
                 <tr key={p.id} className="hover:bg-[#F8FAFC]">
                   <td className="p-2.5">
                     <div className="font-semibold text-[#2C4B7C]">{p.full_name}</div>
@@ -197,9 +223,27 @@ export const PeopleTab: React.FC<Props> = ({
             </tbody>
           </table>
         </div>
+        {profTotalPages > 1 && (
+          <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-600">
+            <span>
+              Affichage {(safeProfPage - 1) * PAGE_SIZE + 1}–{Math.min(safeProfPage * PAGE_SIZE, filteredProfs.length)} sur {filteredProfs.length}
+            </span>
+            <div className="flex items-center gap-2">
+              <Button size="sm" variant="secondary" disabled={safeProfPage <= 1} onClick={() => setProfPage((p) => Math.max(1, p - 1))}>
+                <ChevronLeft className="h-3.5 w-3.5" /> Précédent
+              </Button>
+              <span className="font-medium text-[#2C4B7C]">Page {safeProfPage} / {profTotalPages}</span>
+              <Button size="sm" variant="secondary" disabled={safeProfPage >= profTotalPages} onClick={() => setProfPage((p) => Math.min(profTotalPages, p + 1))}>
+                Suivant <ChevronRight className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+          </div>
+        )}
       </Card>
 
-      <Card title={`Étudiants inscrits (${filteredStudents.length})`}>
+      <Card
+        title={`Étudiants inscrits (${filteredStudents.length}${studentsTotal && studentsTotal > students.length ? ` / ${studentsTotal}` : ''})`}
+      >
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
@@ -212,7 +256,7 @@ export const PeopleTab: React.FC<Props> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
-              {filteredStudents.map((s) => (
+              {pagedStudents.map((s) => (
                 <tr key={s.id} className="hover:bg-[#F8FAFC]">
                   <td className="p-2.5">
                     <div className="font-semibold text-[#2C4B7C]">{s.full_name}</div>
@@ -231,6 +275,22 @@ export const PeopleTab: React.FC<Props> = ({
             </tbody>
           </table>
         </div>
+        {studentTotalPages > 1 && (
+          <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-600">
+            <span>
+              Affichage {(safeStudentPage - 1) * PAGE_SIZE + 1}–{Math.min(safeStudentPage * PAGE_SIZE, filteredStudents.length)} sur {filteredStudents.length}
+            </span>
+            <div className="flex items-center gap-2">
+              <Button size="sm" variant="secondary" disabled={safeStudentPage <= 1} onClick={() => setStudentPage((p) => Math.max(1, p - 1))}>
+                <ChevronLeft className="h-3.5 w-3.5" /> Précédent
+              </Button>
+              <span className="font-medium text-[#2C4B7C]">Page {safeStudentPage} / {studentTotalPages}</span>
+              <Button size="sm" variant="secondary" disabled={safeStudentPage >= studentTotalPages} onClick={() => setStudentPage((p) => Math.min(studentTotalPages, p + 1))}>
+                Suivant <ChevronRight className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+          </div>
+        )}
       </Card>
     </div>
   );

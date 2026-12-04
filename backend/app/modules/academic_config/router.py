@@ -29,7 +29,11 @@ from app.models.entities import (
     University,
     User,
 )
-from app.modules.academic_config.service import bootstrap_department_defaults
+from app.modules.academic_config.service import (
+    _slugify,
+    bootstrap_department_defaults,
+    resolve_academic_domain,
+)
 
 router = APIRouter(prefix="/academic", tags=["Architecture Multi-Départements"])
 
@@ -283,18 +287,44 @@ def create_taxonomy_domain(
     db: Session = Depends(get_db),
     _admin: User = Depends(require_roles(UserRole.ADMIN)),
 ) -> dict:
-    slug = normalize_text(payload.name.strip()).replace(" ", "-")[:80]
+    cleaned_name = payload.name.strip()
+    slug = _slugify(cleaned_name)
+    existing = resolve_academic_domain(db, cleaned_name, payload.department_id)
+    if not existing:
+        existing = (
+            db.query(AcademicDomain)
+            .filter(
+                AcademicDomain.department_id == payload.department_id,
+                AcademicDomain.slug == slug,
+            )
+            .first()
+        )
+    if existing:
+        return {
+            "id": existing.id,
+            "name": existing.name,
+            "slug": existing.slug,
+            "department_id": existing.department_id,
+            "reused": True,
+        }
     dom = AcademicDomain(
         department_id=payload.department_id,
-        name=payload.name.strip(),
+        name=cleaned_name,
         slug=slug,
         keywords=[normalize_text(k) for k in payload.keywords if k.strip()],
         related_domains=payload.related_domains,
         is_default=payload.is_default,
+        is_active=True,
     )
     db.add(dom)
     db.commit()
-    return {"id": dom.id, "name": dom.name, "department_id": dom.department_id}
+    return {
+        "id": dom.id,
+        "name": dom.name,
+        "slug": dom.slug,
+        "department_id": dom.department_id,
+        "reused": False,
+    }
 
 
 @router.get("/departments/{department_id}/config")

@@ -1,5 +1,6 @@
 import React from 'react';
-import { Calendar } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Calendar, ExternalLink } from 'lucide-react';
 import { Badge, Button, Card, EmptyState, ScoreBar, statusBadgeVariant } from '../../../components/ui';
 import { t } from '../../../i18n/fr';
 import { ProjectItem } from '../../../types';
@@ -15,6 +16,7 @@ interface Props {
 export const SupervisorTab: React.FC<Props> = ({
   supervisedProject, defenseSchedule, publishedGrade, onOpenMilestoneModal, onNavigate,
 }) => {
+  const navigate = useNavigate();
   if (!supervisedProject) {
     return (
       <div className="space-y-5">
@@ -40,10 +42,13 @@ export const SupervisorTab: React.FC<Props> = ({
           <div className="rounded border border-slate-200 bg-[#F8FAFC] p-3 text-xs">
             <div className="font-semibold text-[#2C4B7C]">Projet encadré</div>
             <div className="mt-1 text-slate-700">{supervisedProject.title}</div>
-            <div className="mt-2">
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
               <Badge variant={statusBadgeVariant(supervisedProject.status)}>
                 {t.projectStatus[supervisedProject.status] || supervisedProject.status}
               </Badge>
+              <Button size="sm" onClick={() => navigate(`/projects/${supervisedProject.id}`)}>
+                <ExternalLink className="h-3.5 w-3.5" /> Ouvrir l&apos;espace projet
+              </Button>
             </div>
           </div>
         </div>

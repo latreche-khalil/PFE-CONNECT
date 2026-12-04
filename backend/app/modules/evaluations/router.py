@@ -101,20 +101,55 @@ def get_active_rubric(
         )
         if db_criteria:
             return db_criteria
-    cfg = db.query(SystemConfiguration).filter_by(key=_rubric_config_key(lvl)).first()
+    cfg_key = _rubric_config_key(lvl)
+    cfg = None
+    if department_id is not None:
+        cfg = (
+            db.query(SystemConfiguration)
+            .filter(SystemConfiguration.key == cfg_key, SystemConfiguration.department_id == department_id)
+            .first()
+        )
+    if not cfg:
+        cfg = (
+            db.query(SystemConfiguration)
+            .filter(SystemConfiguration.key == cfg_key, SystemConfiguration.department_id.is_(None))
+            .first()
+        )
+    if not cfg and department_id is None:
+        cfg = db.query(SystemConfiguration).filter_by(key=cfg_key).first()
     if cfg and isinstance(cfg.value, dict) and isinstance(cfg.value.get("criteria"), list):
         return cfg.value["criteria"]
     return list(DEFAULT_RUBRIC_L3 if lvl == "L3" else DEFAULT_RUBRIC_M2)
 
 
+def _resolve_project_department_and_level(proj: Optional[Project]) -> tuple[Optional[int], str, Optional[int]]:
+    """Resolve (department_id, level_code, level_id) consistently from project/student academic FKs."""
+    if not proj:
+        return None, "M2", None
+    dept_id = proj.department_id or (proj.student.department_id if proj.student else None)
+    level_id = proj.level_id or (proj.student.level_id if proj.student else None)
+    level_code: Optional[str] = None
+    if getattr(proj, "level", None) and proj.level.code:
+        level_code = proj.level.code.upper()
+    elif proj.student and getattr(proj.student, "level", None) and proj.student.level.code:
+        level_code = proj.student.level.code.upper()
+    if level_code not in ("L3", "M2"):
+        level_code = detect_student_level(proj.student)
+    return dept_id, level_code, level_id
+
+
 def _project_level(db: Session, project_id: int) -> str:
     proj = (
         db.query(Project)
-        .options(joinedload(Project.student))
+        .options(
+            joinedload(Project.level),
+            joinedload(Project.student).joinedload(Student.level),
+        )
         .filter(Project.id == project_id)
         .first()
     )
-    return detect_student_level(proj.student if proj else None)
+    _, lvl, _ = _resolve_project_department_and_level(proj)
+    return lvl
 
 
 def compute_mention(
@@ -210,6 +245,7 @@ def read_rubric(
     total = sum(float(c["weight"]) for c in criteria)
     return {
         "level": lvl,
+        "department_id": resolved_dept_id,
         "criteria": criteria,
         "total_weight": round(total, 2),
         "formula_label": GRADE_FORMULA_LABEL,
@@ -238,13 +274,18 @@ def update_rubric(
         first_dept = db.query(Department).order_by(Department.id).first()
         target_dept_id = first_dept.id if first_dept else None
 
-    cfg = (
-        db.query(SystemConfiguration)
-        .filter(SystemConfiguration.key == cfg_key, SystemConfiguration.department_id == target_dept_id)
-        .first()
-    )
-    if not cfg:
-        cfg = db.query(SystemConfiguration).filter_by(key=cfg_key).first()
+    if target_dept_id is not None:
+        cfg = (
+            db.query(SystemConfiguration)
+            .filter(SystemConfiguration.key == cfg_key, SystemConfiguration.department_id == target_dept_id)
+            .first()
+        )
+    else:
+        cfg = (
+            db.query(SystemConfiguration)
+            .filter(SystemConfiguration.key == cfg_key, SystemConfiguration.department_id.is_(None))
+            .first()
+        )
     if cfg:
         cfg.value = data
     else:
@@ -316,7 +357,9 @@ def list_my_jury_assignments(
     assignments = (
         db.query(JuryAssignment)
         .options(
+            joinedload(JuryAssignment.project).joinedload(Project.level),
             joinedload(JuryAssignment.project).joinedload(Project.student).joinedload(Student.user),
+            joinedload(JuryAssignment.project).joinedload(Project.student).joinedload(Student.level),
             joinedload(JuryAssignment.project).joinedload(Project.supervisor).joinedload(Professor.user),
             joinedload(JuryAssignment.room),
             joinedload(JuryAssignment.defense_slot),
@@ -336,8 +379,7 @@ def list_my_jury_assignments(
         ).all()
     } if assignments else {}
 
-    rubric_l3 = get_active_rubric(db, "L3")
-    rubric_m2 = get_active_rubric(db, "M2")
+    rubric_cache: Dict[tuple[Optional[int], Optional[int], str], List[Dict[str, object]]] = {}
     proj_ids = [a.project_id for a in assignments]
     eval_counts_by_proj: Dict[int, int] = {}
     jury_counts_by_proj: Dict[int, int] = {}
@@ -350,17 +392,26 @@ def list_my_jury_assignments(
     out = []
     for a in assignments:
         proj = a.project
-        lvl = detect_student_level(proj.student)
+        proj_dept_id, lvl, proj_level_id = _resolve_project_department_and_level(proj)
+        cache_key = (proj_dept_id, proj_level_id, lvl)
+        if cache_key not in rubric_cache:
+            rubric_cache[cache_key] = get_active_rubric(
+                db,
+                level=lvl,
+                department_id=proj_dept_id,
+                level_id=proj_level_id,
+            )
         ev = my_evals.get(proj.id)
         res = results_map.get(proj.id)
         out.append(
             {
                 "assignment_id": a.id,
                 "project_id": proj.id,
+                "department_id": proj_dept_id,
                 "project_title": proj.title,
                 "project_description": proj.description,
                 "academic_level": lvl,
-                "rubric": rubric_l3 if lvl == "L3" else rubric_m2,
+                "rubric": rubric_cache[cache_key],
                 "domain": proj.domain,
                 "student_name": proj.student.user.full_name,
                 "team_member_names": proj.team_member_names or [],
@@ -417,14 +468,21 @@ def submit_jury_evaluation(
             detail="Seuls les membres officiellement affectés au jury de ce projet peuvent saisir une évaluation.",
         )
 
-    proj_obj = db.query(Project).options(joinedload(Project.student)).filter_by(id=project_id).first()
-    proj_dept_id = (proj_obj.department_id or (proj_obj.student.department_id if proj_obj.student else None)) if proj_obj else None
-    level = _project_level(db, project_id)
+    proj_obj = (
+        db.query(Project)
+        .options(
+            joinedload(Project.level),
+            joinedload(Project.student).joinedload(Student.level),
+        )
+        .filter_by(id=project_id)
+        .first()
+    )
+    proj_dept_id, level, proj_level_id = _resolve_project_department_and_level(proj_obj)
     rubric = get_active_rubric(
         db,
         level=level,
         department_id=proj_dept_id,
-        level_id=proj_obj.level_id if proj_obj else None,
+        level_id=proj_level_id,
     )
     total_weight = sum(float(c["weight"]) for c in rubric)
     if total_weight <= 0:
@@ -585,31 +643,55 @@ def get_project_evaluation_summary(
 ) -> dict:
     proj = (
         db.query(Project)
-        .options(joinedload(Project.student).joinedload(Student.user))
+        .options(
+            joinedload(Project.level),
+            joinedload(Project.student).joinedload(Student.user),
+            joinedload(Project.student).joinedload(Student.level),
+        )
         .filter(Project.id == project_id)
         .first()
     )
     if not proj:
         raise HTTPException(status_code=404, detail="Projet introuvable.")
 
-    if current_user.role == UserRole.STUDENT.value:
+    viewer_scope: str
+    if current_user.role == UserRole.ADMIN.value:
+        viewer_scope = "ADMIN"
+    elif current_user.role == UserRole.STUDENT.value:
         student = db.query(Student).filter(Student.user_id == current_user.id).first()
         if not student or not student_can_access_project(db, student.id, proj):
             raise HTTPException(status_code=403, detail="Accès refusé.")
+        viewer_scope = "STUDENT"
+    elif current_user.role == UserRole.PROFESSOR.value:
+        prof = db.query(Professor).filter(Professor.user_id == current_user.id).first()
+        if not prof:
+            raise HTTPException(status_code=403, detail="Profil enseignant introuvable.")
+        is_jury = (
+            db.query(JuryAssignment)
+            .filter_by(project_id=project_id, professor_id=prof.id)
+            .first()
+            is not None
+        )
+        is_supervisor = proj.supervisor_id == prof.id
+        if is_jury:
+            viewer_scope = "JURY_MEMBER"
+        elif is_supervisor:
+            viewer_scope = "SUPERVISOR"
+        else:
+            raise HTTPException(
+                status_code=403,
+                detail="Accès refusé : seuls l'encadrant du projet, les membres du jury affectés ou l'administration peuvent consulter ces évaluations.",
+            )
+    else:
+        raise HTTPException(status_code=403, detail="Accès refusé.")
 
-    level = detect_student_level(proj.student)
-    rubric = get_active_rubric(db, level=level)
+    proj_dept_id, level, proj_level_id = _resolve_project_department_and_level(proj)
+    rubric = get_active_rubric(db, level=level, department_id=proj_dept_id, level_id=proj_level_id)
     result = db.query(DefenseResult).filter_by(project_id=project_id).first()
-    evals = (
-        db.query(JuryEvaluation)
-        .options(joinedload(JuryEvaluation.professor).joinedload(Professor.user))
-        .filter(JuryEvaluation.project_id == project_id)
-        .all()
-    )
     jury_members_count = db.query(JuryAssignment).filter_by(project_id=project_id).count()
 
     # For students, expose official grade + organized feedback ONLY once APPROVED by administration
-    if current_user.role == UserRole.STUDENT.value:
+    if viewer_scope == "STUDENT":
         if not result or result.status != "APPROVED":
             return {
                 "project_id": project_id,
@@ -631,6 +713,41 @@ def get_project_evaluation_summary(
             },
         }
 
+    # For non-jury supervisors, expose official defense_result ONLY once APPROVED
+    # (confidential jury deliberation drafts and raw per-evaluator criteria remain restricted to jury & admin).
+    if viewer_scope == "SUPERVISOR":
+        if not result or result.status != "APPROVED":
+            return {
+                "project_id": project_id,
+                "rubric": rubric,
+                "expected_jury_count": jury_members_count,
+                "is_published": False,
+                "status_message": "Les résultats officiels de soutenance seront visibles après validation par le département.",
+                "evaluations": [],
+                "defense_result": None,
+            }
+        return {
+            "project_id": project_id,
+            "rubric": rubric,
+            "expected_jury_count": jury_members_count,
+            "is_published": True,
+            "evaluations": [],
+            "defense_result": {
+                "final_score": result.final_score,
+                "mention": result.mention,
+                "status": result.status,
+                "approved_at": result.approved_at.isoformat() if result.approved_at else None,
+                "organized_feedback": result.organized_feedback,
+            },
+        }
+
+    # ADMIN and assigned JURY_MEMBER receive full deliberation evaluations
+    evals = (
+        db.query(JuryEvaluation)
+        .options(joinedload(JuryEvaluation.professor).joinedload(Professor.user))
+        .filter(JuryEvaluation.project_id == project_id)
+        .all()
+    )
     return {
         "project_id": project_id,
         "rubric": rubric,
@@ -670,7 +787,9 @@ def list_all_defense_evaluations_admin(
     assignments = (
         db.query(JuryAssignment)
         .options(
+            joinedload(JuryAssignment.project).joinedload(Project.level),
             joinedload(JuryAssignment.project).joinedload(Project.student).joinedload(Student.user),
+            joinedload(JuryAssignment.project).joinedload(Project.student).joinedload(Student.level),
             joinedload(JuryAssignment.professor).joinedload(Professor.user),
             joinedload(JuryAssignment.room),
             joinedload(JuryAssignment.defense_slot),
@@ -691,13 +810,15 @@ def list_all_defense_evaluations_admin(
     for pid, a_list in by_proj.items():
         first = a_list[0]
         proj = first.project
+        proj_dept_id, proj_level_code, _ = _resolve_project_department_and_level(proj)
         evs = evals_by_proj.get(pid, [])
         res = results_by_proj.get(pid)
         rows.append(
             {
                 "project_id": pid,
+                "department_id": proj_dept_id,
                 "project_title": proj.title,
-                "academic_level": detect_student_level(proj.student),
+                "academic_level": proj_level_code,
                 "has_president": any(a.role.upper() == "PRESIDENT" for a in a_list),
                 "student_name": proj.student.user.full_name,
                 "domain": proj.domain,
@@ -776,7 +897,11 @@ def admin_record_defense_grade(
     assert_phase_open(db, "grading")
     proj = (
         db.query(Project)
-        .options(joinedload(Project.student).joinedload(Student.user))
+        .options(
+            joinedload(Project.level),
+            joinedload(Project.student).joinedload(Student.user),
+            joinedload(Project.student).joinedload(Student.level),
+        )
         .filter(Project.id == project_id)
         .first()
     )
@@ -884,7 +1009,11 @@ def approve_final_defense_result(
 
     proj = (
         db.query(Project)
-        .options(joinedload(Project.student).joinedload(Student.user))
+        .options(
+            joinedload(Project.level),
+            joinedload(Project.student).joinedload(Student.user),
+            joinedload(Project.student).joinedload(Student.level),
+        )
         .filter(Project.id == project_id)
         .first()
     )

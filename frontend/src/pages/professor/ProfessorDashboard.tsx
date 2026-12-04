@@ -131,6 +131,7 @@ export const ProfessorDashboard: React.FC = () => {
   const [editMaxJury, setEditMaxJury] = useState(5);
   const [editAvail, setEditAvail] = useState(true);
   const [savingProfile, setSavingProfile] = useState(false);
+  const [togglingSlotId, setTogglingSlotId] = useState<number | null>(null);
 
   const loadAll = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -358,6 +359,8 @@ export const ProfessorDashboard: React.FC = () => {
   };
 
   const handleToggleAvailabilitySlot = async (slot: any) => {
+    if (togglingSlotId === slot.defense_slot_id) return;
+    setTogglingSlotId(slot.defense_slot_id);
     try {
       await api.put('/professors/me/availability', [
         {
@@ -370,6 +373,8 @@ export const ProfessorDashboard: React.FC = () => {
       await loadAll(true);
     } catch (err) {
       setBanner({ type: 'error', message: extractErrorMessage(err) });
+    } finally {
+      setTogglingSlotId(null);
     }
   };
 
@@ -815,6 +820,12 @@ export const ProfessorDashboard: React.FC = () => {
                         </div>
 
                         <div className="flex flex-wrap gap-2">
+                          <Button
+                            size="sm"
+                            onClick={() => navigate(`/projects/${p.id}`)}
+                          >
+                            <ExternalLink className="h-3.5 w-3.5" /> Ouvrir l&apos;espace projet
+                          </Button>
                           <Button
                             size="sm"
                             variant="secondary"
@@ -1601,14 +1612,20 @@ export const ProfessorDashboard: React.FC = () => {
                           </div>
                         </div>
                         <button
+                          type="button"
+                          disabled={togglingSlotId === sl.defense_slot_id}
                           onClick={() => handleToggleAvailabilitySlot(sl)}
-                          className={`rounded border px-2.5 py-1 text-xs font-medium ${
+                          className={`rounded border px-2.5 py-1 text-xs font-medium disabled:opacity-50 ${
                             sl.is_available
                               ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
                               : 'border-red-300 bg-red-50 text-red-800'
                           }`}
                         >
-                          {sl.is_available ? 'Disponible' : 'Indisponible'}
+                          {togglingSlotId === sl.defense_slot_id
+                            ? '...'
+                            : sl.is_available
+                            ? 'Disponible'
+                            : 'Indisponible'}
                         </button>
                       </div>
                     ))}

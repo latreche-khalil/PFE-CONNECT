@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { 
   ArrowRight, 
@@ -9,12 +9,36 @@ import {
   CheckCircle,
   Award
 } from 'lucide-react';
+import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { UniversityLogo } from '../components/ui';
 
 export const LandingPage: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const [overviewStats, setOverviewStats] = useState<{
+    open_topics_count: number;
+    supervisors_count: number;
+    domains_count: number;
+  } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    api
+      .get('/public/matching/overview')
+      .then((res) => {
+        if (!active || !res.data) return;
+        setOverviewStats({
+          open_topics_count: Number(res.data.open_topics_count ?? 0),
+          supervisors_count: Number(res.data.supervisors_count ?? 0),
+          domains_count: Number(res.data.domains_count ?? 0),
+        });
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const dashboardPath = user
     ? user.role === 'ADMIN'
@@ -41,7 +65,7 @@ export const LandingPage: React.FC = () => {
             <nav className="hidden md:flex items-center gap-6">
               <a href="#fonctionnalites" className="text-sm text-gray-600 hover:text-[#1E3A5F]">Fonctionnalités</a>
               <a href="#processus" className="text-sm text-gray-600 hover:text-[#1E3A5F]">Processus</a>
-              <a href="#aide" className="text-sm text-gray-600 hover:text-[#1E3A5F]">Aide</a>
+              <Link to="/faq" className="text-sm text-gray-600 hover:text-[#1E3A5F]">Aide</Link>
             </nav>
 
             <div className="flex items-center gap-3">
@@ -111,15 +135,21 @@ export const LandingPage: React.FC = () => {
               {/* Stats */}
               <div className="grid grid-cols-3 gap-6 border-t border-gray-200 pt-8">
                 <div>
-                  <div className="text-3xl font-bold text-[#1E3A5F]">15+</div>
+                  <div className="text-3xl font-bold text-[#1E3A5F]">
+                    {overviewStats ? overviewStats.open_topics_count : '—'}
+                  </div>
                   <div className="text-sm text-gray-600">Sujets Ouverts</div>
                 </div>
                 <div>
-                  <div className="text-3xl font-bold text-[#1E3A5F]">49</div>
+                  <div className="text-3xl font-bold text-[#1E3A5F]">
+                    {overviewStats ? overviewStats.supervisors_count : '—'}
+                  </div>
                   <div className="text-sm text-gray-600">Enseignants</div>
                 </div>
                 <div>
-                  <div className="text-3xl font-bold text-[#1E3A5F]">8</div>
+                  <div className="text-3xl font-bold text-[#1E3A5F]">
+                    {overviewStats ? overviewStats.domains_count : '—'}
+                  </div>
                   <div className="text-sm text-gray-600">Domaines</div>
                 </div>
               </div>
@@ -372,7 +402,7 @@ export const LandingPage: React.FC = () => {
               <h3 className="font-semibold text-gray-900 mb-3">Support</h3>
               <ul className="space-y-2 text-sm text-gray-600">
                 <li><Link to="/faq" className="hover:text-[#1E3A5F]">FAQ</Link></li>
-                <li><a href="#aide" className="hover:text-[#1E3A5F]">Aide</a></li>
+                <li><Link to="/faq" className="hover:text-[#1E3A5F]">Aide</Link></li>
               </ul>
             </div>
           </div>

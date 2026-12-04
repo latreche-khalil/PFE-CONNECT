@@ -1,5 +1,6 @@
 import React from 'react';
-import { Lock, Sparkles } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { ExternalLink, Lock, Sparkles } from 'lucide-react';
 import { Badge, Button, Card, EmptyState, statusBadgeVariant } from '../../../components/ui';
 import { PhaseDeadlineBanner, PfeCalendarData } from '../../../components/CampaignCalendarCard';
 import { t } from '../../../i18n/fr';
@@ -58,6 +59,7 @@ export const ProjectsTab: React.FC<Props> = ({
   onAnalyze, onCreateProject, onDetachBaseTopic, onRequestBaseProfChange,
   onBaseProfMessageChange, onFillMedical, onFillTrustworthyAi, onNavigate,
 }) => {
+  const navigate = useNavigate();
   return (
     <div className="space-y-5">
       <PhaseDeadlineBanner calendar={pfeCalendar} phaseKey="project_selection" />
@@ -271,11 +273,16 @@ export const ProjectsTab: React.FC<Props> = ({
                       <span className="text-xs text-slate-600">
                         {p.supervisor_name ? `Encadrant : ${p.supervisor_name}` : 'Sans encadrant'}
                       </span>
-                      {!p.supervisor_id && (
-                        <Button size="sm" onClick={() => onNavigate('find-supervisor')}>
-                          Recommandations IA
+                      <div className="flex flex-wrap gap-1.5">
+                        <Button size="sm" variant="secondary" onClick={() => navigate(`/projects/${p.id}`)}>
+                          <ExternalLink className="h-3.5 w-3.5" /> Espace projet
                         </Button>
-                      )}
+                        {!p.supervisor_id && (
+                          <Button size="sm" onClick={() => onNavigate('find-supervisor')}>
+                            Recommandations IA
+                          </Button>
+                        )}
+                      </div>
                     </div>
                   </div>
                 ))}

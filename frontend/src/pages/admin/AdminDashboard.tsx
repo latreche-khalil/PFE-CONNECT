@@ -1,9 +1,9 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { BarChart3, Award, Calendar, FileSpreadsheet, FolderKanban, Settings, ShieldCheck, Sparkles, Upload, Users } from 'lucide-react';
 import { api, extractErrorMessage } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { AppShell, NavGroup, NavItem } from '../../components/layout/AppShell';
-import { Button, DashboardSkeleton, Modal, ToastNotification } from '../../components/ui';
+import { AlertBanner, Button, DashboardSkeleton, Modal, ToastNotification } from '../../components/ui';
 import { PfeCalendarPhase } from '../../components/CampaignCalendarCard';
 import { DepartmentDocItem } from '../../components/DepartmentDocumentsCard';
 import { AdminAnalytics, CampaignPhasesState, ProjectItem, ScheduleResponse } from '../../types';
@@ -25,7 +25,9 @@ export const AdminDashboard: React.FC = () => {
   // Data state
   const [analytics, setAnalytics] = useState<AdminAnalytics | null>(null);
   const [students, setStudents] = useState<any[]>([]);
+  const [studentsTotal, setStudentsTotal] = useState(0);
   const [professors, setProfessors] = useState<any[]>([]);
+  const [professorsTotal, setProfessorsTotal] = useState(0);
   const [adminUsers, setAdminUsers] = useState<any[]>([]);
   const [projects, setProjects] = useState<ProjectItem[]>([]);
   const [requests, setRequests] = useState<any[]>([]);
@@ -66,6 +68,10 @@ export const AdminDashboard: React.FC = () => {
   const [adminProjSkills, setAdminProjSkills] = useState('');
   const [adminProjSupervisorId, setAdminProjSupervisorId] = useState<number>(0);
   const [creatingAdminProject, setCreatingAdminProject] = useState(false);
+  const [adminProjectModalError, setAdminProjectModalError] = useState<string | null>(null);
+  const [pvGradeModalError, setPvGradeModalError] = useState<string | null>(null);
+  const rubricLevelRef = useRef<'M2' | 'L3'>('M2');
+  const calendarLevelRef = useRef<'M2' | 'L3'>('M2');
 
   // Jury tab
   const [solving, setSolving] = useState(false);
@@ -159,8 +165,8 @@ export const AdminDashboard: React.FC = () => {
         auditRes, gradeAuditRes, teamsRes, calRes, docsRes, phasesRes, adminsRes,
       ] = await Promise.all([
         api.get<AdminAnalytics>('/analytics/admin-dashboard'),
-        api.get('/users/students'),
-        api.get('/users/professors'),
+        api.get('/users/students?limit=500'),
+        api.get('/users/professors?limit=500'),
         api.get<ProjectItem[]>('/projects'),
         api.get('/supervision-requests'),
         api.get('/scheduling/rooms'),
@@ -170,13 +176,13 @@ export const AdminDashboard: React.FC = () => {
         api.get('/jury/config'),
         api.get('/jury/jobs'),
         api.get('/matching/weights'),
-        api.get('/evaluations/rubric'),
+        api.get(`/evaluations/rubric?level=${rubricLevelRef.current}`),
         api.get('/evaluations/all'),
         api.get('/analytics/academic-settings'),
         api.get('/analytics/audit-logs?limit=60'),
         api.get('/analytics/audit-logs?limit=40&category=grades'),
         api.get('/teams/admin/all'),
-        api.get('/analytics/calendar'),
+        api.get(`/analytics/calendar?level=${calendarLevelRef.current}`),
         api.get<DepartmentDocItem[]>('/documents'),
         api.get<CampaignPhasesState>('/analytics/phases'),
         api.get('/users/admins'),
@@ -207,7 +213,9 @@ export const AdminDashboard: React.FC = () => {
       setAuditGrades(Boolean(ac.require_audit_log_for_grades ?? true));
       setAnalytics(anRes.data);
       setStudents(stRes.data.items || []);
+      setStudentsTotal(Number(stRes.data.total ?? (stRes.data.items || []).length));
       setProfessors(prRes.data.items || []);
+      setProfessorsTotal(Number(prRes.data.total ?? (prRes.data.items || []).length));
       setProjects(pjRes.data);
       setRequests(rqRes.data);
       setRooms(rmRes.data);
@@ -371,14 +379,15 @@ export const AdminDashboard: React.FC = () => {
 
   const handleCreateAdminProject = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!adminProjStudent1) { setBanner({ type: 'error', message: 'Veuillez sélectionner au moins un étudiant.' }); return; }
+    setAdminProjectModalError(null);
+    if (!adminProjStudent1) { setAdminProjectModalError('Veuillez sélectionner au moins un étudiant.'); return; }
     const studentIds = adminProjStudent2 && adminProjStudent2 !== adminProjStudent1 ? [adminProjStudent1, adminProjStudent2] : [adminProjStudent1];
     setCreatingAdminProject(true);
     try {
       await api.post('/projects/admin', { student_ids: studentIds, title: adminProjTitle.trim(), description: adminProjDesc.trim(), domain: adminProjDomain.trim() || null, extracted_skills: adminProjSkills.split(',').map((s) => s.trim()).filter(Boolean), supervisor_id: adminProjSupervisorId > 0 ? adminProjSupervisorId : null });
-      setShowAdminProjectModal(false); setAdminProjTitle(''); setAdminProjDesc(''); setAdminProjDomain(''); setAdminProjSkills(''); setAdminProjStudent1(0); setAdminProjStudent2(0); setAdminProjSupervisorId(0);
+      setShowAdminProjectModal(false); setAdminProjectModalError(null); setAdminProjTitle(''); setAdminProjDesc(''); setAdminProjDomain(''); setAdminProjSkills(''); setAdminProjStudent1(0); setAdminProjStudent2(0); setAdminProjSupervisorId(0);
       setBanner({ type: 'success', message: 'Projet & groupe enregistrés.' }); await loadAll(true);
-    } catch (err) { setBanner({ type: 'error', message: extractErrorMessage(err) }); }
+    } catch (err) { setAdminProjectModalError(extractErrorMessage(err)); }
     finally { setCreatingAdminProject(false); }
   };
 
@@ -408,12 +417,15 @@ export const AdminDashboard: React.FC = () => {
     try {
       const assignments = allocPreview.suggestions.map((s: any) => ({ project_id: s.project_id, professor_id: s.suggested_professor_id }));
       const res = await api.post('/optimization/global-allocation/confirm', { assignments });
-      setBanner({ type: 'success', message: `${res.data.confirmed_count} affectation(s) confirmée(s).` }); setAllocPreview(null); await loadAll(true);
+      const skippedCount = Array.isArray(res.data?.skipped) ? res.data.skipped.length : 0;
+      const skippedHint = skippedCount > 0 ? ` (${skippedCount} ignorée(s) : ${res.data.skipped[0]?.reason || 'contrainte métier'})` : '';
+      setBanner({ type: skippedCount > 0 && res.data.confirmed_count === 0 ? 'warning' : 'success', message: `${res.data.confirmed_count} affectation(s) confirmée(s)${skippedHint}.` }); setAllocPreview(null); await loadAll(true);
     } catch (err) { setBanner({ type: 'error', message: extractErrorMessage(err) }); }
     finally { setConfirmingAlloc(false); }
   };
 
   const handleSwitchRubricLevel = async (lvl: 'M2' | 'L3') => {
+    rubricLevelRef.current = lvl;
     setRubricLevel(lvl);
     try { const res = await api.get(`/evaluations/rubric?level=${lvl}`); setRubricCriteria(res.data?.criteria || []); }
     catch (err) { setBanner({ type: 'error', message: extractErrorMessage(err) }); }
@@ -436,8 +448,9 @@ export const AdminDashboard: React.FC = () => {
     e.preventDefault();
     if (!pvGradeModalTarget) return;
     setSavingPvGrade(true);
-    try { const res = await api.post(`/evaluations/projects/${pvGradeModalTarget.project_id}/admin-record`, { direct_final_score: Number(pvScore), comments: pvComments.trim(), reason: pvReason.trim(), auto_approve: pvAutoApprove }); setBanner({ type: 'success', message: `Note PV enregistrée : ${res.data.final_score.toFixed(2)}/20 (${res.data.mention}).` }); setPvGradeModalTarget(null); await loadAll(true); }
-    catch (err) { setBanner({ type: 'error', message: extractErrorMessage(err) }); }
+    setPvGradeModalError(null);
+    try { const res = await api.post(`/evaluations/projects/${pvGradeModalTarget.project_id}/admin-record`, { direct_final_score: Number(pvScore), comments: pvComments.trim(), reason: pvReason.trim(), auto_approve: pvAutoApprove }); setBanner({ type: 'success', message: `Note PV enregistrée : ${res.data.final_score.toFixed(2)}/20 (${res.data.mention}).` }); setPvGradeModalTarget(null); setPvGradeModalError(null); await loadAll(true); }
+    catch (err) { setPvGradeModalError(extractErrorMessage(err)); }
     finally { setSavingPvGrade(false); }
   };
 
@@ -468,6 +481,7 @@ export const AdminDashboard: React.FC = () => {
   };
 
   const handleSwitchCalendarLevel = async (lvl: 'M2' | 'L3') => {
+    calendarLevelRef.current = lvl;
     setCalendarLevel(lvl);
     try { const res = await api.get(`/analytics/calendar?level=${lvl}`); setCalendarPhases(res.data?.phases || []); setEnforceDeadlines(Boolean(res.data?.enforce_deadlines)); }
     catch (err) { setBanner({ type: 'error', message: extractErrorMessage(err) }); }
@@ -617,7 +631,9 @@ export const AdminDashboard: React.FC = () => {
           {activeTab === 'people' && (
             <PeopleTab
               students={students}
+              studentsTotal={studentsTotal}
               professors={professors}
+              professorsTotal={professorsTotal}
               adminUsers={adminUsers}
               currentUserId={user?.id}
               searchPeople={searchPeople}
@@ -866,8 +882,11 @@ export const AdminDashboard: React.FC = () => {
       )}
 
       {/* Modal: Ajouter Projet & Groupe */}
-      <Modal open={showAdminProjectModal} onClose={() => setShowAdminProjectModal(false)} title="Ajouter un Projet & Groupe validés">
+      <Modal open={showAdminProjectModal} onClose={() => { setShowAdminProjectModal(false); setAdminProjectModalError(null); }} title="Ajouter un Projet & Groupe validés">
         <form onSubmit={handleCreateAdminProject} className="space-y-3.5">
+          {adminProjectModalError && (
+            <AlertBanner type="error" message={adminProjectModalError} onDismiss={() => setAdminProjectModalError(null)} />
+          )}
           {freeStudents.length === 0 ? (
             <div className="rounded border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950 space-y-2">
               <p>Aucun étudiant libre. Utilisez l&apos;import Excel/CSV <strong>Groupes &amp; Sujets</strong>.</p>
@@ -928,8 +947,11 @@ export const AdminDashboard: React.FC = () => {
       </Modal>
 
       {/* Modal: Saisie Note PV */}
-      <Modal open={Boolean(pvGradeModalTarget)} onClose={() => setPvGradeModalTarget(null)} title={`Saisie / Correction Note PV — ${pvGradeModalTarget?.project_title || ''}`}>
+      <Modal open={Boolean(pvGradeModalTarget)} onClose={() => { setPvGradeModalTarget(null); setPvGradeModalError(null); }} title={`Saisie / Correction Note PV — ${pvGradeModalTarget?.project_title || ''}`}>
         <form onSubmit={handleSavePvGrade} className="space-y-4">
+          {pvGradeModalError && (
+            <AlertBanner type="error" message={pvGradeModalError} onDismiss={() => setPvGradeModalError(null)} />
+          )}
           <div>
             <label className="label-field">Note finale de soutenance (/20) *</label>
             <input type="number" required min={0} max={20} step={0.25} value={pvScore} onChange={(e) => setPvScore(e.target.value)} className="input-field font-bold" />

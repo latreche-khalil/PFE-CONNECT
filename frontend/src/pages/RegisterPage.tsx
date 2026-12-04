@@ -8,14 +8,14 @@ import { AlertBanner, Badge, Button, Card, UniversityLogo } from '../components/
 import { mergePublicContext, readPublicContext } from '../utils/publicContext';
 
 const LMD_TRACKS = [
-  'Licence 3 — SI (Systèmes d’Information)',
+  "Licence 3 — SI (Systèmes d'Information)",
   'Licence 3 — ISIL (Ingénierie des SI et du Logiciel)',
   'Master 2 — Intelligence Artificielle (IA)',
   'Master 2 — Sécurité Informatique',
   'Master 2 — Réseaux & Systèmes Distribués (RSD)',
   'Master 2 — Science des Données (Data Science)',
   'Master 2 — Génie Logiciel (GL)',
-  'Master 2 — Systèmes d’Information (SI)',
+  "Master 2 — Systèmes d'Information (SI)",
 ];
 
 const ALL_DOMAINS = [

@@ -10,11 +10,12 @@ from sqlalchemy.orm import Session
 from app.ai.matcher import MatchingWeights, ProjectMatchInput
 from app.core.database import get_db
 from app.core.security import get_current_user, require_roles
-from app.domain.enums import FeedbackRating, UserRole
+from app.domain.enums import FeedbackRating, ProjectVisibility, UserRole
 from app.models.entities import (
     AuditLog,
     Department,
     DepartmentMatchingConfig,
+    JuryAssignment,
     Professor,
     Project,
     RecommendationFeedback,
@@ -60,6 +61,32 @@ class RecommendationFeedbackRequest(BaseModel):
     displayed_score: Optional[float] = None
 
 
+def _assert_can_access_project_matching(db: Session, current_user: User, proj: Project) -> None:
+    if current_user.role == UserRole.ADMIN.value:
+        return
+    if current_user.role == UserRole.STUDENT.value:
+        student = db.query(Student).filter(Student.user_id == current_user.id).first()
+        if not student or not student_can_access_project(db, student.id, proj):
+            raise HTTPException(status_code=403, detail="Accès refusé à ce projet.")
+        return
+    if current_user.role == UserRole.PROFESSOR.value:
+        prof = db.query(Professor).filter(Professor.user_id == current_user.id).first()
+        prof_id = prof.id if prof else -1
+        has_req = any(r.professor_id == prof_id for r in proj.supervision_requests)
+        is_jury = (
+            db.query(JuryAssignment).filter_by(project_id=proj.id, professor_id=prof_id).first() is not None
+        )
+        if (
+            proj.supervisor_id != prof_id
+            and not is_jury
+            and proj.visibility != ProjectVisibility.PUBLIC.value
+            and not has_req
+        ):
+            raise HTTPException(status_code=403, detail="Accès refusé à ce projet privé.")
+        return
+    raise HTTPException(status_code=403, detail="Accès refusé à ce projet.")
+
+
 @router.get("/projects/{project_id}/recommendations")
 def get_project_recommendations(
     project_id: int,
@@ -70,10 +97,7 @@ def get_project_recommendations(
     proj = db.query(Project).filter(Project.id == project_id).first()
     if not proj:
         raise HTTPException(status_code=404, detail="Projet introuvable.")
-    if current_user.role == UserRole.STUDENT.value:
-        student = db.query(Student).filter(Student.user_id == current_user.id).first()
-        if not student or not student_can_access_project(db, student.id, proj):
-            raise HTTPException(status_code=403, detail="Accès refusé à ce projet.")
+    _assert_can_access_project_matching(db, current_user, proj)
     return recommend_for_project(db, proj, include_ineligible=include_ineligible)
 
 
@@ -185,8 +209,10 @@ def submit_recommendation_feedback(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> dict:
-    if not db.query(Project).filter(Project.id == payload.project_id).first():
+    proj = db.query(Project).filter(Project.id == payload.project_id).first()
+    if not proj:
         raise HTTPException(status_code=404, detail="Projet introuvable.")
+    _assert_can_access_project_matching(db, current_user, proj)
     if not db.query(Professor).filter(Professor.id == payload.professor_id).first():
         raise HTTPException(status_code=404, detail="Enseignant introuvable.")
 

@@ -347,10 +347,10 @@ def get_project_workspace(
     defense_result = db.query(DefenseResult).filter_by(project_id=proj.id).first()
     lifecycle = _compute_lifecycle(proj, defense_schedule is not None, defense_result)
 
-    # Evaluation summary respecting governance (students see grade ONLY after APPROVED)
+    # Evaluation summary respecting governance (students and non-jury supervisors see grade ONLY after APPROVED)
     eval_summary = None
     if defense_result:
-        if viewer_role == "STUDENT_MEMBER" and defense_result.status != "APPROVED":
+        if viewer_role in ("STUDENT_MEMBER", "SUPERVISOR") and defense_result.status != "APPROVED":
             eval_summary = {
                 "is_published": False,
                 "status_message": "La note finale sera publiée dès validation officielle par le département.",

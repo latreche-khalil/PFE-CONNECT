@@ -22,6 +22,7 @@ from app.models.entities import (
     Student,
     User,
 )
+from app.modules.academic_config.service import sync_professor_taxonomies
 
 router = APIRouter(prefix="/professors", tags=["Enseignants"])
 
@@ -140,24 +141,41 @@ def update_my_professor_profile(
             )
         p.maximum_supervision_capacity = payload.maximum_supervision_capacity
 
-    for field_name in [
-        "academic_grade",
-        "academic_specialization",
+    list_fields = {
         "domains",
         "technical_skills",
         "programming_languages",
         "frameworks",
         "research_interests",
-        "previous_experience",
-        "supervision_history",
-        "maximum_jury_capacity",
-        "availability",
-    ]:
-        val = getattr(payload, field_name)
-        if val is not None:
-            setattr(p, field_name, val)
+    }
+    try:
+        for field_name in [
+            "academic_grade",
+            "academic_specialization",
+            "domains",
+            "technical_skills",
+            "programming_languages",
+            "frameworks",
+            "research_interests",
+            "previous_experience",
+            "supervision_history",
+            "maximum_jury_capacity",
+            "availability",
+        ]:
+            val = getattr(payload, field_name)
+            if val is not None:
+                if field_name in list_fields:
+                    val = list(dict.fromkeys(item.strip() for item in val if item and item.strip()))
+                elif isinstance(val, str):
+                    val = val.strip()
+                setattr(p, field_name, val)
 
-    db.commit()
+        db.flush()
+        sync_professor_taxonomies(db, p)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
     db.refresh(p)
     return _serialize_professor(p)
 
@@ -266,6 +284,30 @@ def list_my_supervised_projects(
         ]
         overall_pct = round(sum(m["progress_pct"] for m in ms_list) / len(ms_list)) if ms_list else 0
         delayed_cnt = sum(1 for m in ms_list if m["is_delayed"])
+
+        expected_vals: List[float] = []
+        prev_due = proj.created_at.date() if proj.created_at else today
+        for m in sorted_ms:
+            if not m.due_date:
+                expected_vals.append(0.0)
+            elif today >= m.due_date:
+                expected_vals.append(100.0)
+            elif prev_due is not None and today > prev_due and m.due_date > prev_due:
+                span = (m.due_date - prev_due).days
+                elapsed = (today - prev_due).days
+                expected_vals.append(max(0.0, min(100.0, (elapsed / span) * 100.0)))
+            else:
+                expected_vals.append(0.0)
+            prev_due = m.due_date
+        expected_pct = round(sum(expected_vals) / len(expected_vals)) if expected_vals else 0
+        progress_delta = overall_pct - expected_pct
+        if delayed_cnt > 0 or progress_delta <= -10:
+            schedule_pace = "BEHIND"
+        elif progress_delta >= 10:
+            schedule_pace = "AHEAD"
+        else:
+            schedule_pace = "ON_SCHEDULE"
+
         out.append(
             {
                 "id": proj.id,
@@ -280,6 +322,9 @@ def list_my_supervised_projects(
                 "status": proj.status,
                 "defense_eligible": proj.defense_eligible,
                 "overall_progress_pct": overall_pct,
+                "expected_progress_pct": expected_pct,
+                "progress_delta_pct": progress_delta,
+                "schedule_pace": schedule_pace,
                 "delayed_milestones_count": delayed_cnt,
                 "student_name": proj.student.user.full_name,
                 "student_email": proj.student.user.email,

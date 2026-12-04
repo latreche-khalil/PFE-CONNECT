@@ -1,5 +1,6 @@
 import React from 'react';
-import { Download, Plus, Upload } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Download, ExternalLink, Plus, Upload } from 'lucide-react';
 import { Badge, Button, Card, EmptyState, statusBadgeVariant } from '../../../components/ui';
 import { t } from '../../../i18n/fr';
 import { cleanDisplayName } from '../../../utils/format';
@@ -50,6 +51,7 @@ export const ProjectsTab: React.FC<Props> = ({
   onShowProjectModal,
   onDownloadCsv,
 }) => {
+  const navigate = useNavigate();
   const busyIds = new Set(
     adminTeams.flatMap((tm) => (tm.members || []).map((m: any) => m.student_id))
   );
@@ -130,6 +132,13 @@ export const ProjectsTab: React.FC<Props> = ({
                           Archiver
                         </Button>
                       )}
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => navigate(`/projects/${p.id}`)}
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" /> Espace projet
+                      </Button>
                     </div>
                   </td>
                 </tr>

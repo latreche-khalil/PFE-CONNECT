@@ -9,7 +9,9 @@ Strict integrity rules:
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import re
 from typing import List, Optional
+import unicodedata
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
@@ -49,33 +51,69 @@ class RespondInvitationRequest(BaseModel):
     decision: str = Field(pattern="^(ACCEPTED|DECLINED)$")
 
 
+_APOSTROPHE_RE = re.compile(r"[\u2018\u2019\u201A\u201B\u02BC`´]")
+_DASH_RE = re.compile(r"[\u2012\u2013\u2014\u2015\u2212]")
+_WHITESPACE_RE = re.compile(r"\s+")
+
+
+def normalize_cohort_label(value: Optional[str]) -> str:
+    """Normalize cohort/specialization labels across apostrophes, dashes, accents, case, and whitespace."""
+    if not value:
+        return ""
+    text = unicodedata.normalize("NFKC", value)
+    text = _APOSTROPHE_RE.sub("'", text)
+    text = _DASH_RE.sub("-", text)
+    text = "".join(ch for ch in unicodedata.normalize("NFKD", text) if not unicodedata.combining(ch))
+    text = _WHITESPACE_RE.sub(" ", text).strip().lower()
+    return text
+
+
 def _student_level_group(student: Student) -> str:
-    combined = f"{student.academic_year or ''} {student.specialization or ''}".lower()
+    combined = normalize_cohort_label(f"{student.academic_year or ''} {student.specialization or ''}")
     if "master" in combined or "m2" in combined or "m1" in combined:
         return "MASTER"
     if "licence" in combined or "l3" in combined:
         return "LICENCE"
-    return (student.academic_year or "").strip().lower()
+    return normalize_cohort_label(student.academic_year)
+
+
+def _cohort_mismatch_message(inviter: Student) -> str:
+    if _student_level_group(inviter) == "MASTER":
+        return (
+            f"Règle académique : un étudiant de Master ne peut inviter qu'un étudiant de Master "
+            f"de la même spécialité (« {inviter.specialization} »)."
+        )
+    return (
+        f"Règle académique : vous ne pouvez inviter qu'un étudiant du même niveau et de la même spécialité "
+        f"(« {inviter.specialization} »)."
+    )
 
 
 def _check_same_cohort(inviter: Student, target: Student) -> Optional[str]:
-    """Enforce academic cohort rule: Master students can only team up with Master students
-    in the exact same specialization (and Licence students with Licence in the same specialization)."""
-    inv_level = _student_level_group(inviter)
-    tgt_level = _student_level_group(target)
-    inv_spec = (inviter.specialization or "").strip().lower()
-    tgt_spec = (target.specialization or "").strip().lower()
+    """Enforce academic cohort rule, preferring stable program_id when both students have one,
+    with normalized level + specialization fallback for legacy records without program_id."""
+    if (
+        inviter.department_id is not None
+        and target.department_id is not None
+        and inviter.department_id != target.department_id
+    ):
+        return _cohort_mismatch_message(inviter)
 
-    if inv_level != tgt_level or inv_spec != tgt_spec:
-        if inv_level == "MASTER":
-            return (
-                f"Règle académique : un étudiant de Master ne peut inviter qu'un étudiant de Master "
-                f"de la même spécialité (« {inviter.specialization} »)."
-            )
-        return (
-            f"Règle académique : vous ne pouvez inviter qu'un étudiant du même niveau et de la même spécialité "
-            f"(« {inviter.specialization} »)."
-        )
+    if inviter.program_id is not None and target.program_id is not None:
+        if inviter.program_id != target.program_id:
+            return _cohort_mismatch_message(inviter)
+        return None
+
+    if inviter.level_id is not None and target.level_id is not None:
+        same_level = inviter.level_id == target.level_id
+    else:
+        same_level = _student_level_group(inviter) == _student_level_group(target)
+
+    inv_spec = normalize_cohort_label(inviter.specialization)
+    tgt_spec = normalize_cohort_label(target.specialization)
+
+    if not same_level or inv_spec != tgt_spec:
+        return _cohort_mismatch_message(inviter)
     return None
 
 

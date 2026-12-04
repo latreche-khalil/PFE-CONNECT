@@ -1,5 +1,6 @@
 import React from 'react';
-import { CheckCircle2, Lock, Sparkles, UserPlus } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { CheckCircle2, ExternalLink, Lock, Sparkles, UserPlus } from 'lucide-react';
 import { Badge, Button, Card } from '../../../components/ui';
 import { CampaignCalendarCard, PfeCalendarData } from '../../../components/CampaignCalendarCard';
 import { DepartmentDocumentsCard } from '../../../components/DepartmentDocumentsCard';
@@ -8,6 +9,7 @@ import { CampaignPhasesState, ProjectItem } from '../../../types';
 
 interface Props {
   projects: ProjectItem[];
+  topicsCount: number;
   requests: any[];
   teamState: any;
   defenseSchedule: any | null;
@@ -20,6 +22,7 @@ interface Props {
 
 export const OverviewTab: React.FC<Props> = ({
   projects,
+  topicsCount,
   requests,
   teamState,
   defenseSchedule,
@@ -29,6 +32,8 @@ export const OverviewTab: React.FC<Props> = ({
   pendingTeamInvitesCount,
   onNavigate,
 }) => {
+  const navigate = useNavigate();
+  const activeProject = supervisedProject || projects[0] || null;
   const pendingCount = requests.filter((r) => r.status === 'PENDING').length;
   const teamPhaseClosed = campaignPhases ? !campaignPhases.team_formation_open : false;
   const topicPhaseClosed = campaignPhases ? !campaignPhases.topic_selection_open : false;
@@ -85,7 +90,7 @@ export const OverviewTab: React.FC<Props> = ({
               ? defenseSchedule
                 ? `${defenseSchedule.date}`
                 : 'En attente'
-              : projects.length}
+              : topicsCount}
           </div>
           <div className="mt-1 text-xs text-slate-500">
             {topicPhaseClosed
@@ -96,6 +101,18 @@ export const OverviewTab: React.FC<Props> = ({
           </div>
         </Card>
       </div>
+
+      {activeProject && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[4px] border border-[#D8DEE6] bg-white px-4 py-3 text-xs">
+          <div>
+            <div className="font-semibold text-[#2C4B7C]">Espace collaboratif de mon projet PFE</div>
+            <div className="text-slate-600">{activeProject.title} — tâches Kanban, livrables PDF/ZIP et discussions</div>
+          </div>
+          <Button size="sm" onClick={() => navigate(`/projects/${activeProject.id}`)}>
+            <ExternalLink className="h-3.5 w-3.5" /> Ouvrir l&apos;espace projet
+          </Button>
+        </div>
+      )}
 
       {!teamPhaseClosed && pendingTeamInvitesCount > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-[4px] border border-[#B6D4FE] border-l-4 border-l-[#0D6EFD] bg-[#EFF6FF] px-4 py-3 text-xs text-[#1E3A5F]">

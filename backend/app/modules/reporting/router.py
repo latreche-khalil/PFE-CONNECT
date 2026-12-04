@@ -43,6 +43,7 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
+from sqlalchemy import update
 from sqlalchemy.orm import Session, joinedload
 
 from app.ai.analyzer import ProjectAnalyzer
@@ -56,6 +57,7 @@ from app.models.entities import (
     DefenseResult,
     DefenseSlot,
     Department,
+    DepartmentMatchingConfig,
     JuryAssignment,
     Professor,
     Project,
@@ -66,7 +68,14 @@ from app.models.entities import (
     TeamMember,
     User,
 )
-from app.modules.academic_config.service import load_department_taxonomy, sync_project_taxonomies
+from app.modules.academic_config.service import (
+    load_department_taxonomy,
+    resolve_student_program_and_level,
+    sync_professor_taxonomies,
+    sync_project_taxonomies,
+    sync_student_taxonomies,
+)
+from app.modules.teams.router import get_student_active_project
 from app.modules.jury_management.service import get_persisted_schedule
 from app.modules.reporting.csv_utils import clean_name, parse_csv_rows, split_list_field
 from app.modules.reporting.excel_utils import style_xlsx_sheet
@@ -1450,6 +1459,53 @@ def _normalize_header(h: object) -> str:
     return s.replace("-", "_").replace(" ", "_")
 
 
+_KNOWN_IMPORT_HEADERS = {
+    "full_name",
+    "nom_complet",
+    "nom",
+    "email",
+    "e_mail",
+    "student_number",
+    "matricule",
+    "project_code",
+    "code",
+    "project_title",
+    "titre",
+    "titre_projet",
+    "title",
+    "name",
+    "nom_salle",
+    "capacity",
+    "capacite",
+    "students",
+    "etudiants",
+    "student1_name",
+    "supervisor",
+    "encadrant",
+    "domain",
+    "domaine",
+}
+
+
+def _find_xlsx_header_row_index(all_rows: List[tuple]) -> int:
+    """Locate the actual column-header row in an Excel sheet, skipping merged title/instruction banners."""
+    scan_limit = min(len(all_rows), 12)
+    fallback_idx: Optional[int] = None
+    for idx in range(scan_limit):
+        row = all_rows[idx]
+        non_empty = [str(c).strip() for c in row if c is not None and str(c).strip()]
+        if len(non_empty) < 2:
+            continue
+        if non_empty[0].startswith("#"):
+            continue
+        norm_cells = {_normalize_header(c) for c in non_empty}
+        if norm_cells & _KNOWN_IMPORT_HEADERS:
+            return idx
+        if fallback_idx is None:
+            fallback_idx = idx
+    return fallback_idx if fallback_idx is not None else 0
+
+
 def _parse_uploaded_tabular_file(filename: str, content: bytes) -> List[dict]:
     ext = (filename or "").lower().rsplit(".", 1)[-1] if "." in (filename or "") else ""
     if ext in ("xlsx", "xlsm"):
@@ -1460,9 +1516,15 @@ def _parse_uploaded_tabular_file(filename: str, content: bytes) -> List[dict]:
         all_rows = list(ws.iter_rows(values_only=True))
         if len(all_rows) < 2:
             return []
-        headers = [_normalize_header(c) for c in all_rows[0]]
+        header_idx = _find_xlsx_header_row_index(all_rows)
+        if header_idx + 1 >= len(all_rows):
+            return []
+        headers = [_normalize_header(c) for c in all_rows[header_idx]]
         parsed: List[dict] = []
-        for raw in all_rows[1:]:
+        for raw in all_rows[header_idx + 1 :]:
+            first_non_empty = next((str(v).strip() for v in raw if v is not None and str(v).strip()), "")
+            if not first_non_empty or first_non_empty.startswith("#"):
+                continue
             row_dict = {}
             for i, val in enumerate(raw):
                 if i < len(headers) and headers[i]:
@@ -1884,27 +1946,53 @@ def confirm_tabular_import(
     ) -> Optional[Student]:
         existing_u = db.query(User).filter(User.email == email).first()
         if existing_u:
-            return db.query(Student).filter(Student.user_id == existing_u.id).first()
-        if db.query(Student).filter(Student.student_number == student_number).first():
-            return None
-        u = User(full_name=full_name[:120], email=email[:160], password_hash=pw_hash, role=UserRole.STUDENT.value)
+            return db.query(Student).options(joinedload(Student.user)).filter(Student.user_id == existing_u.id).first()
+        existing_by_num = (
+            db.query(Student).options(joinedload(Student.user)).filter(Student.student_number == student_number).first()
+        )
+        if existing_by_num:
+            return existing_by_num
+        u = User(
+            full_name=full_name[:120],
+            email=email[:160],
+            password_hash=pw_hash,
+            role=UserRole.STUDENT.value,
+            department_id=dept.id if dept else None,
+        )
         db.add(u)
         db.flush()
+        prog_id, lvl_id = (
+            resolve_student_program_and_level(db, dept.id, specialization, academic_year)
+            if dept is not None
+            else (None, None)
+        )
         st = Student(
             user_id=u.id,
             student_number=student_number[:40],
             department_id=dept.id,
+            program_id=prog_id,
+            level_id=lvl_id,
             academic_year=academic_year[:40],
             specialization=specialization[:120],
-            technical_skills=skills,
+            technical_skills=list(dict.fromkeys(s.strip() for s in skills if s and s.strip())),
             research_interests=[],
             profile_visibility=ProjectVisibility.PUBLIC.value,
         )
         db.add(st)
         db.flush()
+        sync_student_taxonomies(db, st)
         return st
 
-    dept = db.query(Department).first()
+    dept = (
+        db.query(Department).filter(Department.id == admin.department_id).first()
+        if admin.department_id is not None
+        else None
+    )
+    if not dept:
+        dept = (
+            db.query(Department).filter(Department.is_active.is_(True)).order_by(Department.id).first()
+            or db.query(Department).order_by(Department.id).first()
+        )
     imported = 0
     skipped = 0
 
@@ -2033,45 +2121,105 @@ def confirm_tabular_import(
     elif kind == "groups_topics":
         if not dept:
             raise HTTPException(status_code=400, detail="Département introuvable.")
-        pw_hash = hash_password("Student123!")
-        prof_pw_hash = hash_password("Prof123!")
-        all_profs = db.query(Professor).options(joinedload(Professor.user)).all()
-        profs_by_email = {p.user.email.lower(): p for p in all_profs}
-        profs_by_name = {_normalize_person_name(p.user.full_name): p for p in all_profs}
-        existing_slots = db.query(DefenseSlot).all()
-        db_taxonomy = load_department_taxonomy(db, dept.id)
+        try:
+            pw_hash = hash_password("Student123!")
+            prof_pw_hash = hash_password("Prof123!")
+            all_profs = db.query(Professor).options(joinedload(Professor.user)).all()
+            profs_by_email = {p.user.email.lower(): p for p in all_profs if p.user}
+            profs_by_name = {_normalize_person_name(p.user.full_name): p for p in all_profs if p.user}
+            existing_slots = db.query(DefenseSlot).all()
+            db_taxonomy = load_department_taxonomy(db, dept.id)
+            dept_matching_cfg = db.query(DepartmentMatchingConfig).filter_by(department_id=dept.id).first()
+            allow_cross_dept = bool(dept_matching_cfg.allow_cross_department_supervisors) if dept_matching_cfg else True
 
-        def _ensure_professor(sup_name: str, sup_email: str, dom_name: str, skills_list: List[str]) -> Optional[Professor]:
-            if not sup_email and not sup_name:
+            def _find_existing_professor(sup_name: str, sup_email: str) -> Optional[Professor]:
+                if sup_email and sup_email in profs_by_email:
+                    return profs_by_email[sup_email]
+                norm_n = _normalize_person_name(sup_name)
+                if norm_n and norm_n in profs_by_name:
+                    return profs_by_name[norm_n]
+                target_email = sup_email if ("@" in sup_email) else f"{_slug_identifier(sup_name, 'prof')}@univ-pfe.dz"
+                if target_email in profs_by_email:
+                    return profs_by_email[target_email]
+                u_p = db.query(User).filter(User.email == target_email).first()
+                if u_p:
+                    p_row = db.query(Professor).options(joinedload(Professor.user)).filter(Professor.user_id == u_p.id).first()
+                    if p_row:
+                        profs_by_email[target_email] = p_row
+                        if norm_n:
+                            profs_by_name[norm_n] = p_row
+                        return p_row
                 return None
-            if sup_email and sup_email in profs_by_email:
-                return profs_by_email[sup_email]
-            norm_n = _normalize_person_name(sup_name)
-            if norm_n and norm_n in profs_by_name:
-                return profs_by_name[norm_n]
-            target_email = sup_email if ("@" in sup_email) else f"{_slug_identifier(sup_name, 'prof')}@univ-pfe.dz"
-            if target_email in profs_by_email:
-                return profs_by_email[target_email]
-            display_name = (sup_name or target_email.split("@")[0].replace(".", " ").title())[:120]
-            u_p = db.query(User).filter(User.email == target_email).first()
-            if not u_p:
-                u_p = User(
-                    full_name=display_name,
-                    email=target_email[:160],
-                    password_hash=prof_pw_hash,
-                    role=UserRole.PROFESSOR.value,
-                )
-                db.add(u_p)
-                db.flush()
-            prof_obj = db.query(Professor).filter(Professor.user_id == u_p.id).first()
-            if not prof_obj:
+
+            def _validate_professor_for_assignment(prof_obj: Professor, row_idx: int) -> None:
+                prof_user = prof_obj.user or db.query(User).filter(User.id == prof_obj.user_id).first()
+                prof_label = prof_user.full_name if prof_user else f"Enseignant #{prof_obj.id}"
+                if not prof_user or not prof_user.is_active:
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"Import annulé (ligne {row_idx}) : le compte de l'enseignant « {prof_label} » est désactivé.",
+                    )
+                if not prof_obj.availability:
+                    raise HTTPException(
+                        status_code=409,
+                        detail=f"Import annulé (ligne {row_idx}) : « {prof_label} » n'est actuellement pas disponible pour de nouveaux encadrements.",
+                    )
+                if prof_obj.department_id is not None and prof_obj.department_id != dept.id and not allow_cross_dept:
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"Import annulé (ligne {row_idx}) : l'encadrement inter-département est désactivé pour ce département (« {prof_label} »).",
+                    )
+                if prof_obj.current_supervision_count >= prof_obj.maximum_supervision_capacity:
+                    raise HTTPException(
+                        status_code=409,
+                        detail=(
+                            f"Import annulé (ligne {row_idx}) : capacité maximale d'encadrement atteinte pour « {prof_label} » "
+                            f"({prof_obj.current_supervision_count}/{prof_obj.maximum_supervision_capacity})."
+                        ),
+                    )
+
+            def _ensure_professor(sup_name: str, sup_email: str, dom_name: str, skills_list: List[str], row_idx: int) -> Optional[Professor]:
+                if not sup_email and not sup_name:
+                    return None
+                existing = _find_existing_professor(sup_name, sup_email)
+                if existing is not None:
+                    _validate_professor_for_assignment(existing, row_idx)
+                    return existing
+
+                target_email = sup_email if ("@" in sup_email) else f"{_slug_identifier(sup_name, 'prof')}@univ-pfe.dz"
+                norm_n = _normalize_person_name(sup_name)
+                display_name = (sup_name or target_email.split("@")[0].replace(".", " ").title())[:120]
+                u_p = db.query(User).filter(User.email == target_email).first()
+                if u_p:
+                    if not u_p.is_active:
+                        raise HTTPException(
+                            status_code=400,
+                            detail=f"Import annulé (ligne {row_idx}) : le compte « {target_email} » est désactivé.",
+                        )
+                    if u_p.role != UserRole.PROFESSOR.value:
+                        raise HTTPException(
+                            status_code=400,
+                            detail=f"Import annulé (ligne {row_idx}) : l'adresse « {target_email} » n'appartient pas à un compte enseignant.",
+                        )
+                else:
+                    u_p = User(
+                        full_name=display_name,
+                        email=target_email[:160],
+                        password_hash=prof_pw_hash,
+                        role=UserRole.PROFESSOR.value,
+                        department_id=dept.id,
+                        is_active=True,
+                    )
+                    db.add(u_p)
+                    db.flush()
+
                 prof_obj = Professor(
                     user_id=u_p.id,
                     department_id=dept.id,
                     academic_grade="Maître de Conférences",
                     academic_specialization=dom_name[:180],
                     domains=[dom_name[:120]],
-                    technical_skills=list(dict.fromkeys(skills_list)),
+                    technical_skills=list(dict.fromkeys(s.strip() for s in skills_list if s and s.strip())),
                     programming_languages=[],
                     frameworks=[],
                     research_interests=[],
@@ -2085,6 +2233,7 @@ def confirm_tabular_import(
                 )
                 db.add(prof_obj)
                 db.flush()
+                sync_professor_taxonomies(db, prof_obj)
                 for sl in existing_slots:
                     db.add(
                         AvailabilitySlot(
@@ -2095,138 +2244,191 @@ def confirm_tabular_import(
                             is_available=True,
                         )
                     )
-            profs_by_email[target_email] = prof_obj
-            if norm_n:
-                profs_by_name[norm_n] = prof_obj
-            return prof_obj
+                profs_by_email[target_email] = prof_obj
+                if norm_n:
+                    profs_by_name[norm_n] = prof_obj
+                return prof_obj
 
-        levels_by_code = {lv.code.upper(): lv.id for lv in db.query(AcademicLevel).all()}
+            levels_by_code = {
+                lv.code.upper(): lv.id
+                for lv in db.query(AcademicLevel).filter(AcademicLevel.department_id == dept.id).all()
+            }
+            if not levels_by_code:
+                levels_by_code = {lv.code.upper(): lv.id for lv in db.query(AcademicLevel).all()}
 
-        for r in payload.rows:
-            title = (r.get("project_title") or "").strip()[:220]
-            domain_raw = (r.get("domain") or "").strip()
-            desc = (r.get("project_description") or "").strip() or (f"{title} ({domain_raw or 'Informatique'})")
-            skills_raw = r.get("skills") or []
-            acad_year = (r.get("academic_year") or "Master 2 - 2026/2027").strip()
-            spec = (r.get("specialization") or "Master 2 — Intelligence Artificielle (IA)").strip()
-            level_code = (r.get("level") or ("L3" if "licence" in acad_year.lower() else "M2")).upper()
-            resolved_level_id = levels_by_code.get(level_code)
+            seen_batch_student_ids: set[int] = set()
 
-            sup_name = (r.get("supervisor_name") or "").strip()
-            sup_email = (r.get("supervisor_email") or "").strip().lower()
-            if not sup_name and not sup_email and r.get("supervisor"):
-                raw_s = str(r.get("supervisor")).strip()
-                if "@" in raw_s:
-                    sup_email = raw_s.lower()
-                else:
-                    sup_name = raw_s
+            for row_idx, r in enumerate(payload.rows, start=1):
+                title = (r.get("project_title") or "").strip()[:220]
+                domain_raw = (r.get("domain") or "").strip()
+                desc = (r.get("project_description") or "").strip() or (f"{title} ({domain_raw or 'Informatique'})")
+                skills_raw = r.get("skills") or []
+                acad_year = (r.get("academic_year") or "Master 2 - 2026/2027").strip()
+                spec = (r.get("specialization") or "Master 2 — Intelligence Artificielle (IA)").strip()
+                level_code = (r.get("level") or ("L3" if "licence" in acad_year.lower() else "M2")).upper()
+                resolved_level_id = levels_by_code.get(level_code)
 
-            student_entries = r.get("student_entries") or []
-            if not student_entries:
-                for key_n, key_e, key_num in [
-                    ("student1_name", "student1_email", "student1_number"),
-                    ("student2_name", "student2_email", "student2_number"),
-                ]:
-                    sn = (r.get(key_n) or "").strip()
-                    if sn:
-                        student_entries.append(
-                            {
-                                "name": sn,
-                                "email": (r.get(key_e) or "").strip().lower(),
-                                "number": (r.get(key_num) or "").strip(),
-                            }
+                sup_name = (r.get("supervisor_name") or "").strip()
+                sup_email = (r.get("supervisor_email") or "").strip().lower()
+                if not sup_name and not sup_email and r.get("supervisor"):
+                    raw_s = str(r.get("supervisor")).strip()
+                    if "@" in raw_s:
+                        sup_email = raw_s.lower()
+                    else:
+                        sup_name = raw_s
+
+                student_entries = r.get("student_entries") or []
+                if not student_entries:
+                    for key_n, key_e, key_num in [
+                        ("student1_name", "student1_email", "student1_number"),
+                        ("student2_name", "student2_email", "student2_number"),
+                    ]:
+                        sn = (r.get(key_n) or "").strip()
+                        if sn:
+                            student_entries.append(
+                                {
+                                    "name": sn,
+                                    "email": (r.get(key_e) or "").strip().lower(),
+                                    "number": (r.get(key_num) or "").strip(),
+                                }
+                            )
+
+                if not student_entries or len(title) < 4 or len(desc) < 5:
+                    skipped += 1
+                    continue
+                if db.query(Project).filter(Project.title == title).first():
+                    skipped += 1
+                    continue
+
+                analysis = _import_analyzer.analyze(title, desc, user_domain=domain_raw or None, db_taxonomy=db_taxonomy)
+                resolved_domain = (domain_raw or analysis.main_domain)[:120]
+                sup = _ensure_professor(sup_name, sup_email, resolved_domain, skills_raw or analysis.technical_skills, row_idx)
+
+                created_students: List[Student] = []
+                seen_row_student_ids: set[int] = set()
+                for entry in student_entries[:4]:
+                    st_obj = _ensure_student(
+                        entry["name"],
+                        entry["email"],
+                        entry["number"],
+                        acad_year,
+                        spec,
+                        skills_raw,
+                        pw_hash,
+                    )
+                    if not st_obj:
+                        raise HTTPException(
+                            status_code=400,
+                            detail=f"Import annulé (ligne {row_idx}) : impossible de résoudre l'étudiant « {entry['name']} ».",
                         )
-
-            if not student_entries or len(title) < 4 or len(desc) < 5:
-                skipped += 1
-                continue
-            if db.query(Project).filter(Project.title == title).first():
-                skipped += 1
-                continue
-
-            created_students: List[Student] = []
-            for entry in student_entries[:4]:
-                st_obj = _ensure_student(
-                    entry["name"],
-                    entry["email"],
-                    entry["number"],
-                    acad_year,
-                    spec,
-                    skills_raw,
-                    pw_hash,
-                )
-                if (
-                    st_obj
-                    and not db.query(Project).filter(Project.student_id == st_obj.id).first()
-                    and not db.query(TeamMember).filter(TeamMember.student_id == st_obj.id).first()
-                ):
+                    st_user = st_obj.user or db.query(User).filter(User.id == st_obj.user_id).first()
+                    if not st_user or not st_user.is_active:
+                        raise HTTPException(
+                            status_code=400,
+                            detail=f"Import annulé (ligne {row_idx}) : le compte étudiant « {entry['name']} » est désactivé.",
+                        )
+                    if st_obj.id in seen_row_student_ids:
+                        continue
+                    if st_obj.id in seen_batch_student_ids:
+                        raise HTTPException(
+                            status_code=409,
+                            detail=f"Import annulé (ligne {row_idx}) : l'étudiant « {st_user.full_name} » apparaît dans plusieurs projets du même fichier.",
+                        )
+                    if (
+                        get_student_active_project(db, st_obj.id) is not None
+                        or db.query(TeamMember).filter(TeamMember.student_id == st_obj.id).first() is not None
+                    ):
+                        raise HTTPException(
+                            status_code=409,
+                            detail=f"Import annulé (ligne {row_idx}) : l'étudiant « {st_user.full_name} » possède déjà un projet PFE actif ou appartient déjà à un groupe.",
+                        )
                     if resolved_level_id and st_obj.level_id is None:
                         st_obj.level_id = resolved_level_id
+                    seen_row_student_ids.add(st_obj.id)
+                    seen_batch_student_ids.add(st_obj.id)
                     created_students.append(st_obj)
 
-            if not created_students:
-                skipped += 1
-                continue
+                if not created_students:
+                    skipped += 1
+                    continue
 
-            leader = created_students[0]
-            team_id = None
-            proj_type = ProjectType.INDIVIDUAL.value
-            if len(created_students) > 1:
-                team_label = " & ".join(entry["name"].split()[0] for entry in student_entries[:2])
-                team = ProjectTeam(
-                    name=f"Groupe {team_label}"[:120],
-                    leader_student_id=leader.id,
-                    max_size=len(created_students),
+                if sup is not None:
+                    cap_upd = db.execute(
+                        update(Professor)
+                        .where(
+                            Professor.id == sup.id,
+                            Professor.availability.is_(True),
+                            Professor.current_supervision_count < Professor.maximum_supervision_capacity,
+                        )
+                        .values(current_supervision_count=Professor.current_supervision_count + 1)
+                    )
+                    if cap_upd.rowcount != 1:
+                        prof_user = sup.user or db.query(User).filter(User.id == sup.user_id).first()
+                        prof_label = prof_user.full_name if prof_user else f"Enseignant #{sup.id}"
+                        raise HTTPException(
+                            status_code=409,
+                            detail=f"Import annulé (ligne {row_idx}) : capacité maximale d'encadrement atteinte ou indisponibilité pour « {prof_label} ».",
+                        )
+                    db.refresh(sup)
+
+                leader = created_students[0]
+                team_id = None
+                proj_type = ProjectType.INDIVIDUAL.value
+                if len(created_students) > 1:
+                    team_label = " & ".join(entry["name"].split()[0] for entry in student_entries[:2])
+                    team = ProjectTeam(
+                        name=f"Groupe {team_label}"[:120],
+                        leader_student_id=leader.id,
+                        max_size=len(created_students),
+                    )
+                    db.add(team)
+                    db.flush()
+                    for s_idx, st_row in enumerate(created_students):
+                        db.add(TeamMember(team_id=team.id, student_id=st_row.id, role="LEADER" if s_idx == 0 else "MEMBER"))
+                    team_id = team.id
+                    proj_type = ProjectType.TEAM.value
+
+                proj = Project(
+                    student_id=leader.id,
+                    department_id=dept.id,
+                    level_id=resolved_level_id or leader.level_id,
+                    program_id=leader.program_id,
+                    team_id=team_id,
+                    supervisor_id=sup.id if sup else None,
+                    title=title,
+                    description=desc,
+                    domain=resolved_domain,
+                    subdomain=analysis.subdomain,
+                    extracted_skills=list(dict.fromkeys(skills_raw or analysis.technical_skills)),
+                    preferred_technologies=list(dict.fromkeys(analysis.programming_languages + analysis.frameworks)),
+                    research_interests=list(dict.fromkeys(analysis.research_areas)),
+                    project_type=proj_type,
+                    team_member_names=[entry["name"] for entry in student_entries[: len(created_students)]],
+                    status=ProjectStatus.SUPERVISED.value if sup else ProjectStatus.SUBMITTED.value,
+                    visibility=ProjectVisibility.PUBLIC.value,
+                    defense_eligible=bool(sup),
                 )
-                db.add(team)
+                db.add(proj)
                 db.flush()
-                for s_idx, st_row in enumerate(created_students):
-                    db.add(TeamMember(team_id=team.id, student_id=st_row.id, role="LEADER" if s_idx == 0 else "MEMBER"))
-                team_id = team.id
-                proj_type = ProjectType.TEAM.value
+                sync_project_taxonomies(db, proj)
+                imported += 1
+        except Exception:
+            db.rollback()
+            raise
 
-            analysis = _import_analyzer.analyze(title, desc, user_domain=domain_raw or None, db_taxonomy=db_taxonomy)
-            resolved_domain = (domain_raw or analysis.main_domain)[:120]
-            sup = _ensure_professor(sup_name, sup_email, resolved_domain, skills_raw or analysis.technical_skills)
-            if sup:
-                sup.current_supervision_count += 1
-                if sup.current_supervision_count > sup.maximum_supervision_capacity:
-                    sup.maximum_supervision_capacity = sup.current_supervision_count
-                sup.is_jury_eligible = True
-
-            proj = Project(
-                student_id=leader.id,
-                department_id=dept.id,
-                level_id=resolved_level_id,
-                team_id=team_id,
-                supervisor_id=sup.id if sup else None,
-                title=title,
-                description=desc,
-                domain=resolved_domain,
-                subdomain=analysis.subdomain,
-                extracted_skills=list(dict.fromkeys(skills_raw or analysis.technical_skills)),
-                preferred_technologies=list(dict.fromkeys(analysis.programming_languages + analysis.frameworks)),
-                research_interests=list(dict.fromkeys(analysis.research_areas)),
-                project_type=proj_type,
-                team_member_names=[entry["name"] for entry in student_entries[: len(created_students)]],
-                status=ProjectStatus.SUPERVISED.value if sup else ProjectStatus.SUBMITTED.value,
-                visibility=ProjectVisibility.PUBLIC.value,
-                defense_eligible=bool(sup),
+    try:
+        db.add(
+            AuditLog(
+                user_id=admin.id,
+                action=f"{kind.upper()}_DATA_IMPORTED",
+                entity_type=kind,
+                details={"filename": payload.filename, "imported": imported, "skipped": skipped},
             )
-            db.add(proj)
-            db.flush()
-            sync_project_taxonomies(db, proj)
-            imported += 1
-
-    db.add(
-        AuditLog(
-            user_id=admin.id,
-            action=f"{kind.upper()}_DATA_IMPORTED",
-            entity_type=kind,
-            details={"filename": payload.filename, "imported": imported, "skipped": skipped},
         )
-    )
-    db.commit()
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
     return {"kind": kind, "filename": payload.filename, "imported_count": imported, "skipped_count": skipped}
 
 

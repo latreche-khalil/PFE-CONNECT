@@ -8,6 +8,9 @@ import { Spinner } from './components/ui';
 const PublicExplorePage = lazy(() =>
   import('./pages/PublicExplorePage').then((m) => ({ default: m.PublicExplorePage }))
 );
+const PublicMatchingPage = lazy(() =>
+  import('./pages/PublicMatchingPage').then((m) => ({ default: m.PublicMatchingPage }))
+);
 const HelpFaqPage = lazy(() =>
   import('./pages/HelpFaqPage').then((m) => ({ default: m.HelpFaqPage }))
 );
@@ -61,7 +64,7 @@ const AppRoutes: React.FC = () => {
         <Route path="/" element={<LandingPage />} />
         <Route path="/explore" element={<PublicExplorePage />} />
         <Route path="/catalog" element={<PublicExplorePage />} />
-        <Route path="/matching" element={<PublicExplorePage />} />
+        <Route path="/matching" element={<PublicMatchingPage />} />
         <Route path="/faq" element={<HelpFaqPage />} />
         <Route
           path="/projects/:projectId"

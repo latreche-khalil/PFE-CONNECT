@@ -6,6 +6,7 @@ from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
+from sqlalchemy import update
 from sqlalchemy.orm import Session, joinedload
 
 from app.ai.analyzer import ProjectAnalyzer
@@ -19,7 +20,19 @@ from app.domain.enums import (
     ProjectVisibility,
     UserRole,
 )
-from app.models.entities import AuditLog, Notification, Professor, Project, ProjectMilestone, ProjectTeam, Student, TeamMember, User
+from app.models.entities import (
+    AuditLog,
+    DepartmentMatchingConfig,
+    JuryAssignment,
+    Notification,
+    Professor,
+    Project,
+    ProjectMilestone,
+    ProjectTeam,
+    Student,
+    TeamMember,
+    User,
+)
 from app.modules.academic_config.service import load_department_taxonomy, sync_project_taxonomies
 from app.modules.teams.router import get_student_active_project, student_can_access_project
 
@@ -320,68 +333,121 @@ def admin_create_preassigned_project(
             )
 
     leader = ordered_students[0]
-    team_id = None
-    proj_type = ProjectType.INDIVIDUAL.value
-    if len(ordered_students) > 1:
-        team = ProjectTeam(
-            name=f"Groupe {' & '.join(s.user.full_name.split()[0] for s in ordered_students[:2])}"[:120],
-            leader_student_id=leader.id,
-            max_size=len(ordered_students),
-        )
-        db.add(team)
-        db.flush()
-        for idx, st in enumerate(ordered_students):
-            db.add(TeamMember(team_id=team.id, student_id=st.id, role="LEADER" if idx == 0 else "MEMBER"))
-        team_id = team.id
-        proj_type = ProjectType.TEAM.value
 
+    # Validate supervisor eligibility, department rules, and remaining capacity BEFORE mutating DB
     sup = None
     if payload.supervisor_id is not None:
-        sup = db.query(Professor).filter(Professor.id == payload.supervisor_id).first()
+        sup = (
+            db.query(Professor)
+            .options(joinedload(Professor.user))
+            .filter(Professor.id == payload.supervisor_id)
+            .first()
+        )
         if not sup:
             raise HTTPException(status_code=404, detail="Encadrant introuvable.")
-        sup.current_supervision_count += 1
+        if not sup.user or not sup.user.is_active:
+            raise HTTPException(status_code=400, detail="Le compte de cet enseignant est désactivé.")
+        if not sup.availability:
+            raise HTTPException(
+                status_code=409,
+                detail=f"{sup.user.full_name} n'est actuellement pas disponible pour de nouveaux encadrements.",
+            )
+        if leader.department_id is not None and sup.department_id is not None and sup.department_id != leader.department_id:
+            dmc = db.query(DepartmentMatchingConfig).filter_by(department_id=leader.department_id).first()
+            if dmc and not dmc.allow_cross_department_supervisors:
+                raise HTTPException(
+                    status_code=400,
+                    detail="L'encadrement inter-département est désactivé pour ce département.",
+                )
+        if sup.current_supervision_count >= sup.maximum_supervision_capacity:
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    f"Capacité maximale d'encadrement atteinte pour {sup.user.full_name} "
+                    f"({sup.current_supervision_count}/{sup.maximum_supervision_capacity})."
+                ),
+            )
 
-    db_taxonomy = load_department_taxonomy(db, leader.department_id)
-    analysis = analyzer.analyze(
-        payload.title,
-        payload.description,
-        user_domain=payload.domain,
-        db_taxonomy=db_taxonomy,
-    )
-    proj = Project(
-        student_id=leader.id,
-        department_id=leader.department_id,
-        level_id=leader.level_id,
-        program_id=leader.program_id,
-        team_id=team_id,
-        supervisor_id=sup.id if sup else None,
-        title=payload.title.strip(),
-        description=payload.description.strip(),
-        domain=(payload.domain.strip() if payload.domain and payload.domain.strip() else analysis.main_domain),
-        subdomain=analysis.subdomain,
-        extracted_skills=list(dict.fromkeys(payload.extracted_skills or analysis.technical_skills)),
-        preferred_technologies=list(dict.fromkeys(analysis.programming_languages + analysis.frameworks)),
-        research_interests=list(dict.fromkeys(analysis.research_areas)),
-        project_type=proj_type,
-        team_member_names=[s.user.full_name for s in ordered_students],
-        status=ProjectStatus.SUPERVISED.value if sup else ProjectStatus.SUBMITTED.value,
-        visibility=ProjectVisibility.PUBLIC.value,
-        defense_eligible=bool(sup),
-    )
-    db.add(proj)
-    db.flush()
-    sync_project_taxonomies(db, proj)
-    db.add(
-        AuditLog(
-            user_id=admin.id,
-            action="ADMIN_PREASSIGNED_PROJECT_CREATED",
-            entity_type="Project",
-            entity_id=proj.id,
-            details={"student_ids": payload.student_ids, "supervisor_id": payload.supervisor_id},
+    team_id = None
+    proj_type = ProjectType.INDIVIDUAL.value
+    try:
+        if len(ordered_students) > 1:
+            team = ProjectTeam(
+                name=f"Groupe {' & '.join(s.user.full_name.split()[0] for s in ordered_students[:2])}"[:120],
+                leader_student_id=leader.id,
+                max_size=len(ordered_students),
+            )
+            db.add(team)
+            db.flush()
+            for idx, st in enumerate(ordered_students):
+                db.add(TeamMember(team_id=team.id, student_id=st.id, role="LEADER" if idx == 0 else "MEMBER"))
+            team_id = team.id
+            proj_type = ProjectType.TEAM.value
+
+        if sup is not None:
+            # Atomic conditional increment protects against concurrent capacity overbooking
+            cap_upd = db.execute(
+                update(Professor)
+                .where(
+                    Professor.id == sup.id,
+                    Professor.availability.is_(True),
+                    Professor.current_supervision_count < Professor.maximum_supervision_capacity,
+                )
+                .values(current_supervision_count=Professor.current_supervision_count + 1)
+            )
+            if cap_upd.rowcount != 1:
+                db.rollback()
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"Capacité maximale d'encadrement atteinte ou indisponibilité pour {sup.user.full_name}.",
+                )
+
+        db_taxonomy = load_department_taxonomy(db, leader.department_id)
+        analysis = analyzer.analyze(
+            payload.title,
+            payload.description,
+            user_domain=payload.domain,
+            db_taxonomy=db_taxonomy,
         )
-    )
-    db.commit()
+        proj = Project(
+            student_id=leader.id,
+            department_id=leader.department_id,
+            level_id=leader.level_id,
+            program_id=leader.program_id,
+            team_id=team_id,
+            supervisor_id=sup.id if sup else None,
+            title=payload.title.strip(),
+            description=payload.description.strip(),
+            domain=(payload.domain.strip() if payload.domain and payload.domain.strip() else analysis.main_domain),
+            subdomain=analysis.subdomain,
+            extracted_skills=list(dict.fromkeys(payload.extracted_skills or analysis.technical_skills)),
+            preferred_technologies=list(dict.fromkeys(analysis.programming_languages + analysis.frameworks)),
+            research_interests=list(dict.fromkeys(analysis.research_areas)),
+            project_type=proj_type,
+            team_member_names=[s.user.full_name for s in ordered_students],
+            status=ProjectStatus.SUPERVISED.value if sup else ProjectStatus.SUBMITTED.value,
+            visibility=ProjectVisibility.PUBLIC.value,
+            defense_eligible=bool(sup),
+        )
+        db.add(proj)
+        db.flush()
+        sync_project_taxonomies(db, proj)
+        db.add(
+            AuditLog(
+                user_id=admin.id,
+                action="ADMIN_PREASSIGNED_PROJECT_CREATED",
+                entity_type="Project",
+                entity_id=proj.id,
+                details={"student_ids": payload.student_ids, "supervisor_id": payload.supervisor_id},
+            )
+        )
+        db.commit()
+    except HTTPException:
+        db.rollback()
+        raise
+    except Exception:
+        db.rollback()
+        raise
     proj = (
         db.query(Project)
         .options(
@@ -451,11 +517,18 @@ def list_projects(
             q = q.filter(Project.student_id == st.id)
     elif current_user.role == UserRole.PROFESSOR.value:
         prof = db.query(Professor).filter(Professor.user_id == current_user.id).first()
-        # Professors see projects they supervise OR opt-in public projects
-        q = q.filter(
-            (Project.supervisor_id == (prof.id if prof else -1))
-            | (Project.visibility == ProjectVisibility.PUBLIC.value)
-        )
+        prof_id = prof.id if prof else -1
+        jury_proj_ids = [
+            row[0]
+            for row in db.query(JuryAssignment.project_id).filter(JuryAssignment.professor_id == prof_id).all()
+        ]
+        # Professors see projects they supervise, projects where they are assigned jury, OR opt-in public projects
+        cond = (Project.supervisor_id == prof_id) | (Project.visibility == ProjectVisibility.PUBLIC.value)
+        if jury_proj_ids:
+            cond = cond | Project.id.in_(jury_proj_ids)
+        q = q.filter(cond)
+    elif current_user.role != UserRole.ADMIN.value:
+        return []
 
     if status_filter:
         q = q.filter(Project.status == status_filter)
@@ -495,8 +568,18 @@ def get_project_detail(
         prof = db.query(Professor).filter(Professor.user_id == current_user.id).first()
         prof_id = prof.id if prof else -1
         has_req = any(r.professor_id == prof_id for r in proj.supervision_requests)
-        if proj.supervisor_id != prof_id and proj.visibility != ProjectVisibility.PUBLIC.value and not has_req:
+        is_jury = (
+            db.query(JuryAssignment).filter_by(project_id=proj.id, professor_id=prof_id).first() is not None
+        )
+        if (
+            proj.supervisor_id != prof_id
+            and not is_jury
+            and proj.visibility != ProjectVisibility.PUBLIC.value
+            and not has_req
+        ):
             raise HTTPException(status_code=403, detail="Accès refusé à ce projet privé.")
+    elif current_user.role != UserRole.ADMIN.value:
+        raise HTTPException(status_code=403, detail="Accès refusé à ce projet.")
 
     return _serialize_project(proj)
 

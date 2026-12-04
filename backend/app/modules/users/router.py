@@ -113,6 +113,7 @@ def list_students(
             (User.full_name.ilike(like))
             | (User.email.ilike(like))
             | (Student.student_number.ilike(like))
+            | (Student.specialization.ilike(like))
         )
     total = q.count()
     items = q.order_by(User.full_name).offset(offset).limit(limit).all()

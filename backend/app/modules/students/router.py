@@ -12,7 +12,8 @@ from app.core.database import get_db
 from app.core.security import require_roles
 from app.domain.enums import InterestStatus, ProjectVisibility, UserRole
 from app.models.entities import Notification, Professor, ProfessorInterest, Project, Student, TeamMember, User
-from app.modules.teams.router import student_can_access_project
+from app.modules.academic_config.service import resolve_student_program_and_level, sync_student_taxonomies
+from app.modules.teams.router import normalize_cohort_label, student_can_access_project
 
 router = APIRouter(prefix="/students", tags=["Étudiants"])
 
@@ -70,27 +71,51 @@ def update_my_student_profile(
     st = db.query(Student).filter(Student.user_id == current_user.id).first()
     if not st:
         raise HTTPException(status_code=404, detail="Profil étudiant introuvable.")
-    if payload.full_name is not None and payload.full_name.strip():
-        current_user.full_name = payload.full_name.strip()
-    if payload.specialization is not None and payload.specialization.strip() != st.specialization:
+    spec_changed = (
+        payload.specialization is not None
+        and normalize_cohort_label(payload.specialization) != normalize_cohort_label(st.specialization)
+    )
+    if spec_changed:
         in_team = db.query(TeamMember).filter(TeamMember.student_id == st.id).first()
         if in_team:
             raise HTTPException(
                 status_code=409,
                 detail="Impossible de changer de spécialité après avoir rejoint un groupe PFE (règle de même spécialité).",
             )
-        st.specialization = payload.specialization.strip()
-    if payload.academic_year is not None:
-        st.academic_year = payload.academic_year.strip()
-    if payload.technical_skills is not None:
-        st.technical_skills = [s.strip() for s in payload.technical_skills if s.strip()]
-    if payload.research_interests is not None:
-        st.research_interests = [s.strip() for s in payload.research_interests if s.strip()]
-    if payload.profile_visibility is not None:
-        st.profile_visibility = payload.profile_visibility.value
-    if payload.bio is not None:
-        st.bio = payload.bio.strip()
-    db.commit()
+    try:
+        if payload.full_name is not None and payload.full_name.strip():
+            current_user.full_name = payload.full_name.strip()
+        if payload.specialization is not None and payload.specialization.strip():
+            st.specialization = payload.specialization.strip()
+        if payload.academic_year is not None:
+            st.academic_year = payload.academic_year.strip()
+        if (spec_changed or payload.academic_year is not None) and st.department_id is not None:
+            prog_id, lvl_id = resolve_student_program_and_level(
+                db, st.department_id, st.specialization, st.academic_year
+            )
+            if spec_changed:
+                st.program_id = prog_id
+            elif prog_id is not None:
+                st.program_id = prog_id
+            if lvl_id is not None:
+                st.level_id = lvl_id
+        if payload.technical_skills is not None:
+            st.technical_skills = list(dict.fromkeys(s.strip() for s in payload.technical_skills if s and s.strip()))
+        if payload.research_interests is not None:
+            st.research_interests = list(
+                dict.fromkeys(s.strip() for s in payload.research_interests if s and s.strip())
+            )
+        if payload.profile_visibility is not None:
+            st.profile_visibility = payload.profile_visibility.value
+        if payload.bio is not None:
+            st.bio = payload.bio.strip()
+
+        db.flush()
+        sync_student_taxonomies(db, st)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
     return get_my_student_profile(db=db, current_user=current_user)
 
 

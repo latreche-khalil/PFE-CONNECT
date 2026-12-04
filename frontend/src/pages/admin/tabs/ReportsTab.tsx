@@ -418,6 +418,15 @@ export const ReportsTab: React.FC<Props> = ({
                                 <strong>{row.normalized.full_name || '—'}</strong> · {row.normalized.email || '—'} · {row.normalized.academic_specialization}
                               </span>
                             )}
+                            {importPreview.kind === 'topics' && (
+                              <span>
+                                <strong>{row.normalized.title || '—'}</strong> ·{' '}
+                                <span className="text-slate-500">{row.normalized.domain || 'Informatique'}</span>
+                                {row.normalized.professor_email && (
+                                  <span> · {row.normalized.professor_email}</span>
+                                )}
+                              </span>
+                            )}
                             {importPreview.kind === 'rooms' && (
                               <span>
                                 <strong>{row.normalized.name || '—'}</strong> · Capacité {row.normalized.capacity}
