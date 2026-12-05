@@ -55,11 +55,17 @@ class JuryAndDefenseScheduler:
         diagnostics: List[str] = []
         n_projects = len(projects)
         roles_by_project = {p.project_id: resolve_project_roles(config, p.academic_level) for p in projects}
-        room_slot_capacity = len(rooms) * len(slots)
+        max_per_room = max(1, min(3, int(getattr(config, "max_defenses_per_room_slot", 1) or 1)))
+        room_slot_capacity = len(rooms) * len(slots) * max_per_room
         if n_projects > room_slot_capacity:
+            cap_detail = (
+                f"{len(rooms)} salles × {len(slots)} créneaux"
+                if max_per_room == 1
+                else f"{len(rooms)} salles × {len(slots)} créneaux × {max_per_room} soutenances/salle"
+            )
             diagnostics.append(
                 f"Capacité salles×créneaux insuffisante : {n_projects} projets à planifier pour seulement "
-                f"{room_slot_capacity} créneaux-salles ({len(rooms)} salles × {len(slots)} créneaux)."
+                f"{room_slot_capacity} créneaux-salles ({cap_detail})."
             )
 
         eligible_profs = [p for p in professors if p.is_jury_eligible]
@@ -222,7 +228,8 @@ class JuryAndDefenseScheduler:
                         if slots_overlap(occ_sl, sl):
                             effective_avail.discard((prof_id, sl.slot_id))
 
-        # Expand occupied room-slots to overlapping slots as well
+        # Expand occupied room-slots to overlapping slots as well (only block fully when max_per_room == 1)
+        max_per_room = max(1, min(3, int(getattr(cfg, "max_defenses_per_room_slot", 1) or 1)))
         effective_occ_rooms: Set[Tuple[int, int]] = set(occ_rooms)
         if occ_rooms:
             for rm_id, occ_sid in occ_rooms:
@@ -231,6 +238,7 @@ class JuryAndDefenseScheduler:
                     for sl in slots:
                         if slots_overlap(occ_sl, sl):
                             effective_occ_rooms.add((rm_id, sl.slot_id))
+        blocked_room_slots = effective_occ_rooms if max_per_room == 1 else set()
 
         roles_by_project: Dict[int, List[str]] = {
             p.project_id: resolve_project_roles(cfg, p.academic_level) for p in projects
@@ -301,7 +309,7 @@ class JuryAndDefenseScheduler:
                     and (proj.supervisor_id, sl.slot_id) not in effective_avail
                 ):
                     continue
-                if not any((rm.room_id, sl.slot_id) not in effective_occ_rooms for rm in rooms):
+                if not any((rm.room_id, sl.slot_id) not in blocked_room_slots for rm in rooms):
                     continue
                 avail_here = sum(
                     1
@@ -337,7 +345,7 @@ class JuryAndDefenseScheduler:
                 ps[(p_id, s_id)] = model.NewBoolVar(f"ps_{p_id}_{s_id}")
                 room_vars_here = []
                 for rm in rooms:
-                    if (rm.room_id, s_id) in effective_occ_rooms:
+                    if (rm.room_id, s_id) in blocked_room_slots:
                         continue
                     v = model.NewBoolVar(f"prs_{p_id}_{rm.room_id}_{s_id}")
                     prs[(p_id, rm.room_id, s_id)] = v
@@ -415,7 +423,7 @@ class JuryAndDefenseScheduler:
             if clique:
                 time_cliques.append(clique)
 
-        # Hard constraint: No room double-booking in any slot OR overlapping time interval
+        # Hard constraint: Respect parallel defenses capacity per room in any slot OR overlapping time interval (1..3)
         for rm in rooms:
             for clique in time_cliques:
                 vars_in_room_clique = [
@@ -424,8 +432,10 @@ class JuryAndDefenseScheduler:
                     for s_id in clique
                     if (proj.project_id, rm.room_id, s_id) in prs
                 ]
-                if len(vars_in_room_clique) > 1:
-                    model.Add(sum(vars_in_room_clique) <= 1)
+                occ_in_clique = 1 if any((rm.room_id, s_id) in effective_occ_rooms for s_id in clique) else 0
+                allowed_here = max(0, max_per_room - occ_in_clique)
+                if len(vars_in_room_clique) > allowed_here:
+                    model.Add(sum(vars_in_room_clique) <= allowed_here)
 
         # Hard constraint: No professor attends two defenses simultaneously (exact OR overlapping intervals, jury OR supervisor)
         for prof in professors:

@@ -151,6 +151,11 @@ img:not([src]) {
 }
 
 @layer base {
+  html,
+  body {
+    overflow-x: clip;
+  }
+
   body {
     background-color: #F4F7FA;
     color: #223247;
@@ -213,12 +218,42 @@ img:not([src]) {
   transition: background-color 0.2s ease-in-out;
 }
 
+/* Subtle light vertical column dividers across data tables */
+table {
+  border-collapse: collapse;
+}
+
+table thead tr.univ-table-head th:not(:last-child) {
+  border-right: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+table thead tr:not(.univ-table-head) th:not(:last-child) {
+  border-right: 1px solid #E2E8F0;
+}
+
+table tbody td:not(:last-child) {
+  border-right: 1px solid #E2E8F0;
+}
+
 .univ-pill {
   @apply inline-flex items-center rounded-full bg-[#EFF6FF] border border-[#BFDBFE] px-2.5 py-0.5 text-[11px] font-semibold text-[#1D4ED8] transition-all duration-200 hover:bg-[#DBEAFE] hover:border-[#93C5FD] hover:scale-105;
 }
 
 .univ-notice-box {
-  @apply rounded-[6px] border border-[#D8DEE6] bg-white p-5 shadow-[0_2px_8px_rgba(34,50,71,0.06)] transition-all duration-300 hover:shadow-[0_4px_12px_rgba(34,50,71,0.1)];
+  @apply rounded-[6px] border border-[#D8DEE6] bg-white p-4 sm:p-5 shadow-[0_2px_8px_rgba(34,50,71,0.06)] transition-all duration-300 hover:shadow-[0_4px_12px_rgba(34,50,71,0.1)];
+}
+
+/* Responsive sub-tabs: full-width clean rows on mobile, sleek horizontal pills on sm+ */
+.admin-subtabs {
+  @apply grid w-full grid-cols-1 gap-1.5 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-2;
+}
+
+.admin-subtab-btn {
+  @apply flex w-full items-center justify-between gap-2 rounded-[5px] px-3 py-2 text-xs font-semibold transition-colors sm:inline-flex sm:w-auto sm:justify-start sm:px-3.5;
+}
+
+.overflow-x-auto {
+  -webkit-overflow-scrolling: touch;
 }
 
 @keyframes modalFadeIn {

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { BarChart3, Award, Calendar, FileSpreadsheet, FolderKanban, Settings, ShieldCheck, Sparkles, Upload, Users } from 'lucide-react';
+import { BarChart3, Award, BookOpen, Calendar, FileSpreadsheet, FolderKanban, GraduationCap, Settings, ShieldCheck, Sparkles, Upload, UserCog, Users } from 'lucide-react';
 import { api, extractErrorMessage } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { AppShell, NavGroup, NavItem } from '../../components/layout/AppShell';
@@ -134,6 +134,7 @@ export const AdminDashboard: React.FC = () => {
   const [rolesInput, setRolesInput] = useState('PRESIDENT, EXAMINER');
   const [licenceEvalCount, setLicenceEvalCount] = useState<number>(1);
   const [masterEvalCount, setMasterEvalCount] = useState<number>(2);
+  const [maxDefensesPerRoomSlot, setMaxDefensesPerRoomSlot] = useState<number>(1);
   const [excludeSup, setExcludeSup] = useState(true);
   const [timeLimitSec, setTimeLimitSec] = useState(15);
   const [newRoomName, setNewRoomName] = useState('');
@@ -268,8 +269,22 @@ export const AdminDashboard: React.FC = () => {
       setAdminReadonlyPed(Boolean(ac.admin_pedagogical_readonly ?? true));
       setAuditGrades(Boolean(ac.require_audit_log_for_grades ?? true));
       setAnalytics(anRes.data);
-      setStudents(stRes.data.items || []);
-      setStudentsTotal(Number(stRes.data.total ?? (stRes.data.items || []).length));
+      const firstStudentPage = stRes.data.items || [];
+      const totalStudentsCount = Number(stRes.data.total ?? firstStudentPage.length);
+      let allStudents = firstStudentPage;
+      if (totalStudentsCount > firstStudentPage.length) {
+        const extraRequests: Promise<any>[] = [];
+        for (let offset = firstStudentPage.length; offset < totalStudentsCount; offset += 500) {
+          extraRequests.push(api.get(`/users/students?limit=500&offset=${offset}`));
+        }
+        const extraPages = await Promise.all(extraRequests);
+        allStudents = [
+          ...firstStudentPage,
+          ...extraPages.flatMap((res) => res.data?.items || []),
+        ];
+      }
+      setStudents(allStudents);
+      setStudentsTotal(totalStudentsCount);
       setProfessors(prRes.data.items || []);
       setProfessorsTotal(Number(prRes.data.total ?? (prRes.data.items || []).length));
       setProjects(pjRes.data);
@@ -283,6 +298,7 @@ export const AdminDashboard: React.FC = () => {
       setRolesInput((jcRes.data.required_roles || ['PRESIDENT', 'EXAMINER']).join(', '));
       setLicenceEvalCount(Number(jcRes.data.licence_evaluators_count ?? 1));
       setMasterEvalCount(Number(jcRes.data.master_evaluators_count ?? 2));
+      setMaxDefensesPerRoomSlot(Math.max(1, Math.min(3, Number(jcRes.data.max_defenses_per_room_slot ?? 1))));
       setExcludeSup(Boolean(jcRes.data.exclude_supervisor));
       setTimeLimitSec(Number(jcRes.data.default_time_limit_seconds || 15));
       setJobs(jbRes.data);
@@ -307,6 +323,7 @@ export const AdminDashboard: React.FC = () => {
         required_roles: roles.length > 0 ? roles : ['PRESIDENT', 'EXAMINER'],
         licence_evaluators_count: Math.max(1, Math.min(4, licenceEvalCount)),
         master_evaluators_count: Math.max(1, Math.min(4, masterEvalCount)),
+        max_defenses_per_room_slot: Math.max(1, Math.min(3, maxDefensesPerRoomSlot)),
         exclude_supervisor: excludeSup,
         check_supervisor_slot_conflict: juryConfig?.check_supervisor_slot_conflict ?? true,
         enforce_department_match: juryConfig?.enforce_department_match ?? false,
@@ -315,7 +332,10 @@ export const AdminDashboard: React.FC = () => {
         weight_workload_balance: juryConfig?.weight_workload_balance ?? 40,
         weight_slot_compactness: juryConfig?.weight_slot_compactness ?? 5,
       });
-      setBanner({ type: 'success', message: `Configuration enregistrée : L3 = ${licenceEvalCount}, M2 = ${masterEvalCount} évaluateur(s).` });
+      setBanner({
+        type: 'success',
+        message: `Configuration enregistrée : L3 = ${licenceEvalCount}, M2 = ${masterEvalCount} évaluateur(s), max ${maxDefensesPerRoomSlot} soutenance(s)/salle.`,
+      });
       await loadAll(true);
     } catch (err) { setBanner({ type: 'error', message: extractErrorMessage(err) }); }
   };
@@ -328,6 +348,7 @@ export const AdminDashboard: React.FC = () => {
         required_roles: roles.length > 0 ? roles : ['PRESIDENT', 'EXAMINER'],
         licence_evaluators_count: licenceEvalCount,
         master_evaluators_count: masterEvalCount,
+        max_defenses_per_room_slot: maxDefensesPerRoomSlot,
         exclude_supervisor: excludeSup,
         check_supervisor_slot_conflict: juryConfig?.check_supervisor_slot_conflict ?? true,
         enforce_department_match: juryConfig?.enforce_department_match ?? false,
@@ -340,6 +361,7 @@ export const AdminDashboard: React.FC = () => {
         required_roles: roles.length > 0 ? roles : ['PRESIDENT', 'EXAMINER'],
         licence_evaluators_count: licenceEvalCount,
         master_evaluators_count: masterEvalCount,
+        max_defenses_per_room_slot: maxDefensesPerRoomSlot,
         exclude_supervisor: excludeSup,
         time_limit_seconds: timeLimitSec,
         persist,
@@ -757,7 +779,16 @@ export const AdminDashboard: React.FC = () => {
 
   const handleSaveCalendar = async (e: React.FormEvent) => {
     e.preventDefault();
-    for (const ph of calendarPhases) { if (ph.end_date < ph.start_date) { setBanner({ type: 'error', message: `Date de fin avant début pour « ${ph.label} ».` }); return; } }
+    for (const ph of calendarPhases) {
+      if (ph.label.trim().length < 3) {
+        setBanner({ type: 'error', message: 'Chaque phase doit contenir un titre d’au moins 3 caractères.' });
+        return;
+      }
+      if (ph.end_date < ph.start_date) {
+        setBanner({ type: 'error', message: `Date de fin avant début pour « ${ph.label} ».` });
+        return;
+      }
+    }
     setSavingCalendar(true);
     try { const res = await api.put('/analytics/calendar', { level: calendarLevel, enforce_deadlines: enforceDeadlines, phases: calendarPhases.map((p) => ({ key: p.key, label: p.label, start_date: p.start_date, end_date: p.end_date, description: p.description || '' })) }); setCalendarPhases(res.data?.phases || []); setEnforceDeadlines(Boolean(res.data?.enforce_deadlines)); setBanner({ type: 'success', message: `Calendrier ${calendarLevel} enregistré.` }); }
     catch (err) { setBanner({ type: 'error', message: extractErrorMessage(err) }); }
@@ -876,22 +907,31 @@ export const AdminDashboard: React.FC = () => {
       { id: 'analytics', label: 'Analytiques', icon: <BarChart3 className="h-4 w-4" /> },
       { id: 'reports', label: 'Documents & Données', icon: <FileSpreadsheet className="h-4 w-4" /> },
     ]},
-    { section: 'GESTION', items: [
-      { id: 'people', label: 'Étudiants & Enseignants', icon: <Users className="h-4 w-4" /> },
+    { section: 'ÉTUDIANTS', items: [
+      { id: 'students', label: 'Étudiants', icon: <GraduationCap className="h-4 w-4" /> },
+    ]},
+    { section: 'ENSEIGNANTS', items: [
+      { id: 'professors', label: 'Enseignants', icon: <Users className="h-4 w-4" /> },
+    ]},
+    { section: 'SUJETS', items: [
+      { id: 'topics', label: 'Sujets proposés', icon: <BookOpen className="h-4 w-4" />, badge: adminTopics.length },
+    ]},
+    { section: 'PROJETS', items: [
       { id: 'projects', label: 'Projets & Groupes', icon: <FolderKanban className="h-4 w-4" />, badge: projects.length },
     ]},
     { section: 'INTELLIGENCE', items: [
-      { id: 'allocation', label: 'Affectation Intelligente', icon: <Sparkles className="h-4 w-4" /> },
+      { id: 'allocation', label: 'Affectation IA', icon: <Sparkles className="h-4 w-4" /> },
     ]},
     { section: 'SOUTENANCES', items: [
-      { id: 'jury', label: 'Jurys & Planification', icon: <Calendar className="h-4 w-4" />, badge: schedule?.scheduled_count || 0 },
+      { id: 'jury', label: 'Jurys', icon: <Calendar className="h-4 w-4" />, badge: schedule?.scheduled_count || 0 },
     ]},
     { section: 'ÉVALUATION', items: [
-      { id: 'evaluations', label: 'Notes & Résultats', icon: <Award className="h-4 w-4" />, badge: allEvaluations.filter((e) => e.final_score !== null && e.result_status !== 'APPROVED').length },
+      { id: 'evaluations', label: 'Notes', icon: <Award className="h-4 w-4" />, badge: allEvaluations.filter((e) => e.final_score !== null && e.result_status !== 'APPROVED').length },
     ]},
     { section: 'CONFIGURATION', items: [
       { id: 'settings', label: 'Paramètres Académiques', icon: <Settings className="h-4 w-4" /> },
       { id: 'permissions', label: 'Règles & Permissions', icon: <ShieldCheck className="h-4 w-4" /> },
+      { id: 'admins', label: 'Administrateurs', icon: <UserCog className="h-4 w-4" /> },
     ]},
   ];
 
@@ -900,7 +940,13 @@ export const AdminDashboard: React.FC = () => {
   const sectionHeaders: Record<string, { title: string; subtitle?: string }> = {
     analytics: { title: 'Analytiques du Département', subtitle: `${deptName} · ${acadYear}` },
     reports: { title: 'Documents & Données' },
-    people: { title: 'Étudiants & Enseignants', subtitle: `${professors.length} enseignants · ${students.length} étudiants` },
+    students: { title: 'Étudiants inscrits', subtitle: `${studentsTotal || students.length} étudiants · ${deptName}` },
+    professors: { title: 'Enseignants du département', subtitle: `${professorsTotal || professors.length} enseignants · ${deptName}` },
+    topics: {
+      title: 'Sujets proposés par les enseignants',
+      subtitle: `${adminTopics.filter((tp) => tp.status === 'OPEN').length} ouverts · ${adminTopics.length} sujets au total`,
+    },
+    admins: { title: 'Administrateurs du département', subtitle: `${adminUsers.length} comptes administrateurs` },
     projects: { title: 'Projets & Groupes PFE' },
     allocation: { title: 'Affectation Intelligente' },
     jury: { title: 'Jurys & Planification' },
@@ -920,7 +966,10 @@ export const AdminDashboard: React.FC = () => {
       navGroups={navGroups}
       roleSubtitle="Responsable du département"
       activeTab={activeTab}
-      onSelectTab={setActiveTab}
+      onSelectTab={(nextTab) => {
+        if (nextTab !== activeTab) setSearchPeople('');
+        setActiveTab(nextTab);
+      }}
       pageTitle={sectionHeaders[activeTab]?.title || 'Responsable du département — PFE CONNECT'}
       pageSubtitle={sectionHeaders[activeTab]?.subtitle || `Session : ${cleanDisplayName(user?.full_name || '')}`}
     >
@@ -938,12 +987,15 @@ export const AdminDashboard: React.FC = () => {
               campaignPhases={campaignPhases}
               deptName={deptName}
               acadYear={acadYear}
+              pendingApprovalsCount={allEvaluations.filter((e) => e.final_score !== null && e.result_status !== 'APPROVED').length}
+              studentsWithoutSupervisorCount={students.filter((s) => !s.has_supervisor).length}
               onNavigate={setActiveTab}
             />
           )}
 
-          {activeTab === 'people' && (
+          {(activeTab === 'students' || activeTab === 'professors' || activeTab === 'admins') && (
             <PeopleTab
+              forcedSection={activeTab}
               students={students}
               studentsTotal={studentsTotal}
               professors={professors}
@@ -966,8 +1018,9 @@ export const AdminDashboard: React.FC = () => {
             />
           )}
 
-          {activeTab === 'projects' && (
+          {(activeTab === 'projects' || activeTab === 'topics') && (
             <ProjectsTab
+              mode={activeTab === 'topics' ? 'topics' : 'projects_groups'}
               projects={projects}
               topics={adminTopics}
               requests={requests}
@@ -1009,6 +1062,7 @@ export const AdminDashboard: React.FC = () => {
               rolesInput={rolesInput}
               licenceEvalCount={licenceEvalCount}
               masterEvalCount={masterEvalCount}
+              maxDefensesPerRoomSlot={maxDefensesPerRoomSlot}
               excludeSup={excludeSup}
               timeLimitSec={timeLimitSec}
               newRoomName={newRoomName}
@@ -1031,6 +1085,8 @@ export const AdminDashboard: React.FC = () => {
               onRolesInputChange={setRolesInput}
               onLicenceEvalChange={setLicenceEvalCount}
               onMasterEvalChange={setMasterEvalCount}
+              onMaxDefensesPerRoomSlotChange={setMaxDefensesPerRoomSlot}
+              onDismissPreview={() => setLastSolveResult(null)}
               onExcludeSupChange={setExcludeSup}
               onTimeLimitChange={setTimeLimitSec}
               onSaveJuryConfig={handleSaveJuryConfig}
@@ -1509,11 +1565,11 @@ export const AdminDashboard: React.FC = () => {
               </Button>
             </div>
             {editDefMembers.map((m, idx) => (
-              <div key={idx} className="grid grid-cols-12 items-center gap-2">
+              <div key={idx} className="grid grid-cols-1 sm:grid-cols-12 items-center gap-2 rounded border border-slate-200 bg-slate-50/70 p-2 sm:border-0 sm:bg-transparent sm:p-0">
                 <select
                   value={m.role}
                   onChange={(e) => setEditDefMembers((prev) => prev.map((it, i) => (i === idx ? { ...it, role: e.target.value } : it)))}
-                  className="input-field col-span-4 text-xs"
+                  className="input-field sm:col-span-4 text-xs"
                 >
                   <option value="PRESIDENT">Président</option>
                   <option value="EXAMINER">Examinateur</option>
@@ -1522,7 +1578,7 @@ export const AdminDashboard: React.FC = () => {
                 <select
                   value={m.professor_id}
                   onChange={(e) => setEditDefMembers((prev) => prev.map((it, i) => (i === idx ? { ...it, professor_id: Number(e.target.value) } : it)))}
-                  className="input-field col-span-6 text-xs"
+                  className="input-field sm:col-span-6 text-xs"
                 >
                   {professors.filter((p) => p.is_jury_eligible).map((p) => (
                     <option key={p.id} value={p.id}>
@@ -1530,7 +1586,7 @@ export const AdminDashboard: React.FC = () => {
                     </option>
                   ))}
                 </select>
-                <div className="col-span-2 text-right">
+                <div className="sm:col-span-2 text-right">
                   {editDefMembers.length > 1 && (
                     <Button
                       type="button"

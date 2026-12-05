@@ -32,87 +32,87 @@ _PHASE_KEY_TO_FLAG = {
 DEFAULT_PFE_PHASES_M2: List[Dict[str, str]] = [
     {
         "key": "team_formation",
-        "label": "Formation des groupes (1 à 4 étudiants)",
+        "label": "Création et constitution des groupes",
         "start_date": "2026-10-01",
-        "end_date": "2027-02-15",
-        "description": "Choix individuel ou création de groupe (1 à 4 étudiants de la même spécialité).",
+        "end_date": "2026-11-01",
+        "description": "Création des groupes (1 à 4 étudiants de la même spécialité) et validation des membres.",
     },
     {
         "key": "topic_publication",
         "label": "Publication des sujets PFE (Enseignants)",
         "start_date": "2026-10-15",
-        "end_date": "2027-02-28",
-        "description": "Dépôt et ouverture des propositions de sujets par les enseignants-chercheurs.",
+        "end_date": "2026-11-15",
+        "description": "Proposition et publication officielle des sujets PFE par les enseignants-chercheurs.",
     },
     {
         "key": "project_selection",
-        "label": "Choix du sujet & demandes d'encadrement",
-        "start_date": "2026-11-01",
-        "end_date": "2027-03-15",
-        "description": "Dépôt des idées PFE, matching IA et envoi des demandes aux encadrants.",
+        "label": "Choix du sujet & de l'encadrant",
+        "start_date": "2026-11-02",
+        "end_date": "2026-12-15",
+        "description": "Sélection du sujet, matching IA et envoi des demandes d'encadrement.",
     },
     {
         "key": "execution_tracking",
         "label": "Réalisation & suivi du mémoire (7 étapes)",
-        "start_date": "2026-11-15",
-        "end_date": "2027-05-30",
-        "description": "Avancement encadré sur les 7 étapes officielles, tâches et livrables versionnés.",
+        "start_date": "2026-12-16",
+        "end_date": "2027-05-15",
+        "description": "Développement, suivi des 7 étapes officielles et dépôt des livrables intermédiaires.",
     },
     {
         "key": "final_submission",
-        "label": "Dépôt final du mémoire & autorisation soutenance",
-        "start_date": "2027-05-15",
-        "end_date": "2027-06-10",
+        "label": "Dépôt final du mémoire & autorisation de soutenance",
+        "start_date": "2027-05-16",
+        "end_date": "2027-06-05",
         "description": "Validation de la version finale du mémoire et autorisation de passage devant le jury.",
     },
     {
         "key": "defenses",
         "label": "Soutenances & délibérations des jurys",
-        "start_date": "2027-06-12",
-        "end_date": "2027-07-05",
-        "description": "Passages devant les jurys, saisie des grilles pondérées et publication officielle des notes.",
+        "start_date": "2027-06-10",
+        "end_date": "2027-06-30",
+        "description": "Passages devant les jurys, saisie des notes et publication officielle des résultats.",
     },
 ]
 
 DEFAULT_PFE_PHASES_L3: List[Dict[str, str]] = [
     {
         "key": "team_formation",
-        "label": "Formation des groupes (1 à 4 étudiants)",
+        "label": "Création et constitution des groupes",
         "start_date": "2026-10-01",
-        "end_date": "2027-02-10",
-        "description": "Choix individuel ou création de groupe L3 (1 à 4 étudiants de la même spécialité).",
+        "end_date": "2026-11-01",
+        "description": "Création des groupes L3 (1 à 4 étudiants de la même spécialité) et validation des membres.",
     },
     {
         "key": "topic_publication",
         "label": "Publication des sujets PFE (Enseignants)",
         "start_date": "2026-10-15",
-        "end_date": "2027-02-20",
+        "end_date": "2026-11-15",
         "description": "Ouverture des sujets de Licence 3 par les enseignants.",
     },
     {
         "key": "project_selection",
-        "label": "Choix du sujet & demandes d'encadrement",
-        "start_date": "2026-11-01",
-        "end_date": "2027-03-05",
-        "description": "Sélection du sujet L3 et validation de l'encadrant.",
+        "label": "Choix du sujet & de l'encadrant",
+        "start_date": "2026-11-02",
+        "end_date": "2026-12-15",
+        "description": "Sélection du sujet L3, matching IA et validation de l'encadrant.",
     },
     {
         "key": "execution_tracking",
         "label": "Réalisation & suivi du projet (7 étapes)",
-        "start_date": "2026-11-15",
-        "end_date": "2027-05-10",
+        "start_date": "2026-12-16",
+        "end_date": "2027-05-05",
         "description": "Développement applicatif, suivi des étapes et livrables.",
     },
     {
         "key": "final_submission",
-        "label": "Dépôt final du rapport & autorisation soutenance",
-        "start_date": "2027-05-05",
+        "label": "Dépôt final du rapport & autorisation de soutenance",
+        "start_date": "2027-05-06",
         "end_date": "2027-05-22",
         "description": "Remise du rapport final L3 et validation encadrant.",
     },
     {
         "key": "defenses",
-        "label": "Soutenances Licence 3",
+        "label": "Soutenances & délibérations Licence 3",
         "start_date": "2027-05-25",
         "end_date": "2027-06-10",
         "description": "Évaluations et délibérations de Licence 3.",
@@ -142,6 +142,30 @@ def _parse_iso_date(val: str) -> Optional[date]:
         return date.fromisoformat(val)
     except Exception:
         return None
+
+
+_FRENCH_MONTHS = (
+    "",
+    "janvier",
+    "février",
+    "mars",
+    "avril",
+    "mai",
+    "juin",
+    "juillet",
+    "août",
+    "septembre",
+    "octobre",
+    "novembre",
+    "décembre",
+)
+
+
+def _format_date_fr(iso: str) -> str:
+    d = _parse_iso_date(iso)
+    if not d:
+        return iso
+    return f"{d.day} {_FRENCH_MONTHS[d.month]} {d.year}"
 
 
 def _compute_phase_status(start_str: str, end_str: str, today: date) -> Dict[str, object]:
@@ -255,15 +279,15 @@ def assert_phase_open(db: Session, phase_key: str, level: str = "M2") -> None:
             status_code=403,
             detail=(
                 f"La phase « {phase['label']} » ({cal['level']}) n'est pas encore ouverte "
-                f"(ouverture prévue du {phase['start_date']} au {phase['end_date']})."
+                f"(période prévue : du {_format_date_fr(phase['start_date'])} au {_format_date_fr(phase['end_date'])})."
             ),
         )
     if phase["status"] == "CLOSED":
         raise HTTPException(
             status_code=403,
             detail=(
-                f"La phase « {phase['label']} » ({cal['level']}) est clôturée depuis le {phase['end_date']} "
-                f"(période : du {phase['start_date']} au {phase['end_date']}). "
+                f"La phase « {phase['label']} » ({cal['level']}) est clôturée depuis le {_format_date_fr(phase['end_date'])} "
+                f"(période : du {_format_date_fr(phase['start_date'])} au {_format_date_fr(phase['end_date'])}). "
                 f"Contactez le responsable du département pour toute dérogation."
             ),
         )

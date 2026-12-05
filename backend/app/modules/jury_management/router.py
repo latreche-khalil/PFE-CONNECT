@@ -50,6 +50,7 @@ class JuryConfigUpdate(BaseModel):
     required_roles: List[str] = Field(default_factory=lambda: ["PRESIDENT", "EXAMINER"], min_length=1)
     licence_evaluators_count: int = Field(default=1, ge=1, le=4)
     master_evaluators_count: int = Field(default=2, ge=1, le=4)
+    max_defenses_per_room_slot: int = Field(default=1, ge=1, le=3)
     exclude_supervisor: bool = True
     check_supervisor_slot_conflict: bool = True
     enforce_department_match: bool = False
@@ -64,6 +65,7 @@ class RunJuryOptimizationRequest(BaseModel):
     required_roles: Optional[List[str]] = None
     licence_evaluators_count: Optional[int] = Field(default=None, ge=1, le=4)
     master_evaluators_count: Optional[int] = Field(default=None, ge=1, le=4)
+    max_defenses_per_room_slot: Optional[int] = Field(default=None, ge=1, le=3)
     exclude_supervisor: Optional[bool] = None
     time_limit_seconds: Optional[int] = Field(default=None, ge=1, le=120)
     persist: bool = True
@@ -91,6 +93,7 @@ def read_jury_config(
         "required_roles": cfg.required_roles,
         "licence_evaluators_count": cfg.licence_evaluators_count if cfg.licence_evaluators_count is not None else 1,
         "master_evaluators_count": cfg.master_evaluators_count if cfg.master_evaluators_count is not None else 2,
+        "max_defenses_per_room_slot": cfg.max_defenses_per_room_slot,
         "exclude_supervisor": cfg.exclude_supervisor,
         "check_supervisor_slot_conflict": cfg.check_supervisor_slot_conflict,
         "enforce_department_match": cfg.enforce_department_match,
@@ -348,6 +351,8 @@ def trigger_jury_optimization(
         overrides["licence_evaluators_count"] = payload.licence_evaluators_count
     if payload.master_evaluators_count is not None:
         overrides["master_evaluators_count"] = payload.master_evaluators_count
+    if payload.max_defenses_per_room_slot is not None:
+        overrides["max_defenses_per_room_slot"] = payload.max_defenses_per_room_slot
     if payload.exclude_supervisor is not None:
         overrides["exclude_supervisor"] = payload.exclude_supervisor
     if payload.time_limit_seconds is not None:

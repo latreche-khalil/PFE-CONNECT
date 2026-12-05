@@ -859,6 +859,275 @@ def export_official_grades_pv_xlsx(
     )
 
 
+@router.get("/students.xlsx")
+def export_students_xlsx(
+    level: str = Query(default="ALL", pattern="^(ALL|L3|M2)$"),
+    supervision: str = Query(default="ALL", pattern="^(ALL|SUPERVISED|UNSUPERVISED)$"),
+    db: Session = Depends(get_db),
+    _admin: User = Depends(require_roles(UserRole.ADMIN)),
+) -> StreamingResponse:
+    """Styled native Excel (.xlsx) export of enrolled students with specialization & supervision status."""
+    from openpyxl import Workbook
+
+    students = (
+        db.query(Student)
+        .options(joinedload(Student.user))
+        .order_by(Student.specialization.asc(), Student.student_number.asc())
+        .all()
+    )
+    projects = (
+        db.query(Project)
+        .options(joinedload(Project.supervisor).joinedload(Professor.user))
+        .all()
+    )
+    team_members = db.query(TeamMember).all()
+
+    proj_by_team: dict[int, Project] = {}
+    proj_by_student: dict[int, Project] = {}
+    for p in projects:
+        proj_by_student[p.student_id] = p
+        if p.team_id is not None:
+            proj_by_team[p.team_id] = p
+    for tm in team_members:
+        if tm.team_id in proj_by_team and tm.student_id not in proj_by_student:
+            proj_by_student[tm.student_id] = proj_by_team[tm.team_id]
+
+    rows = []
+    for st in students:
+        spec_txt = f"{st.academic_year or ''} {st.specialization or ''}".lower()
+        st_level = "L3" if ("licence" in spec_txt or "l3" in spec_txt) else "M2"
+        if level != "ALL" and st_level != level:
+            continue
+        proj = proj_by_student.get(st.id)
+        has_sup = bool(proj and proj.supervisor_id)
+        if supervision == "SUPERVISED" and not has_sup:
+            continue
+        if supervision == "UNSUPERVISED" and has_sup:
+            continue
+        sup_name = (
+            _clean_name(proj.supervisor.user.full_name)
+            if (proj and proj.supervisor and proj.supervisor.user)
+            else "—"
+        )
+        rows.append(
+            [
+                len(rows) + 1,
+                st.student_number or "",
+                _clean_name(st.user.full_name) if st.user else "",
+                st.user.email if st.user else "",
+                "Licence 3" if st_level == "L3" else "Master 2",
+                st.specialization or "",
+                "Encadré" if has_sup else "En attente",
+                proj.title if proj else "—",
+                sup_name,
+            ]
+        )
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Étudiants PFE"
+    filter_desc = f"Niveau : {level} · Filtre encadrement : {supervision} · Total : {len(rows)} étudiant(s)"
+    _style_xlsx_sheet(
+        ws,
+        title_text="PFE CONNECT — LISTE OFFICIELLE DES ÉTUDIANTS INSCRITS",
+        subtitle_text=filter_desc,
+        headers=[
+            "N°",
+            "Matricule",
+            "Nom & Prénom",
+            "E-mail",
+            "Niveau",
+            "Parcours / Spécialité",
+            "Encadrement",
+            "Projet PFE",
+            "Encadrant",
+        ],
+        rows=rows,
+        col_widths=[7, 18, 28, 30, 13, 36, 15, 42, 24],
+        center_cols={1, 2, 5, 7},
+    )
+    buf = io.BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    suffix = f"_{level.lower()}" if level != "ALL" else ""
+    if supervision == "UNSUPERVISED":
+        suffix += "_sans_encadrant"
+    elif supervision == "SUPERVISED":
+        suffix += "_encadres"
+    return StreamingResponse(
+        buf,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="liste_etudiants_pfe{suffix}.xlsx"'},
+    )
+
+
+@router.get("/professors.xlsx")
+def export_professors_xlsx(
+    db: Session = Depends(get_db),
+    _admin: User = Depends(require_roles(UserRole.ADMIN)),
+) -> StreamingResponse:
+    """Styled native Excel (.xlsx) export of department professors, supervision capacities, topics & juries."""
+    from openpyxl import Workbook
+
+    professors = (
+        db.query(Professor)
+        .options(joinedload(Professor.user))
+        .all()
+    )
+    professors.sort(key=lambda p: (_clean_name(p.user.full_name).lower() if p.user else ""))
+
+    topic_counts: dict[int, int] = {}
+    for (pid,) in db.query(ProjectTopic.professor_id).all():
+        topic_counts[pid] = topic_counts.get(pid, 0) + 1
+
+    jury_counts: dict[int, int] = {}
+    for (pid,) in db.query(JuryAssignment.professor_id).all():
+        jury_counts[pid] = jury_counts.get(pid, 0) + 1
+
+    rows = []
+    for idx, prof in enumerate(professors, start=1):
+        free_slots = max(0, (prof.maximum_supervision_capacity or 0) - (prof.current_supervision_count or 0))
+        rows.append(
+            [
+                idx,
+                _clean_name(prof.user.full_name) if prof.user else "",
+                prof.user.email if prof.user else "",
+                prof.academic_grade or "",
+                prof.academic_specialization or "",
+                topic_counts.get(prof.id, 0),
+                prof.current_supervision_count or 0,
+                prof.maximum_supervision_capacity or 0,
+                free_slots,
+                f"{jury_counts.get(prof.id, 0)} / {prof.maximum_jury_capacity or 0}",
+                "Disponible" if prof.availability else "Indisponible",
+                "Oui" if prof.is_jury_eligible else "Non",
+            ]
+        )
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Enseignants PFE"
+    _style_xlsx_sheet(
+        ws,
+        title_text="PFE CONNECT — LISTE DES ENSEIGNANTS & CAPACITÉS D'ENCADREMENT",
+        subtitle_text=f"Total enseignants : {len(rows)}",
+        headers=[
+            "N°",
+            "Nom & Prénom",
+            "E-mail",
+            "Grade",
+            "Spécialisation",
+            "Sujets Proposés",
+            "Encadrements Actuels",
+            "Capacité Max",
+            "Places Libres",
+            "Jurys Affectés",
+            "Disponibilité",
+            "Éligible Jury",
+        ],
+        rows=rows,
+        col_widths=[7, 26, 30, 22, 34, 16, 18, 14, 14, 15, 14, 14],
+        center_cols={1, 6, 7, 8, 9, 10, 11, 12},
+    )
+    buf = io.BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    return StreamingResponse(
+        buf,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": 'attachment; filename="liste_enseignants_pfe.xlsx"'},
+    )
+
+
+@router.get("/topics.xlsx")
+def export_topics_xlsx(
+    status: str = Query(default="ALL", pattern="^(ALL|OPEN|FILLED|CLOSED)$"),
+    db: Session = Depends(get_db),
+    _admin: User = Depends(require_roles(UserRole.ADMIN)),
+) -> StreamingResponse:
+    """Styled native Excel (.xlsx) export of proposed PFE topics with codes, supervisors & status."""
+    from openpyxl import Workbook
+
+    q = (
+        db.query(ProjectTopic)
+        .options(
+            joinedload(ProjectTopic.professor).joinedload(Professor.user),
+            joinedload(ProjectTopic.target_programs),
+        )
+    )
+    if status != "ALL":
+        q = q.filter(ProjectTopic.status == status)
+    topics = q.all()
+
+    def _code_sort_key(tp: ProjectTopic):
+        m = re.search(r"(\d+)", tp.code or "")
+        return (int(m.group(1)) if m else 999999, tp.id)
+
+    topics.sort(key=_code_sort_key)
+
+    status_labels = {
+        TopicStatus.OPEN.value: "Ouvert",
+        TopicStatus.FILLED.value: "Pourvu",
+        TopicStatus.CLOSED.value: "Clôturé",
+    }
+
+    rows = []
+    for tp in topics:
+        target_label = (
+            tp.preferred_student_profile
+            or ", ".join(p.name for p in (tp.target_programs or []))
+            or "—"
+        )
+        team_bounds = (
+            f"{tp.min_team_size}"
+            if tp.min_team_size == tp.max_team_size
+            else f"{tp.min_team_size} à {tp.max_team_size}"
+        )
+        rows.append(
+            [
+                tp.code or f"projet-{tp.id}",
+                tp.title,
+                tp.domain or "",
+                _clean_name(tp.professor.user.full_name) if (tp.professor and tp.professor.user) else "—",
+                target_label,
+                team_bounds,
+                status_labels.get(tp.status, tp.status),
+                ", ".join((tp.required_skills or [])[:6]),
+            ]
+        )
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Sujets Proposés"
+    _style_xlsx_sheet(
+        ws,
+        title_text="PFE CONNECT — CATALOGUE DES SUJETS PFE PROPOSÉS",
+        subtitle_text=f"Filtre statut : {status} · Total sujets : {len(rows)}",
+        headers=[
+            "Code",
+            "Titre du Sujet",
+            "Domaine",
+            "Enseignant",
+            "Parcours Ciblés",
+            "Équipe",
+            "Statut",
+            "Compétences Clés",
+        ],
+        rows=rows,
+        col_widths=[14, 48, 26, 24, 34, 12, 13, 36],
+        center_cols={1, 6, 7},
+    )
+    buf = io.BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    suffix = f"_{status.lower()}" if status != "ALL" else ""
+    return StreamingResponse(
+        buf,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="catalogue_sujets_pfe{suffix}.xlsx"'},
+    )
+
+
 @router.get("/grades.csv")
 def export_official_grades_pv_csv(
     db: Session = Depends(get_db),

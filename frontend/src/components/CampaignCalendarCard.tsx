@@ -19,10 +19,62 @@ export interface PfeCalendarData {
   phases: PfeCalendarPhase[];
 }
 
-function formatDateFr(iso: string): string {
+const FRENCH_MONTHS = [
+  '',
+  'janvier',
+  'février',
+  'mars',
+  'avril',
+  'mai',
+  'juin',
+  'juillet',
+  'août',
+  'septembre',
+  'octobre',
+  'novembre',
+  'décembre',
+];
+
+function parseIsoParts(iso: string): { year: number; month: number; day: number } | null {
   const parts = (iso || '').split('-');
-  if (parts.length !== 3) return iso;
-  return `${parts[2]}/${parts[1]}/${parts[0]}`;
+  if (parts.length !== 3) return null;
+  const year = Number(parts[0]);
+  const month = Number(parts[1]);
+  const day = Number(parts[2]);
+  if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) return null;
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  return { year, month, day };
+}
+
+export function formatDateLongFr(iso: string): string {
+  const parsed = parseIsoParts(iso);
+  if (!parsed) return iso || '—';
+  return `${parsed.day} ${FRENCH_MONTHS[parsed.month]} ${parsed.year}`;
+}
+
+export function formatDateRangeFr(startIso: string, endIso: string): string {
+  const s = parseIsoParts(startIso);
+  const e = parseIsoParts(endIso);
+  if (!s || !e) {
+    if (!startIso && !endIso) return '—';
+    return `${formatDateLongFr(startIso)} → ${formatDateLongFr(endIso)}`;
+  }
+  if (s.year === e.year && s.month === e.month && s.day === e.day) {
+    return `Le ${s.day} ${FRENCH_MONTHS[s.month]} ${s.year}`;
+  }
+  if (s.year === e.year) {
+    return `Du ${s.day} ${FRENCH_MONTHS[s.month]} au ${e.day} ${FRENCH_MONTHS[e.month]} ${e.year}`;
+  }
+  return `Du ${s.day} ${FRENCH_MONTHS[s.month]} ${s.year} au ${e.day} ${FRENCH_MONTHS[e.month]} ${e.year}`;
+}
+
+export function getPhaseStatusBadge(status: PfeCalendarPhase['status']): {
+  label: string;
+  variant: 'green' | 'teal' | 'red';
+} {
+  if (status === 'OPEN') return { label: 'En cours', variant: 'green' };
+  if (status === 'CLOSED') return { label: 'Terminée', variant: 'red' };
+  return { label: 'À venir', variant: 'teal' };
 }
 
 export const CampaignCalendarCard: React.FC<{
@@ -49,6 +101,7 @@ export const CampaignCalendarCard: React.FC<{
           const isOpen = p.status === 'OPEN';
           const isClosed = p.status === 'CLOSED';
           const isHighlighted = highlightKey === p.key;
+          const badge = getPhaseStatusBadge(p.status);
 
           return (
             <div
@@ -67,22 +120,17 @@ export const CampaignCalendarCard: React.FC<{
                 <span className="font-bold text-[#2C4B7C] leading-snug">
                   {idx + 1}. {p.label}
                 </span>
-                <Badge variant={isOpen ? 'green' : isClosed ? 'red' : 'teal'}>
-                  {isOpen
-                    ? p.days_remaining === 0
-                      ? 'Dernier jour'
-                      : `J-${p.days_remaining}`
-                    : isClosed
-                    ? 'Clôturée'
-                    : `Dans ${p.days_until_start} j`}
-                </Badge>
+                <Badge variant={badge.variant}>{badge.label}</Badge>
               </div>
-              <div className="mt-2 flex items-center gap-1.5 font-medium text-[#374A67]">
+              <div className="mt-2 flex items-center gap-1.5 font-semibold text-[#1E3A5F]">
                 <Calendar className="h-3.5 w-3.5 text-[#0D6EFD] shrink-0" />
-                <span>
-                  {formatDateFr(p.start_date)} → {formatDateFr(p.end_date)}
-                </span>
+                <span>{formatDateRangeFr(p.start_date, p.end_date)}</span>
               </div>
+              {p.description ? (
+                <p className="mt-1.5 text-[11px] leading-relaxed text-slate-600">
+                  {p.description}
+                </p>
+              ) : null}
             </div>
           );
         })}
@@ -101,6 +149,7 @@ export const PhaseDeadlineBanner: React.FC<{
 
   const isClosed = phase.status === 'CLOSED';
   const isUpcoming = phase.status === 'UPCOMING';
+  const badge = getPhaseStatusBadge(phase.status);
 
   return (
     <div
@@ -115,17 +164,12 @@ export const PhaseDeadlineBanner: React.FC<{
       <div className="flex items-center gap-2">
         <Clock className="h-3.5 w-3.5 shrink-0" />
         <span>
-          <strong>{phase.label} :</strong> {formatDateFr(phase.start_date)} →{' '}
-          {formatDateFr(phase.end_date)}
+          <strong>{phase.label} :</strong> {formatDateRangeFr(phase.start_date, phase.end_date)}
           {calendar.enforce_deadlines && (isClosed || isUpcoming) ? ' · Hors période' : ''}
         </span>
       </div>
       <Badge variant={phase.status === 'OPEN' ? 'green' : isClosed ? 'red' : 'amber'}>
-        {phase.status === 'OPEN'
-          ? `Ouverte · J-${phase.days_remaining}`
-          : isClosed
-          ? 'Clôturée'
-          : `Dans ${phase.days_until_start} j`}
+        {badge.label}
       </Badge>
     </div>
   );

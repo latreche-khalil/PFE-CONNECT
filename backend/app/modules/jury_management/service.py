@@ -96,6 +96,7 @@ def load_jury_config(db: Session, overrides: Optional[Dict[str, Any]] = None) ->
         required_roles=list(data.get("required_roles", ["PRESIDENT", "EXAMINER"])),
         licence_evaluators_count=int(data.get("licence_evaluators_count", 1)),
         master_evaluators_count=int(data.get("master_evaluators_count", 2)),
+        max_defenses_per_room_slot=max(1, min(3, int(data.get("max_defenses_per_room_slot", 1)))),
         exclude_supervisor=bool(data.get("exclude_supervisor", True)),
         check_supervisor_slot_conflict=bool(data.get("check_supervisor_slot_conflict", True)),
         enforce_department_match=bool(data.get("enforce_department_match", False)),

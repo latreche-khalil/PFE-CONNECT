@@ -40,7 +40,7 @@ export const Card: React.FC<{
   >
     {(title || actions) && (
       <div
-        className={`flex flex-wrap items-center justify-between gap-2 border-b px-5 py-3.5 ${
+        className={`flex flex-wrap items-center justify-between gap-2.5 border-b px-3.5 py-3 sm:px-5 sm:py-3.5 ${
           headerVariant === 'dark'
             ? 'border-[#3B4C66] bg-[#3B4C66] text-white'
             : 'border-[#E2E8F0] border-t-2 border-t-[#2BA6E0] bg-[#F8FAFC] text-[#223247]'
@@ -66,10 +66,10 @@ export const Card: React.FC<{
             </p>
           )}
         </div>
-        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+        {actions && <div className="flex w-full sm:w-auto flex-wrap items-center gap-2">{actions}</div>}
       </div>
     )}
-    <div className="p-5">{children}</div>
+    <div className="p-3.5 sm:p-5">{children}</div>
   </div>
 );
 
@@ -146,7 +146,7 @@ export const Modal: React.FC<{
   if (!open) return null;
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#1F2D40]/60 backdrop-blur-[1px] p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#1F2D40]/60 backdrop-blur-[1px] p-2.5 sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -157,7 +157,7 @@ export const Modal: React.FC<{
       <div
         className={`animate-modal-in w-full ${maxWidth} overflow-hidden rounded-[6px] border border-[#D8DEE6] bg-white shadow-2xl`}
       >
-        <div className="flex items-center justify-between bg-[#374A67] px-5 py-3.5 text-white">
+        <div className="flex items-center justify-between bg-[#374A67] px-4 py-3 sm:px-5 sm:py-3.5 text-white">
           <h3 className="text-sm font-bold tracking-wide text-white pr-4">{title}</h3>
           <button
             type="button"
@@ -168,7 +168,7 @@ export const Modal: React.FC<{
             ✕
           </button>
         </div>
-        <div className="max-h-[82vh] overflow-y-auto p-5">{children}</div>
+        <div className="max-h-[82vh] overflow-y-auto p-4 sm:p-5">{children}</div>
       </div>
     </div>
   );

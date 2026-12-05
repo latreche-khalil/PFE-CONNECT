@@ -131,7 +131,7 @@ export const AppShell: React.FC<{
     <div className="min-h-screen bg-[#F4F7FA] text-[#223247] flex flex-col">
       {/* Tier 1: Official University Institutional Top Bar (#374A67) */}
       <header className="univ-header sticky top-0 z-30 text-white shadow-sm">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-2.5 lg:px-6">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-3 py-2.5 sm:px-4 lg:px-6">
           {/* Left Circular University Crest + Brand */}
           <button
             type="button"
@@ -297,13 +297,14 @@ export const AppShell: React.FC<{
           aria-label="Navigation principale"
           className="hidden border-t border-white/10 bg-[#2E3F58] lg:block"
         >
-          <div className="mx-auto flex max-w-6xl items-center gap-1 px-4 lg:px-6">
+          <div className="mx-auto flex max-w-7xl flex-wrap xl:flex-nowrap items-center gap-0.5 xl:gap-1 px-4 lg:px-6">
             {navGroups && navGroups.length > 0
-              ? navGroups.map((group) => {
+              ? navGroups.map((group, groupIdx) => {
                   const isSingle = group.items.length === 1;
                   const activeItem = group.items.find((it) => it.id === activeTab);
                   const isGroupActive = Boolean(activeItem);
                   const groupBadge = group.items.reduce((acc, it) => acc + (it.badge || 0), 0);
+                  const alignRight = groupIdx >= navGroups.length - 2;
 
                   if (isSingle) {
                     const item = group.items[0];
@@ -315,7 +316,7 @@ export const AppShell: React.FC<{
                           onSelectTab(item.id);
                           setOpenGroup(null);
                         }}
-                        className={`flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                        className={`flex shrink-0 items-center gap-1.5 border-b-2 px-2.5 xl:px-3 py-2.5 text-xs font-medium transition-colors whitespace-nowrap ${
                           isGroupActive
                             ? 'border-[#F5C518] bg-white/10 text-[#F5C518] font-semibold'
                             : 'border-transparent text-slate-100 hover:bg-white/5 hover:text-[#F5C518]'
@@ -349,7 +350,7 @@ export const AppShell: React.FC<{
                       <button
                         type="button"
                         onClick={() => setOpenGroup(isOpen ? null : group.section)}
-                        className={`flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                        className={`flex shrink-0 items-center gap-1.5 border-b-2 px-2.5 xl:px-3 py-2.5 text-xs font-medium transition-colors whitespace-nowrap ${
                           isGroupActive
                             ? 'border-[#F5C518] bg-white/10 text-[#F5C518] font-semibold'
                             : 'border-transparent text-slate-100 hover:bg-white/5 hover:text-[#F5C518]'
@@ -378,7 +379,11 @@ export const AppShell: React.FC<{
                       </button>
 
                       {isOpen && (
-                        <div className="animate-modal-in absolute left-0 top-full mt-1 w-60 rounded-[6px] border border-[#D8DEE6] bg-white py-1.5 text-[#223247] shadow-xl z-40">
+                        <div
+                          className={`animate-modal-in absolute ${
+                            alignRight ? 'right-0' : 'left-0'
+                          } top-full mt-1 w-60 rounded-[6px] border border-[#D8DEE6] bg-white py-1.5 text-[#223247] shadow-xl z-40`}
+                        >
                           <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                             {group.section}
                           </div>
@@ -449,14 +454,24 @@ export const AppShell: React.FC<{
           </div>
         </nav>
 
-        {/* Mobile Dropdown Navigation */}
+        {/* Mobile & Tablet Drawer Navigation */}
         {mobileMenuOpen && (
-          <div className="border-t border-white/15 bg-[#2E3F58] px-4 py-3 lg:hidden max-h-[75vh] overflow-y-auto">
-            <div className="flex flex-col space-y-2">
+          <div className="border-t border-white/15 bg-[#2E3F58] px-3 py-3 sm:px-4 lg:hidden max-h-[78vh] overflow-y-auto">
+            <div className="mb-3 flex items-center justify-between rounded-[5px] bg-white/10 px-3 py-2 sm:hidden">
+              <div className="min-w-0">
+                <div className="truncate text-xs font-semibold text-white">
+                  {cleanDisplayName(user?.full_name || '')}
+                </div>
+                <div className="text-[10px] font-medium text-[#F5C518]">
+                  {roleSubtitle || (user ? t.roles[user.role] : '')}
+                </div>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {navGroups && navGroups.length > 0
                 ? navGroups.map((group) => (
-                    <div key={group.section} className="space-y-1">
-                      <div className="px-2 pt-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    <div key={group.section} className="space-y-1 rounded-[5px] bg-white/[0.04] p-2">
+                      <div className="px-2 pt-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                         {group.section}
                       </div>
                       {group.items.map((item) => (
@@ -533,7 +548,7 @@ export const AppShell: React.FC<{
                   </select>
                 </div>
               )}
-              <div className="mt-2 flex flex-wrap gap-2">
+              <div className="mt-2 flex flex-wrap gap-2 sm:col-span-2 border-t border-white/10 pt-3">
                 <button
                   type="button"
                   onClick={() => {
@@ -541,14 +556,14 @@ export const AppShell: React.FC<{
                     setPwFeedback(null);
                     setPwModalOpen(true);
                   }}
-                  className="flex items-center gap-2 rounded border border-white/20 px-3 py-2 text-xs text-slate-200"
+                  className="flex flex-1 sm:flex-none items-center justify-center gap-2 rounded border border-white/20 px-3 py-2 text-xs text-slate-200 hover:bg-white/10"
                 >
                   <KeyRound className="h-3.5 w-3.5" /> Mot de passe
                 </button>
                 <button
                   type="button"
                   onClick={logout}
-                  className="flex items-center gap-2 rounded border border-white/20 px-3 py-2 text-xs text-slate-200"
+                  className="flex flex-1 sm:flex-none items-center justify-center gap-2 rounded border border-white/20 px-3 py-2 text-xs text-slate-200 hover:bg-white/10"
                 >
                   <LogOut className="h-3.5 w-3.5" /> Déconnexion
                 </button>
@@ -559,8 +574,8 @@ export const AppShell: React.FC<{
       </header>
 
       {/* Centered Official Page Title + Short Sky-Blue Underline Accent */}
-      <div className="mx-auto w-full max-w-6xl px-4 pt-6 pb-2 text-center lg:px-6">
-        <h1 className="text-lg font-bold uppercase tracking-wide text-[#374A67] sm:text-xl">
+      <div className="mx-auto w-full max-w-7xl px-3 pt-4 pb-2 text-center sm:px-4 sm:pt-6 lg:px-6">
+        <h1 className="text-base font-bold uppercase tracking-wide text-[#374A67] sm:text-xl">
           {pageTitle}
         </h1>
         {pageSubtitle && <p className="mt-1 text-xs text-slate-500">{pageSubtitle}</p>}
@@ -568,13 +583,13 @@ export const AppShell: React.FC<{
       </div>
 
       {/* Main Content */}
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-12 pt-4 lg:px-6">
-        <div className="space-y-5">{children}</div>
+      <main className="mx-auto w-full max-w-7xl flex-1 px-3 pb-10 pt-3 sm:px-4 sm:pb-12 sm:pt-4 lg:px-6">
+        <div className="space-y-4 sm:space-y-5">{children}</div>
       </main>
 
       {/* Subtle Institutional Footer */}
       <footer className="border-t border-[#D8DEE6] bg-white py-3.5 text-center text-[11px] text-slate-500">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-4 gap-y-1 px-4">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-4 gap-y-1 px-3 sm:px-4">
           <span>
             {t.appName} — {roleSubtitle || t.departmentDefault} · Plateforme Universitaire PFE
           </span>

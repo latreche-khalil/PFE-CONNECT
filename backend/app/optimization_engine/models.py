@@ -14,6 +14,7 @@ class JuryConfig:
     required_roles: List[str] = field(default_factory=lambda: ["PRESIDENT", "EXAMINER"])
     licence_evaluators_count: Optional[int] = None
     master_evaluators_count: Optional[int] = None
+    max_defenses_per_room_slot: int = 1
     exclude_supervisor: bool = True
     check_supervisor_slot_conflict: bool = True
     enforce_department_match: bool = False

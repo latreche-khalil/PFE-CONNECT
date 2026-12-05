@@ -143,31 +143,54 @@ def validate_jury_schedule(
         )
     )
 
-    # Rule 5: No room double-booking (exact slot OR overlapping time interval)
+    # Rule 5: Room parallel capacity respected (1..3 simultaneous defenses per room & overlapping interval)
+    max_per_room = max(1, min(3, int(getattr(config, "max_defenses_per_room_slot", 1) or 1)))
     v_room: List[str] = []
     room_defenses: Dict[int, List[ScheduledDefenseOut]] = defaultdict(list)
     for d in scheduled_defenses:
         if d.room_id not in room_ids:
             v_room.append(f"Salle #{d.room_id} invalide pour le projet #{d.project_id}.")
         room_defenses[d.room_id].append(d)
+    seen_room_violations: Set[Tuple[int, Tuple[int, ...]]] = set()
     for room_id, d_list in room_defenses.items():
-        for i in range(len(d_list)):
-            sl_a = slot_map.get(d_list[i].slot_id)
-            for j in range(i + 1, len(d_list)):
-                sl_b = slot_map.get(d_list[j].slot_id)
-                overlaps = (d_list[i].slot_id == d_list[j].slot_id) or (
-                    sl_a is not None and sl_b is not None and slots_overlap(sl_a, sl_b)
-                )
-                if overlaps:
-                    v_room.append(
-                        f"Salle #{room_id} réservée sur des créneaux qui se chevauchent "
-                        f"(projets [{d_list[i].project_id}, {d_list[j].project_id}] : "
-                        f"{d_list[i].start_time}–{d_list[i].end_time} / {d_list[j].start_time}–{d_list[j].end_time})."
+        for d_ref in d_list:
+            sl_ref = slot_map.get(d_ref.slot_id)
+            concurrent = [
+                d_other
+                for d_other in d_list
+                if (
+                    d_other.slot_id == d_ref.slot_id
+                    or (
+                        sl_ref is not None
+                        and slot_map.get(d_other.slot_id) is not None
+                        and slot_map[d_other.slot_id].date == sl_ref.date
+                        and slot_map[d_other.slot_id].start_time <= sl_ref.start_time < slot_map[d_other.slot_id].end_time
                     )
+                )
+            ]
+            if len(concurrent) > max_per_room:
+                pids = tuple(sorted(x.project_id for x in concurrent))
+                key = (room_id, pids)
+                if key not in seen_room_violations:
+                    seen_room_violations.add(key)
+                    if max_per_room == 1:
+                        v_room.append(
+                            f"Salle #{room_id} réservée sur des créneaux qui se chevauchent "
+                            f"(projets {list(pids)} : {d_ref.date} {d_ref.start_time}–{d_ref.end_time})."
+                        )
+                    else:
+                        v_room.append(
+                            f"Salle #{room_id} surchargée ({len(concurrent)} soutenances simultanées > max {max_per_room}) "
+                            f"sur le créneau {d_ref.date} {d_ref.start_time}–{d_ref.end_time} (projets {list(pids)})."
+                        )
     checks.append(
         ValidationCheck(
             rule_code="NO_ROOM_DOUBLE_BOOKING",
-            rule_name="Aucune double réservation de salle sur un même créneau",
+            rule_name=(
+                "Aucune double réservation de salle sur un même créneau"
+                if max_per_room == 1
+                else f"Capacité parallèle des salles respectée (max {max_per_room} soutenances simultanées/salle)"
+            ),
             passed=len(v_room) == 0,
             violations=v_room,
         )
