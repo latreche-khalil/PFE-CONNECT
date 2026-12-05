@@ -437,7 +437,7 @@ def replace_department_stages(
     stages: List[StageTemplateItemPayload],
     level_id: Optional[int] = Query(default=None),
     db: Session = Depends(get_db),
-    _admin: User = Depends(require_roles(UserRole.ADMIN)),
+    admin: User = Depends(require_roles(UserRole.ADMIN)),
 ) -> dict:
     if not stages:
         raise HTTPException(status_code=400, detail="Au moins une étape de projet est requise.")
@@ -462,8 +462,80 @@ def replace_department_stages(
                 is_active=True,
             )
         )
+    from app.models.entities import AuditLog
+    db.add(
+        AuditLog(
+            user_id=admin.id,
+            action="STAGE_TEMPLATES_UPDATED",
+            entity_type="Department",
+            entity_id=department_id,
+            details={"stages_count": len(stages), "titles": [s.title.strip() for s in stages]},
+        )
+    )
     db.commit()
     return {"department_id": department_id, "stages_count": len(stages)}
+
+
+@router.get("/my-stages")
+def get_admin_department_stages(
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_roles(UserRole.ADMIN)),
+) -> dict:
+    """Return the default PFE stages configured by Administration for the current department."""
+    dept = (
+        db.query(Department).filter_by(id=admin.department_id).first()
+        if admin.department_id is not None
+        else db.query(Department).order_by(Department.id.asc()).first()
+    )
+    if not dept:
+        raise HTTPException(status_code=404, detail="Département introuvable.")
+    stages = (
+        db.query(ProjectStageTemplate)
+        .filter(
+            ProjectStageTemplate.department_id == dept.id,
+            ProjectStageTemplate.level_id.is_(None),
+            ProjectStageTemplate.is_active.is_(True),
+        )
+        .order_by(ProjectStageTemplate.order_index.asc())
+        .all()
+    )
+    return {
+        "department_id": dept.id,
+        "stages": [
+            {
+                "order_index": s.order_index,
+                "code": s.code,
+                "title": s.title,
+                "description": s.description,
+                "default_offset_days": s.default_offset_days,
+                "is_required": s.is_required,
+            }
+            for s in stages
+        ],
+    }
+
+
+@router.put("/my-stages")
+def update_admin_department_stages(
+    stages: List[StageTemplateItemPayload],
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_roles(UserRole.ADMIN)),
+) -> dict:
+    """Update the default PFE stages for the current department (applied to newly created projects)."""
+    dept = (
+        db.query(Department).filter_by(id=admin.department_id).first()
+        if admin.department_id is not None
+        else db.query(Department).order_by(Department.id.asc()).first()
+    )
+    if not dept:
+        raise HTTPException(status_code=404, detail="Département introuvable.")
+    return replace_department_stages(
+        department_id=dept.id,
+        stages=stages,
+        level_id=None,
+        db=db,
+        admin=admin,
+    )
 
 
 @router.put("/departments/{department_id}/rubric")

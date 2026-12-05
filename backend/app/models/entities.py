@@ -53,7 +53,6 @@ JSONB_TYPE = JSON().with_variant(JSONB(), "postgresql")
 
 from app.core.database import Base
 from app.domain.enums import (
-    InterestStatus,
     JobStatus,
     MilestoneStatus,
     ProjectStatus,
@@ -745,9 +744,6 @@ class Project(Base):
     supervision_requests: Mapped[List["SupervisionRequest"]] = relationship(
         back_populates="project", cascade="all, delete-orphan"
     )
-    professor_interests: Mapped[List["ProfessorInterest"]] = relationship(
-        back_populates="project", cascade="all, delete-orphan"
-    )
     milestones: Mapped[List["ProjectMilestone"]] = relationship(
         back_populates="project", cascade="all, delete-orphan"
     )
@@ -836,28 +832,6 @@ class SupervisionRequest(Base):
 
     project: Mapped["Project"] = relationship(back_populates="supervision_requests")
     professor: Mapped["Professor"] = relationship(back_populates="supervision_requests")
-
-
-class ProfessorInterest(Base):
-    """Bidirectional discovery: professor expresses interest in an opt-in public student project."""
-
-    __tablename__ = "professor_interests"
-    __table_args__ = (
-        UniqueConstraint("project_id", "professor_id", name="uq_prof_interest_project_prof"),
-    )
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
-    professor_id: Mapped[int] = mapped_column(
-        ForeignKey("professors.id", ondelete="CASCADE"), nullable=False, index=True
-    )
-    message: Mapped[str] = mapped_column(Text, nullable=False, default="")
-    status: Mapped[str] = mapped_column(String(24), nullable=False, default=InterestStatus.PENDING.value)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
-    responded_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
-
-    project: Mapped["Project"] = relationship(back_populates="professor_interests")
-    professor: Mapped["Professor"] = relationship()
 
 
 class Room(Base):
@@ -1230,46 +1204,6 @@ class ProjectDocument(Base):
 
     project: Mapped["Project"] = relationship()
     uploaded_by: Mapped["User"] = relationship()
-
-
-class ProjectTask(Base):
-    """Lightweight task tracker inside the unified Project Workspace."""
-
-    __tablename__ = "project_tasks"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    project_id: Mapped[int] = mapped_column(
-        ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True
-    )
-    title: Mapped[str] = mapped_column(String(200), nullable=False)
-    assignee_name: Mapped[str] = mapped_column(String(120), nullable=False, default="")
-    status: Mapped[str] = mapped_column(
-        String(20), nullable=False, default="TODO"
-    )  # TODO | IN_PROGRESS | DONE
-    due_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
-
-    project: Mapped["Project"] = relationship()
-
-
-class ProjectComment(Base):
-    """Shared discussion and supervision feedback log inside the unified Project Workspace."""
-
-    __tablename__ = "project_comments"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    project_id: Mapped[int] = mapped_column(
-        ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True
-    )
-    author_user_id: Mapped[int] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
-    )
-    author_role_label: Mapped[str] = mapped_column(String(40), nullable=False)
-    content: Mapped[str] = mapped_column(Text, nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
-
-    project: Mapped["Project"] = relationship()
-    author: Mapped["User"] = relationship()
 
 
 class SystemConfiguration(Base):

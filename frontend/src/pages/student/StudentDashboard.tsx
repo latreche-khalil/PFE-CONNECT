@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import { api, extractErrorMessage } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
-import { AppShell, NavItem } from '../../components/layout/AppShell';
+import { AppShell, NavGroup, NavItem } from '../../components/layout/AppShell';
 import { AlertBanner, Badge, Button, ConfirmModal, DashboardSkeleton, Modal, ToastNotification } from '../../components/ui';
 import { PfeCalendarData } from '../../components/CampaignCalendarCard';
 import {
@@ -52,7 +52,6 @@ export const StudentDashboard: React.FC = () => {
   const [topics, setTopics] = useState<ProjectTopicItem[]>([]);
   const [professors, setProfessors] = useState<ProfessorProfile[]>([]);
   const [requests, setRequests] = useState<SupervisionRequestItem[]>([]);
-  const [profInterests, setProfInterests] = useState<any[]>([]);
   const [teamState, setTeamState] = useState<any | null>(null);
   const [availableStudents, setAvailableStudents] = useState<any[]>([]);
   const [studentProfile, setStudentProfile] = useState<any | null>(null);
@@ -171,11 +170,10 @@ export const StudentDashboard: React.FC = () => {
   const loadAll = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
     try {
-      const [projRes, topRes, reqRes, intRes, profRes, teamRes, availRes, meRes, calRes, phasesRes] = await Promise.all([
+      const [projRes, topRes, reqRes, profRes, teamRes, availRes, meRes, calRes, phasesRes] = await Promise.all([
         api.get<ProjectItem[]>('/projects'),
         api.get<ProjectTopicItem[]>('/topics'),
         api.get<SupervisionRequestItem[]>('/supervision-requests'),
-        api.get('/students/me/professor-interests'),
         api.get<ProfessorProfile[]>('/professors'),
         api.get('/teams/me'),
         api.get('/teams/available-students'),
@@ -186,7 +184,6 @@ export const StudentDashboard: React.FC = () => {
       setProjects(projRes.data);
       setTopics(topRes.data);
       setRequests(reqRes.data);
-      setProfInterests(intRes.data);
       setProfessors(profRes.data);
       setTeamState(teamRes.data);
       setAvailableStudents(availRes.data);
@@ -430,14 +427,6 @@ export const StudentDashboard: React.FC = () => {
     catch (err) { setBanner({ type: 'error', message: extractErrorMessage(err) }); }
   };
 
-  const handleRespondInterest = async (interestId: number, decision: 'ACCEPTED' | 'DECLINED') => {
-    try {
-      await api.post(`/students/me/professor-interests/${interestId}/respond`, { decision });
-      setBanner({ type: decision === 'ACCEPTED' ? 'success' : 'info', message: decision === 'ACCEPTED' ? "Intérêt accepté. Vous pouvez maintenant envoyer une demande officielle." : "Manifestation d'intérêt déclinée." });
-      await loadAll(true);
-    } catch (err) { setBanner({ type: 'error', message: extractErrorMessage(err) }); }
-  };
-
   const handleSaveMilestoneModal = async () => {
     if (!editingMilestone) return;
     setSavingMilestone(true); setMilestoneModalError(null);
@@ -541,18 +530,49 @@ export const StudentDashboard: React.FC = () => {
   );
   const comparedProfessors = (matchingData?.recommendations || []).filter((r) => compareIds.includes(r.professor_id));
 
-  // ─── Navigation ────────────────────────────────────────────────────────────
-  const navItems: NavItem[] = [
-    { id: 'overview', label: 'Accueil', icon: <LayoutDashboard className="h-4 w-4" /> },
-    ...(!teamPhaseClosed ? [{ id: 'team', label: 'Mon Groupe', icon: <UserPlus className="h-4 w-4" />, badge: pendingTeamInvitesCount }] : []),
-    ...(!topicPhaseClosed ? [{ id: 'explore', label: 'Sujets Proposés', icon: <Compass className="h-4 w-4" /> }] : []),
-    { id: 'professors', label: 'Enseignants', icon: <Users className="h-4 w-4" /> },
-    { id: 'projects', label: 'Mon Projet', icon: <FolderPlus className="h-4 w-4" />, badge: projects.length },
-    { id: 'find-supervisor', label: 'Matching IA', icon: <Sparkles className="h-4 w-4" /> },
-    { id: 'requests', label: 'Mes Demandes', icon: <ClipboardList className="h-4 w-4" />, badge: pendingCount },
-    { id: 'supervisor', label: 'Soutenance & Suivi', icon: <UserCheck className="h-4 w-4" /> },
-    { id: 'profile', label: 'Mon Profil', icon: <SlidersHorizontal className="h-4 w-4" /> },
+  // ─── Navigation (6 clean centered groups instead of 9 flat items) ──────────
+  const navGroups: NavGroup[] = [
+    {
+      section: 'ACCUEIL',
+      items: [{ id: 'overview', label: 'Accueil', icon: <LayoutDashboard className="h-4 w-4" /> }],
+    },
+    ...(!teamPhaseClosed
+      ? [
+          {
+            section: 'GROUPE',
+            items: [
+              { id: 'team', label: 'Mon Groupe', icon: <UserPlus className="h-4 w-4" />, badge: pendingTeamInvitesCount },
+            ],
+          },
+        ]
+      : []),
+    {
+      section: 'EXPLORER',
+      items: [
+        ...(!topicPhaseClosed ? [{ id: 'explore', label: 'Sujets Proposés', icon: <Compass className="h-4 w-4" /> }] : []),
+        { id: 'professors', label: 'Enseignants', icon: <Users className="h-4 w-4" /> },
+      ],
+    },
+    {
+      section: 'PROJET',
+      items: [
+        { id: 'projects', label: 'Mon Projet', icon: <FolderPlus className="h-4 w-4" />, badge: projects.length },
+        { id: 'supervisor', label: 'Soutenance & Suivi', icon: <UserCheck className="h-4 w-4" /> },
+      ],
+    },
+    {
+      section: 'ENCADREMENT',
+      items: [
+        { id: 'find-supervisor', label: 'Matching IA', icon: <Sparkles className="h-4 w-4" /> },
+        { id: 'requests', label: 'Mes Demandes', icon: <ClipboardList className="h-4 w-4" />, badge: pendingCount },
+      ],
+    },
+    {
+      section: 'PROFIL',
+      items: [{ id: 'profile', label: 'Mon Profil', icon: <SlidersHorizontal className="h-4 w-4" /> }],
+    },
   ];
+  const navItems: NavItem[] = navGroups.flatMap((g) => g.items);
 
   const dynamicTitle: Record<string, string> = {
     overview: 'Espace Étudiant',
@@ -570,6 +590,7 @@ export const StudentDashboard: React.FC = () => {
   return (
     <AppShell
       navItems={navItems}
+      navGroups={navGroups}
       activeTab={activeTab}
       onSelectTab={setActiveTab}
       pageTitle={dynamicTitle[activeTab] || 'ESPACE ÉTUDIANT — PFE CONNECT'}
@@ -727,14 +748,13 @@ export const StudentDashboard: React.FC = () => {
 
           {activeTab === 'requests' && (
             <RequestsTab
-              requests={requests} profInterests={profInterests}
+              requests={requests}
               onCancelRequest={handleCancelRequest}
               onOpenResubmitModal={(r) => {
                 setResubmitError(null); setResubmitTarget(r);
                 setResubmitTitle(r.project_title); setResubmitDesc(r.project_description || '');
                 setResubmitMsg(`Bonjour ${r.professor_name}, j'ai pris en compte vos remarques et mis à jour mon projet.`);
               }}
-              onRespondInterest={handleRespondInterest}
               onNavigate={setActiveTab}
             />
           )}

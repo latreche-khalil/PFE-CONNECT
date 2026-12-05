@@ -45,12 +45,6 @@ class RequestStatus(str, Enum):
     CANCELLED = "CANCELLED"
 
 
-class InterestStatus(str, Enum):
-    PENDING = "PENDING"
-    ACCEPTED = "ACCEPTED"
-    DECLINED = "DECLINED"
-
-
 class JuryRole(str, Enum):
     PRESIDENT = "PRESIDENT"
     EXAMINER = "EXAMINER"

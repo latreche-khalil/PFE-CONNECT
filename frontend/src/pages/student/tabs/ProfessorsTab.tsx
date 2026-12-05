@@ -87,60 +87,123 @@ export const ProfessorsTab: React.FC<Props> = ({
       {filteredProfessors.length === 0 ? (
         <EmptyState title="Aucun enseignant trouvé" description="Essayez d'élargir vos filtres de recherche." />
       ) : (
-        <div className="mx-auto max-w-5xl overflow-x-auto rounded border border-slate-300 bg-white shadow-sm">
-          <table className="w-full border-collapse text-left">
-            <thead>
-              <tr className="univ-table-head text-white">
-                <th className="w-56 border-r border-white/20 px-4 py-3 text-center text-sm font-bold">Enseignant &amp; Capacité</th>
-                <th className="px-5 py-3 text-center text-sm font-bold">Aperçu du Profil, Expérience &amp; Domaines</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-300">
-              {paginatedProfessors.map((prof, idx) => {
-                const profTopicsCount = topics.filter((tp) => tp.professor_id === prof.id).length;
-                const isOpen = prof.availability && prof.remaining_capacity > 0;
-                return (
-                  <tr key={prof.id} className={idx % 2 === 0 ? 'bg-[#EFEFEF]' : 'bg-white'}>
-                    <td className="border-r border-slate-300 px-4 py-4 align-top text-center">
-                      <div className="text-sm font-bold text-[#2C4B7C]">{prof.full_name}</div>
-                      <div className="mt-0.5 text-[11px] italic text-slate-600">{prof.academic_grade}</div>
-                      <div className="mt-2.5 flex flex-col items-center gap-1.5">
-                        <Badge variant={isOpen ? 'green' : 'red'}>
-                          {isOpen ? `${prof.remaining_capacity} place(s) libre(s) (${prof.current_supervision_count}/${prof.maximum_supervision_capacity})` : `Complet (${prof.current_supervision_count}/${prof.maximum_supervision_capacity})`}
-                        </Badge>
-                        <span className="text-[11px] text-slate-500">{profTopicsCount} sujet(s) proposé(s)</span>
+        <>
+          {/* Mobile Card View (< md) */}
+          <div className="space-y-2.5 md:hidden">
+            {paginatedProfessors.map((prof) => {
+              const profTopicsCount = topics.filter((tp) => tp.professor_id === prof.id).length;
+              const isOpen = prof.availability && prof.remaining_capacity > 0;
+              const allSk = Array.from(
+                new Set([
+                  ...(prof.technical_skills || []),
+                  ...(prof.programming_languages || []),
+                  ...(prof.frameworks || []),
+                ])
+              );
+              return (
+                <div key={prof.id} className="rounded-[6px] border border-[#D8DEE6] bg-white p-3.5 text-xs space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="text-sm font-bold text-[#2C4B7C] leading-snug">{prof.full_name}</div>
+                      <div className="text-[11px] text-slate-500">
+                        {prof.academic_grade} · {prof.academic_specialization}
                       </div>
-                    </td>
-                    <td className="px-5 py-4 align-top">
-                      <div className="text-[15px] font-semibold text-[#2C4B7C]">{prof.academic_specialization}</div>
-                      <div className="mt-1.5 flex flex-wrap gap-1.5">
-                        {(prof.domains || []).map((d) => <span key={d} className="univ-pill">{d}</span>)}
-                      </div>
-                      {prof.previous_experience && (
-                        <p className="mt-2.5 text-[13px] leading-relaxed text-slate-700">{prof.previous_experience}</p>
-                      )}
-                      <div className="mt-2.5 flex flex-wrap gap-1">
-                        {[...(prof.technical_skills || []), ...(prof.programming_languages || []), ...(prof.frameworks || [])].slice(0, 10).map((sk) => (
-                          <Badge key={sk} variant="neutral">{sk}</Badge>
-                        ))}
-                      </div>
-                      {prof.research_interests?.length > 0 && (
-                        <div className="mt-2 text-xs text-slate-600">
-                          <strong>Axes de recherche :</strong> {prof.research_interests.join(' · ')}
+                    </div>
+                    <Badge variant={isOpen ? 'green' : 'red'}>
+                      {isOpen ? `${prof.remaining_capacity} libre(s)` : 'Complet'}
+                    </Badge>
+                  </div>
+                  {(prof.domains || []).length > 0 && (
+                    <div className="text-[11px] text-slate-600">
+                      <strong>Domaines :</strong> {(prof.domains || []).join(' · ')}
+                    </div>
+                  )}
+                  {allSk.length > 0 && (
+                    <div className="text-[11px] text-slate-500">
+                      <strong>Compétences :</strong> {allSk.slice(0, 8).join(' · ')}
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-2">
+                    <span className="text-[11px] text-slate-500">
+                      {prof.current_supervision_count}/{prof.maximum_supervision_capacity} encad. · {profTopicsCount} sujet(s)
+                    </span>
+                    <Button size="sm" variant="secondary" onClick={() => onSelectProfProfile(prof)}>
+                      Voir la fiche
+                    </Button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Desktop Table View (>= md) */}
+          <div className="hidden md:block mx-auto max-w-5xl overflow-x-auto rounded border border-slate-300 bg-white shadow-sm">
+            <table className="w-full border-collapse text-left">
+              <thead>
+                <tr className="univ-table-head text-white">
+                  <th className="w-56 border-r border-white/20 px-4 py-3 text-center text-sm font-bold">Enseignant &amp; Capacité</th>
+                  <th className="px-5 py-3 text-center text-sm font-bold">Aperçu du Profil, Expérience &amp; Domaines</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-300">
+                {paginatedProfessors.map((prof, idx) => {
+                  const profTopicsCount = topics.filter((tp) => tp.professor_id === prof.id).length;
+                  const isOpen = prof.availability && prof.remaining_capacity > 0;
+                  return (
+                    <tr key={prof.id} className={idx % 2 === 0 ? 'bg-[#EFEFEF]' : 'bg-white'}>
+                      <td className="border-r border-slate-300 px-4 py-4 align-top text-center">
+                        <div className="text-sm font-bold text-[#2C4B7C]">{prof.full_name}</div>
+                        <div className="mt-0.5 text-[11px] italic text-slate-600">{prof.academic_grade}</div>
+                        <div className="mt-2.5 flex flex-col items-center gap-1.5">
+                          <Badge variant={isOpen ? 'green' : 'red'}>
+                            {isOpen ? `${prof.remaining_capacity} place(s) libre(s) (${prof.current_supervision_count}/${prof.maximum_supervision_capacity})` : `Complet (${prof.current_supervision_count}/${prof.maximum_supervision_capacity})`}
+                          </Badge>
+                          <span className="text-[11px] text-slate-500">{profTopicsCount} sujet(s) proposé(s)</span>
                         </div>
-                      )}
-                      <div className="mt-3 flex justify-end border-t border-slate-300/70 pt-2.5">
-                        <Button size="sm" variant="secondary" onClick={() => onSelectProfProfile(prof)}>
-                          Voir la fiche complète &amp; ses sujets ({profTopicsCount})
-                        </Button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                      </td>
+                      <td className="px-5 py-4 align-top">
+                        <div className="text-[15px] font-semibold text-[#2C4B7C]">{prof.academic_specialization}</div>
+                        {(prof.domains || []).length > 0 && (
+                          <div className="mt-1 text-xs text-slate-600">
+                            <strong className="text-slate-700">Domaines :</strong> {(prof.domains || []).join(' · ')}
+                          </div>
+                        )}
+                        {prof.previous_experience && (
+                          <p className="mt-2 text-[13px] leading-relaxed text-slate-700">{prof.previous_experience}</p>
+                        )}
+                        {(() => {
+                          const allSk = Array.from(
+                            new Set([
+                              ...(prof.technical_skills || []),
+                              ...(prof.programming_languages || []),
+                              ...(prof.frameworks || []),
+                            ])
+                          );
+                          if (allSk.length === 0) return null;
+                          return (
+                            <div className="mt-2 text-xs text-slate-500">
+                              <strong className="text-slate-600">Compétences :</strong> {allSk.slice(0, 10).join(' · ')}
+                            </div>
+                          );
+                        })()}
+                        {prof.research_interests?.length > 0 && (
+                          <div className="mt-1.5 text-xs text-slate-600">
+                            <strong>Axes de recherche :</strong> {prof.research_interests.join(' · ')}
+                          </div>
+                        )}
+                        <div className="mt-3 flex justify-end border-t border-slate-300/70 pt-2.5">
+                          <Button size="sm" variant="secondary" onClick={() => onSelectProfProfile(prof)}>
+                            Voir la fiche complète &amp; ses sujets ({profTopicsCount})
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
     </div>
   );

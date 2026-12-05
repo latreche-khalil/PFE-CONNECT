@@ -15,6 +15,7 @@ import {
 import { api, extractErrorMessage } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { t } from '../i18n/fr';
+import { PublicHeader } from '../components/PublicHeader';
 import { buildTopicAuthQuery, mergePublicContext } from '../utils/publicContext';
 import {
   AlertBanner,
@@ -30,7 +31,6 @@ import {
   PublicCatalogResponse,
   PublicCatalogTopic,
   PublicMatchingOptions,
-  PublicTopicMatchResponse,
 } from '../types';
 
 const PAGE_SIZE = 20;
@@ -70,17 +70,6 @@ export const PublicExplorePage: React.FC = () => {
   const [appliedQuery, setAppliedQuery] = useState('');
   const [page, setPage] = useState(1);
 
-  // Matching State
-  const [options, setOptions] = useState<PublicMatchingOptions | null>(null);
-  const [matchDomain, setMatchDomain] = useState('');
-  const [matchLevel, setMatchLevel] = useState('');
-  const [matchSkills, setMatchSkills] = useState<string[]>([]);
-  const [skillInput, setSkillInput] = useState('');
-  const [matchDescription, setMatchDescription] = useState('');
-  const [matchSubmitting, setMatchSubmitting] = useState(false);
-  const [matchResult, setMatchResult] = useState<PublicTopicMatchResponse | null>(null);
-  const [matchError, setMatchError] = useState<string | null>(null);
-
   // Modals
   const [detailTopic, setDetailTopic] = useState<PublicCatalogTopic | null>(null);
   const [authGateTopic, setAuthGateTopic] = useState<PublicCatalogTopic | null>(null);
@@ -98,15 +87,8 @@ export const PublicExplorePage: React.FC = () => {
     const loadOptions = async () => {
       try {
         const res = await api.get<PublicMatchingOptions>('/public/matching/options');
-        if (active) {
-          setOptions(res.data);
-          if (res.data.academic_domains?.length) {
-            setDomains(res.data.academic_domains);
-            setMatchDomain(res.data.academic_domains[0]);
-          }
-          if (res.data.academic_levels?.length) {
-            setMatchLevel(res.data.academic_levels[0]);
-          }
+        if (active && res.data.academic_domains?.length) {
+          setDomains(res.data.academic_domains);
         }
       } catch {
         // Silent fallback
@@ -156,55 +138,6 @@ export const PublicExplorePage: React.FC = () => {
     setPage(1);
   };
 
-  // Matching handlers
-  const handleAddSkill = () => {
-    const skill = skillInput.trim();
-    if (skill && !matchSkills.includes(skill)) {
-      setMatchSkills([...matchSkills, skill]);
-      setSkillInput('');
-    }
-  };
-
-  const handleRemoveSkill = (skill: string) => {
-    setMatchSkills(matchSkills.filter(s => s !== skill));
-  };
-
-  const handleMatchSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setMatchSubmitting(true);
-    setMatchError(null);
-    setMatchResult(null);
-
-    try {
-      const payload = {
-        academic_domain: matchDomain,
-        academic_level: matchLevel,
-        skills: matchSkills,
-        description: matchDescription.trim(),
-      };
-      const res = await api.post<PublicTopicMatchResponse>('/public/matching/topics', payload);
-      setMatchResult(res.data);
-      
-      setTimeout(() => {
-        document.getElementById('matching-results')?.scrollIntoView({ behavior: 'smooth' });
-      }, 100);
-    } catch (err) {
-      setMatchError(extractErrorMessage(err, 'Erreur lors du matching IA.'));
-    } finally {
-      setMatchSubmitting(false);
-    }
-  };
-
-  const handleResetMatching = () => {
-    if (options?.academic_domains?.[0]) setMatchDomain(options.academic_domains[0]);
-    if (options?.academic_levels?.[0]) setMatchLevel(options.academic_levels[0]);
-    setMatchSkills([]);
-    setSkillInput('');
-    setMatchDescription('');
-    setMatchResult(null);
-    setMatchError(null);
-  };
-
   const totalPages = catalog?.total_pages || 1;
   const pageNumbers = (() => {
     const pages: number[] = [];
@@ -216,61 +149,8 @@ export const PublicExplorePage: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-[#F4F7FA] text-[#223247] flex flex-col">
-      {/* Official University Portal Top Navbar */}
-      <header className="univ-header sticky top-0 z-30 text-white shadow-sm">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 lg:px-6">
-          <Link to="/" className="flex items-center gap-3">
-            <UniversityLogo size="md" variant="circle" />
-            <div>
-              <div className="text-sm font-bold tracking-wide text-white">{t.appName}</div>
-              <div className="text-[11px] text-slate-300">{t.departmentDefault}</div>
-            </div>
-          </Link>
-
-          <nav className="hidden items-center gap-5 text-[13px] md:flex" aria-label="Navigation publique">
-            <Link to="/" className="text-slate-100 hover:text-[#F5C518]">
-              Accueil
-            </Link>
-            <Link to="/catalog" className="font-semibold text-[#F5C518]">
-              Sujets PFE
-            </Link>
-            <Link to="/matching" className="text-slate-100 hover:text-[#F5C518]">
-              Matching IA
-            </Link>
-            <Link to="/faq" className="text-slate-100 hover:text-[#F5C518]">
-              Aide &amp; FAQ
-            </Link>
-          </nav>
-
-          <div className="flex items-center gap-2">
-            {user ? (
-              <Link
-                to={dashboardPath}
-                className="inline-flex items-center gap-1.5 rounded-[4px] bg-[#0D6EFD] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#0B5ED7]"
-              >
-                Mon espace ({t.roles[user.role]})
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            ) : (
-              <>
-                <Link
-                  to="/login"
-                  className="rounded-[4px] border border-white/30 bg-white/10 px-3 py-1.5 text-xs font-medium text-white hover:bg-white/20"
-                >
-                  Se connecter
-                </Link>
-                <Link
-                  to="/register"
-                  className="inline-flex items-center gap-1.5 rounded-[4px] bg-[#0D6EFD] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#0B5ED7]"
-                >
-                  <UserPlus className="h-3.5 w-3.5" />
-                  Créer un compte
-                </Link>
-              </>
-            )}
-          </div>
-        </div>
-      </header>
+      {/* Unified Official University Portal Top Navbar */}
+      <PublicHeader active="catalog" />
 
       {/* Public Hero Banner */}
       <section className="border-b border-[#D8DEE6] bg-white">
@@ -315,338 +195,8 @@ export const PublicExplorePage: React.FC = () => {
           <AlertBanner type="error" message={errorMsg} onDismiss={() => setErrorMsg(null)} />
         )}
 
-        {/* AI Matching Section */}
-        <Card title="🤖 Matching IA - Recommandations Personnalisées">
-          <div className="mb-4 rounded border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800">
-            Utilisez notre intelligence artificielle pour découvrir les sujets qui correspondent le mieux à votre profil
-          </div>
-
-          {matchError && (
-            <AlertBanner type="error" message={matchError} onDismiss={() => setMatchError(null)} />
-          )}
-
-          <form onSubmit={handleMatchSubmit} className="space-y-4">
-            <div className="grid gap-4 md:grid-cols-2">
-              <div>
-                <label htmlFor="match-domain" className="label-field">
-                  Domaine académique *
-                </label>
-                <select
-                  id="match-domain"
-                  value={matchDomain}
-                  onChange={(e) => setMatchDomain(e.target.value)}
-                  className="input-field"
-                  required
-                >
-                  {(options?.academic_domains || domains).map((d) => (
-                    <option key={d} value={d}>{d}</option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label htmlFor="match-level" className="label-field">
-                  Niveau académique *
-                </label>
-                <select
-                  id="match-level"
-                  value={matchLevel}
-                  onChange={(e) => setMatchLevel(e.target.value)}
-                  className="input-field"
-                  required
-                >
-                  {(options?.academic_levels || ['Licence 3', 'Master 2']).map((l) => (
-                    <option key={l} value={l}>{l}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div>
-              <label htmlFor="match-skills" className="label-field">
-                Vos compétences techniques *
-              </label>
-              <div className="flex gap-2 mb-2">
-                <input
-                  id="match-skills"
-                  type="text"
-                  value={skillInput}
-                  onChange={(e) => setSkillInput(e.target.value)}
-                  onKeyPress={(e) => e.key === 'Enter' && (e.preventDefault(), handleAddSkill())}
-                  placeholder="Ex: Python, React, Machine Learning..."
-                  className="input-field flex-1"
-                />
-                <Button type="button" size="sm" onClick={handleAddSkill}>
-                  Ajouter
-                </Button>
-              </div>
-              {matchSkills.length > 0 && (
-                <div className="flex flex-wrap gap-1.5">
-                  {matchSkills.map((skill) => (
-                    <Badge
-                      key={skill}
-                      variant="teal"
-                      className="cursor-pointer hover:bg-red-100"
-                      onClick={() => handleRemoveSkill(skill)}
-                    >
-                      {skill} ×
-                    </Badge>
-                  ))}
-                </div>
-              )}
-              {matchSkills.length === 0 && (
-                <p className="text-xs text-slate-500 italic">Ajoutez au moins une compétence</p>
-              )}
-            </div>
-
-            <div>
-              <label htmlFor="match-description" className="label-field">
-                Description / Centres d'intérêt (optionnel)
-              </label>
-              <textarea
-                id="match-description"
-                value={matchDescription}
-                onChange={(e) => setMatchDescription(e.target.value)}
-                placeholder="Décrivez vos centres d'intérêt, projets précédents..."
-                rows={3}
-                className="input-field resize-none"
-              />
-            </div>
-
-            <div className="flex gap-2">
-              <Button 
-                type="submit" 
-                disabled={matchSubmitting || matchSkills.length === 0}
-                className="flex-1"
-              >
-                {matchSubmitting ? (
-                  <>
-                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                    Analyse en cours...
-                  </>
-                ) : (
-                  <>
-                    <Sparkles className="h-4 w-4" />
-                    Lancer le Matching IA
-                  </>
-                )}
-              </Button>
-              <Button type="button" variant="secondary" onClick={handleResetMatching}>
-                <RotateCcw className="h-4 w-4" />
-              </Button>
-            </div>
-          </form>
-        </Card>
-
-        {/* Matching Results */}
-        {matchResult && matchResult.items && matchResult.items.length > 0 ? (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-[#2C4B7C]">
-                🎯 Sujets Recommandés par IA ({matchResult.items.length})
-              </h2>
-              <Button size="sm" variant="secondary" onClick={handleResetMatching}>
-                <RotateCcw className="h-4 w-4" />
-                Réinitialiser
-              </Button>
-            </div>
-
-            <div className="overflow-x-auto rounded border border-slate-300 bg-white shadow-sm">
-              <table className="w-full border-collapse text-left">
-                <thead>
-                  <tr className="univ-table-head text-white">
-                    <th className="w-20 border-r border-white/20 px-4 py-3 text-center text-sm font-bold">
-                      Match
-                    </th>
-                    <th className="px-5 py-3 text-center text-sm font-bold">
-                      Informations du PFE Recommandé
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-300">
-                  {matchResult.items.map((rec, idx) => {
-                    const pills = extractTargetPills(rec.preferred_student_profile);
-                    const extraDomains = (rec.domains || []).filter(
-                      (d) => d.toLowerCase() !== rec.domain.toLowerCase()
-                    );
-                    const teamLabel = formatTeamLabel(rec as any);
-                    const rowBg = idx % 2 === 0 ? 'bg-[#EFEFEF]' : 'bg-white';
-                    const matchedSkills = rec.matched_skills || [];
-                    const missingSkills = rec.missing_skills || [];
-                    const shownMatched = matchedSkills.slice(0, 4);
-                    const shownMissing = missingSkills.slice(0, 2);
-
-                    return (
-                      <tr key={`match-${idx}`} className={rowBg}>
-                        <td className="border-r border-slate-300 px-3 py-4 align-top text-center">
-                          <div className="flex flex-col items-center gap-2">
-                            <div className={`text-2xl font-bold ${
-                              rec.match_score >= 70 ? 'text-green-600' : 
-                              rec.match_score >= 50 ? 'text-amber-600' : 
-                              'text-slate-600'
-                            }`}>
-                              {Math.round(rec.match_score)}%
-                            </div>
-                            <Badge
-                              variant={rec.match_score >= 70 ? 'green' : rec.match_score >= 50 ? 'amber' : 'neutral'}
-                            >
-                              #{idx + 1}
-                            </Badge>
-                          </div>
-                        </td>
-                        <td className="px-5 py-4 align-top">
-                          <h2 className="text-[15px] font-semibold leading-snug text-[#2C4B7C]">
-                            {rec.title}
-                          </h2>
-                          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs italic text-slate-600">
-                            <GraduationCap className="h-3.5 w-3.5 text-[#374A67]" />
-                            <span>proposé par :</span>
-                            <strong className="not-italic text-[#223247]">
-                              {rec.supervisor_name || 'Enseignant du département'}
-                            </strong>
-                          </div>
-
-                          <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-600">
-                            <span>Destiné à :</span>
-                            {pills.map((pl, pi) => (
-                              <span key={pi} className="univ-pill">
-                                {pl}
-                              </span>
-                            ))}
-                            <Badge variant="navy">{rec.domain}</Badge>
-                            {extraDomains.map((d) => (
-                              <Badge key={d} variant="neutral">
-                                {d}
-                              </Badge>
-                            ))}
-                            {teamLabel && <Badge variant="neutral">Équipe : {teamLabel}</Badge>}
-                            <Badge variant={rec.accepting_applications ? 'green' : 'amber'}>
-                              {rec.accepting_applications ? 'Ouvert' : 'Complet'}
-                            </Badge>
-                          </div>
-
-                          <p className="mt-3 text-[13px] leading-relaxed text-slate-700">
-                            {rec.description}
-                          </p>
-
-                          <div className="mt-2.5 flex flex-wrap gap-1">
-                            {shownMatched.map((sk) => (
-                              <Badge key={sk} variant="green">
-                                ✓ {sk}
-                              </Badge>
-                            ))}
-                            {shownMissing.map((sk) => (
-                              <Badge key={sk} variant="neutral">
-                                ○ {sk}
-                              </Badge>
-                            ))}
-                            {(rec.preferred_skills || []).slice(0, 2).map((ps) => (
-                              <Badge key={`pref-${ps}`} variant="teal">
-                                + {ps}
-                              </Badge>
-                            ))}
-                          </div>
-
-                          {rec.match_reasons && rec.match_reasons.length > 0 && (
-                            <div className="mt-3 rounded bg-purple-50 border border-purple-200 px-3 py-2 text-xs text-purple-700">
-                              💡 <strong>Pourquoi ce match :</strong> {rec.match_reasons[0]}
-                            </div>
-                          )}
-
-                          <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-300/70 pt-3">
-                            <span className="text-[11px] text-slate-500">
-                              Difficulté : <strong>{rec.difficulty_level}</strong>
-                              {(rec.expected_deliverables || []).length > 0 && (
-                                <> · {(rec.expected_deliverables || []).length} livrables attendus</>
-                              )}
-                              {rec.skill_coverage_pct !== undefined && (
-                                <> · <span className="text-green-600 font-semibold">{rec.skill_coverage_pct}% de vos compétences</span></>
-                              )}
-                            </span>
-                            <div className="flex flex-wrap gap-2">
-                              <Button
-                                size="sm"
-                                variant="secondary"
-                                onClick={() => setDetailTopic(rec as any)}
-                              >
-                                <Eye className="h-3.5 w-3.5" /> Détails
-                              </Button>
-                              {user ? (
-                                <Link
-                                  to={
-                                    user.role === 'STUDENT'
-                                      ? `/student${buildTopicAuthQuery(rec.code)}`
-                                      : dashboardPath
-                                  }
-                                  onClick={() =>
-                                    mergePublicContext({
-                                      pendingTopicCode: rec.code || undefined,
-                                      pendingTopicTitle: rec.title,
-                                    })
-                                  }
-                                  className="inline-flex items-center gap-1.5 rounded-[5px] bg-[#0D6EFD] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0B5ED7]"
-                                >
-                                  <BookOpen className="h-3.5 w-3.5" />
-                                  Ouvrir dans mon espace
-                                </Link>
-                              ) : (
-                                <Button
-                                  size="sm"
-                                  onClick={() => {
-                                    mergePublicContext({
-                                      academicDomain: matchDomain,
-                                      academicLevel: matchLevel,
-                                      pendingTopicCode: rec.code || undefined,
-                                      pendingTopicTitle: rec.title,
-                                    });
-                                    setAuthGateTopic(rec as any);
-                                  }}
-                                >
-                                  <Lock className="h-3.5 w-3.5" /> Postuler (connexion requise)
-                                </Button>
-                              )}
-                            </div>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-
-            {!user && (
-              <div className="rounded border-2 border-blue-300 bg-gradient-to-r from-blue-50 to-indigo-50 p-6 text-center">
-                <Lock className="h-10 w-10 text-blue-600 mx-auto mb-3" />
-                <h3 className="text-lg font-bold text-[#2C4B7C] mb-2">
-                  Prêt à postuler sur ces sujets ?
-                </h3>
-                <p className="text-sm text-slate-600 mb-4">
-                  Créez votre compte gratuitement pour candidater et démarrer votre PFE
-                </p>
-                <div className="flex flex-wrap justify-center gap-3">
-                  <Link
-                    to="/register"
-                    className="inline-flex items-center gap-2 rounded bg-[#0D6EFD] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#0B5ED7]"
-                  >
-                    <UserPlus className="h-4 w-4" />
-                    Créer un compte gratuit
-                  </Link>
-                  <Link
-                    to="/login"
-                    className="inline-flex items-center gap-2 rounded border border-slate-300 bg-white px-6 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-                  >
-                    <LogIn className="h-4 w-4" />
-                    Se connecter
-                  </Link>
-                </div>
-              </div>
-            )}
-          </div>
-        ) : (
-          <>
-            {/* Filter Bar */}
-            <Card title="Rechercher et filtrer les sujets">
+        {/* Filter Bar */}
+        <Card title="Rechercher et filtrer les sujets">
           <form onSubmit={handleSearchSubmit} className="grid gap-3 md:grid-cols-12">
             <div className="md:col-span-5">
               <label htmlFor="catalog-search" className="label-field">
@@ -913,8 +463,6 @@ export const PublicExplorePage: React.FC = () => {
               </div>
             )}
           </div>
-        )}
-          </>
         )}
       </main>
 

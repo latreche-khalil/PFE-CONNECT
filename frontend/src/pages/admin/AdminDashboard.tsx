@@ -92,6 +92,39 @@ export const AdminDashboard: React.FC = () => {
   const [savingCap, setSavingCap] = useState(false);
   const [capModalError, setCapModalError] = useState<string | null>(null);
 
+  // Modal: Create / Edit Student
+  const [studentModalOpen, setStudentModalOpen] = useState(false);
+  const [editingStudent, setEditingStudent] = useState<any | null>(null);
+  const [stuFullName, setStuFullName] = useState('');
+  const [stuEmail, setStuEmail] = useState('');
+  const [stuNumber, setStuNumber] = useState('');
+  const [stuSpec, setStuSpec] = useState('');
+  const [stuCustomSpec, setStuCustomSpec] = useState('');
+  const [stuAcadYear, setStuAcadYear] = useState('2026/2027');
+  const [stuSkills, setStuSkills] = useState('');
+  const [stuPassword, setStuPassword] = useState('');
+  const [stuActive, setStuActive] = useState(true);
+  const [savingStudent, setSavingStudent] = useState(false);
+  const [studentModalError, setStudentModalError] = useState<string | null>(null);
+
+  // Modal: Create / Edit Professor
+  const [profModalOpen, setProfModalOpen] = useState(false);
+  const [editingProf, setEditingProf] = useState<any | null>(null);
+  const [profFullName, setProfFullName] = useState('');
+  const [profEmail, setProfEmail] = useState('');
+  const [profGrade, setProfGrade] = useState('MCA');
+  const [profSpec, setProfSpec] = useState('');
+  const [profDomains, setProfDomains] = useState('');
+  const [profSkills, setProfSkills] = useState('');
+  const [profMaxSup, setProfMaxSup] = useState(4);
+  const [profMaxJury, setProfMaxJury] = useState(6);
+  const [profAvail, setProfAvail] = useState(true);
+  const [profJuryElig, setProfJuryElig] = useState(true);
+  const [profActive, setProfActive] = useState(true);
+  const [profPassword, setProfPassword] = useState('');
+  const [savingProf, setSavingProf] = useState(false);
+  const [profModalError, setProfModalError] = useState<string | null>(null);
+
   // Modal: Edit Project
   const [editProjectTarget, setEditProjectTarget] = useState<ProjectItem | null>(null);
   const [editProjTitle, setEditProjTitle] = useState('');
@@ -846,6 +879,188 @@ export const AdminDashboard: React.FC = () => {
     }
   };
 
+  const studentSpecOptions = Array.from(
+    new Set([
+      ...specsText.split(',').map((s) => s.trim()).filter(Boolean),
+      ...students.map((s) => (s.specialization || '').trim()).filter(Boolean),
+    ])
+  ).sort((a, b) => a.localeCompare(b, 'fr'));
+
+  const handleOpenCreateStudent = () => {
+    setEditingStudent(null);
+    setStuFullName('');
+    setStuEmail('');
+    setStuNumber('');
+    setStuSpec(studentSpecOptions[0] || '__CUSTOM__');
+    setStuCustomSpec('');
+    setStuAcadYear(acadYear || '2026/2027');
+    setStuSkills('');
+    setStuPassword('');
+    setStuActive(true);
+    setStudentModalError(null);
+    setStudentModalOpen(true);
+  };
+
+  const handleOpenEditStudent = (st: any) => {
+    const existingSpec = (st.specialization || '').trim();
+    const isKnownSpec = studentSpecOptions.includes(existingSpec);
+    setEditingStudent(st);
+    setStuFullName(st.full_name || '');
+    setStuEmail(st.email || '');
+    setStuNumber(st.student_number || '');
+    setStuSpec(isKnownSpec ? existingSpec : '__CUSTOM__');
+    setStuCustomSpec(isKnownSpec ? '' : existingSpec);
+    setStuAcadYear(st.academic_year || acadYear || '2026/2027');
+    setStuSkills(Array.isArray(st.technical_skills) ? st.technical_skills.join(', ') : '');
+    setStuPassword('');
+    setStuActive(st.is_active !== false);
+    setStudentModalError(null);
+    setStudentModalOpen(true);
+  };
+
+  const handleSaveStudent = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setStudentModalError(null);
+    const resolvedSpec = (stuSpec === '__CUSTOM__' ? stuCustomSpec : stuSpec).trim();
+    if (resolvedSpec.length < 2) {
+      setStudentModalError('Veuillez sélectionner ou saisir un parcours / spécialité.');
+      return;
+    }
+    const skillsArr = stuSkills
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    setSavingStudent(true);
+    try {
+      if (editingStudent) {
+        const body: Record<string, any> = {
+          full_name: stuFullName.trim(),
+          email: stuEmail.trim(),
+          student_number: stuNumber.trim(),
+          specialization: resolvedSpec,
+          academic_year: stuAcadYear.trim() || acadYear || '2026/2027',
+          technical_skills: skillsArr,
+          is_active: stuActive,
+        };
+        if (stuPassword.trim()) {
+          body.new_password = stuPassword.trim();
+        }
+        await api.patch(`/users/students/${editingStudent.id}`, body);
+        setBanner({ type: 'success', message: `Étudiant « ${stuFullName.trim()} » mis à jour.` });
+      } else {
+        const body: Record<string, any> = {
+          full_name: stuFullName.trim(),
+          email: stuEmail.trim(),
+          student_number: stuNumber.trim(),
+          specialization: resolvedSpec,
+          academic_year: stuAcadYear.trim() || acadYear || '2026/2027',
+          technical_skills: skillsArr,
+          is_active: stuActive,
+        };
+        if (stuPassword.trim()) {
+          body.password = stuPassword.trim();
+        }
+        await api.post('/users/students', body);
+        setBanner({ type: 'success', message: `Étudiant « ${stuFullName.trim()} » ajouté avec succès.` });
+      }
+      setStudentModalOpen(false);
+      setEditingStudent(null);
+      await loadAll(true);
+    } catch (err) {
+      setStudentModalError(extractErrorMessage(err));
+    } finally {
+      setSavingStudent(false);
+    }
+  };
+
+  const handleOpenCreateProfessor = () => {
+    setEditingProf(null);
+    setProfFullName('');
+    setProfEmail('');
+    setProfGrade('MCA');
+    setProfSpec('');
+    setProfDomains('');
+    setProfSkills('');
+    setProfMaxSup(4);
+    setProfMaxJury(6);
+    setProfAvail(true);
+    setProfJuryElig(true);
+    setProfActive(true);
+    setProfPassword('');
+    setProfModalError(null);
+    setProfModalOpen(true);
+  };
+
+  const handleOpenEditProfessor = (p: any) => {
+    setEditingProf(p);
+    setProfFullName(p.full_name || '');
+    setProfEmail(p.email || '');
+    setProfGrade(p.academic_grade || 'MCA');
+    setProfSpec(p.academic_specialization || '');
+    setProfDomains(Array.isArray(p.domains) ? p.domains.join(', ') : '');
+    setProfSkills(Array.isArray(p.technical_skills) ? p.technical_skills.join(', ') : '');
+    setProfMaxSup(Number(p.maximum_supervision_capacity ?? 4));
+    setProfMaxJury(Number(p.maximum_jury_capacity ?? 6));
+    setProfAvail(Boolean(p.availability));
+    setProfJuryElig(Boolean(p.is_jury_eligible));
+    setProfActive(p.is_active !== false);
+    setProfPassword('');
+    setProfModalError(null);
+    setProfModalOpen(true);
+  };
+
+  const handleSaveProfessor = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setProfModalError(null);
+    setSavingProf(true);
+    const csv = (v: string) => v.split(',').map((s) => s.trim()).filter(Boolean);
+    try {
+      if (editingProf) {
+        const body: Record<string, any> = {
+          full_name: profFullName.trim(),
+          email: profEmail.trim(),
+          academic_grade: profGrade.trim(),
+          academic_specialization: profSpec.trim(),
+          domains: csv(profDomains),
+          technical_skills: csv(profSkills),
+          maximum_supervision_capacity: Number(profMaxSup),
+          maximum_jury_capacity: Number(profMaxJury),
+          availability: profAvail,
+          is_jury_eligible: profJuryElig,
+          is_active: profActive,
+        };
+        if (profPassword.trim()) body.new_password = profPassword.trim();
+        await api.patch(`/users/professors/${editingProf.id}`, body);
+        setBanner({ type: 'success', message: `Enseignant « ${profFullName.trim()} » mis à jour.` });
+      } else {
+        const body: Record<string, any> = {
+          full_name: profFullName.trim(),
+          email: profEmail.trim(),
+          academic_grade: profGrade.trim(),
+          academic_specialization: profSpec.trim(),
+          domains: csv(profDomains),
+          technical_skills: csv(profSkills),
+          maximum_supervision_capacity: Number(profMaxSup),
+          maximum_jury_capacity: Number(profMaxJury),
+          availability: profAvail,
+          is_jury_eligible: profJuryElig,
+          is_active: profActive,
+        };
+        if (profPassword.trim()) body.password = profPassword.trim();
+        await api.post('/users/professors', body);
+        setBanner({ type: 'success', message: `Enseignant « ${profFullName.trim()} » ajouté avec succès.` });
+      }
+      setProfModalOpen(false);
+      setEditingProf(null);
+      await loadAll(true);
+    } catch (err) {
+      setProfModalError(extractErrorMessage(err));
+    } finally {
+      setSavingProf(false);
+    }
+  };
+
   const handleDownloadCsv = async (path: string, filename: string) => {
     try { const res = await api.get(path, { responseType: 'blob' }); const url = window.URL.createObjectURL(new Blob([res.data])); const link = document.createElement('a'); link.href = url; link.setAttribute('download', filename); document.body.appendChild(link); link.click(); link.remove(); window.URL.revokeObjectURL(url); }
     catch (err) { setBanner({ type: 'error', message: extractErrorMessage(err) }); }
@@ -1014,6 +1229,10 @@ export const AdminDashboard: React.FC = () => {
               onCreateAdmin={handleCreateAdminUser}
               onToggleAdminActive={handleToggleAdminActive}
               onEditProfessorCapacity={handleOpenEditProfCapacity}
+              onCreateProfessor={handleOpenCreateProfessor}
+              onEditProfessor={handleOpenEditProfessor}
+              onCreateStudent={handleOpenCreateStudent}
+              onEditStudent={handleOpenEditStudent}
               onDownloadCsv={handleDownloadCsv}
             />
           )}
@@ -1409,6 +1628,272 @@ export const AdminDashboard: React.FC = () => {
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="secondary" onClick={() => setCapModalProf(null)}>Annuler</Button>
             <Button type="submit" disabled={savingCap}>{savingCap ? 'Enregistrement...' : 'Enregistrer'}</Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Modal: Ajouter / Modifier un Étudiant */}
+      <Modal
+        open={studentModalOpen}
+        onClose={() => { setStudentModalOpen(false); setStudentModalError(null); }}
+        title={editingStudent ? `Modifier l'étudiant — ${editingStudent.full_name}` : 'Ajouter un étudiant'}
+      >
+        <form onSubmit={handleSaveStudent} className="space-y-3.5">
+          {studentModalError && (
+            <AlertBanner type="error" message={studentModalError} onDismiss={() => setStudentModalError(null)} />
+          )}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="label-field">Nom complet *</label>
+              <input
+                required
+                minLength={3}
+                maxLength={160}
+                value={stuFullName}
+                onChange={(e) => setStuFullName(e.target.value)}
+                placeholder="Ex. BENALI Mohamed"
+                className="input-field text-xs"
+              />
+            </div>
+            <div>
+              <label className="label-field">Matricule *</label>
+              <input
+                required
+                minLength={3}
+                maxLength={40}
+                value={stuNumber}
+                onChange={(e) => setStuNumber(e.target.value)}
+                placeholder="Ex. 222231045612"
+                className="input-field font-mono text-xs"
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="label-field">Adresse e-mail universitaire *</label>
+              <input
+                type="email"
+                required
+                value={stuEmail}
+                onChange={(e) => setStuEmail(e.target.value)}
+                placeholder="nom.prenom@univ-skikda.dz"
+                className="input-field text-xs"
+              />
+            </div>
+            <div>
+              <label className="label-field">Année universitaire *</label>
+              <input
+                required
+                minLength={2}
+                maxLength={40}
+                value={stuAcadYear}
+                onChange={(e) => setStuAcadYear(e.target.value)}
+                placeholder="2026/2027"
+                className="input-field text-xs"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="label-field">Parcours / Spécialité *</label>
+            <select
+              value={stuSpec}
+              onChange={(e) => setStuSpec(e.target.value)}
+              className="input-field text-xs"
+            >
+              {studentSpecOptions.map((sp) => (
+                <option key={sp} value={sp}>
+                  {sp}
+                </option>
+              ))}
+              <option value="__CUSTOM__">Autre parcours (saisie libre)...</option>
+            </select>
+            {stuSpec === '__CUSTOM__' && (
+              <input
+                required
+                minLength={2}
+                maxLength={120}
+                value={stuCustomSpec}
+                onChange={(e) => setStuCustomSpec(e.target.value)}
+                placeholder="Ex. Master 2 — Intelligence Artificielle"
+                className="input-field mt-2 text-xs"
+              />
+            )}
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="label-field">Compétences techniques (virgules)</label>
+              <input
+                value={stuSkills}
+                onChange={(e) => setStuSkills(e.target.value)}
+                placeholder="Python, React, SQL..."
+                className="input-field text-xs"
+              />
+            </div>
+            <div>
+              <label className="label-field">
+                {editingStudent ? 'Nouveau mot de passe (optionnel)' : 'Mot de passe initial (optionnel)'}
+              </label>
+              <input
+                type="password"
+                minLength={6}
+                maxLength={128}
+                value={stuPassword}
+                onChange={(e) => setStuPassword(e.target.value)}
+                placeholder={editingStudent ? 'Laisser vide pour conserver' : 'Par défaut : Student123!'}
+                className="input-field text-xs"
+              />
+            </div>
+          </div>
+
+          <label className="flex items-center gap-2 text-xs font-medium text-[#223247] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={stuActive}
+              onChange={(e) => setStuActive(e.target.checked)}
+              className="h-4 w-4 accent-[#0D6EFD]"
+            />
+            Compte étudiant actif (autorisé à se connecter)
+          </label>
+
+          <div className="flex flex-wrap justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => { setStudentModalOpen(false); setStudentModalError(null); }}
+            >
+              Annuler
+            </Button>
+            <Button type="submit" disabled={savingStudent}>
+              {savingStudent
+                ? 'Enregistrement...'
+                : editingStudent
+                ? 'Enregistrer les modifications'
+                : "Créer l'étudiant"}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Modal: Ajouter / Modifier un Enseignant */}
+      <Modal
+        open={profModalOpen}
+        onClose={() => { setProfModalOpen(false); setProfModalError(null); }}
+        title={editingProf ? `Modifier l'enseignant — ${editingProf.full_name}` : 'Ajouter un enseignant'}
+      >
+        <form onSubmit={handleSaveProfessor} className="space-y-3.5">
+          {profModalError && (
+            <AlertBanner type="error" message={profModalError} onDismiss={() => setProfModalError(null)} />
+          )}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="label-field">Nom complet *</label>
+              <input
+                required minLength={3} maxLength={160}
+                value={profFullName} onChange={(e) => setProfFullName(e.target.value)}
+                placeholder="Ex. Dr. BENSALEM Karim"
+                className="input-field text-xs"
+              />
+            </div>
+            <div>
+              <label className="label-field">Adresse e-mail universitaire *</label>
+              <input
+                type="email" required
+                value={profEmail} onChange={(e) => setProfEmail(e.target.value)}
+                placeholder="k.bensalem@univ-skikda.dz"
+                className="input-field text-xs"
+              />
+            </div>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="label-field">Grade académique</label>
+              <select value={profGrade} onChange={(e) => setProfGrade(e.target.value)} className="input-field text-xs">
+                <option value="Professeur">Professeur</option>
+                <option value="MCA">MCA (Maître de Conférences A)</option>
+                <option value="MCB">MCB (Maître de Conférences B)</option>
+                <option value="MAA">MAA (Maître Assistant A)</option>
+                <option value="MAB">MAB (Maître Assistant B)</option>
+              </select>
+            </div>
+            <div>
+              <label className="label-field">Spécialisation *</label>
+              <input
+                required minLength={2} maxLength={160}
+                value={profSpec} onChange={(e) => setProfSpec(e.target.value)}
+                placeholder="Ex. Intelligence Artificielle & Web"
+                className="input-field text-xs"
+              />
+            </div>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="label-field">Domaines (virgules)</label>
+              <input
+                value={profDomains} onChange={(e) => setProfDomains(e.target.value)}
+                placeholder="IA, Génie Logiciel, Sécurité"
+                className="input-field text-xs"
+              />
+            </div>
+            <div>
+              <label className="label-field">Compétences techniques (virgules)</label>
+              <input
+                value={profSkills} onChange={(e) => setProfSkills(e.target.value)}
+                placeholder="Python, Machine Learning, React"
+                className="input-field text-xs"
+              />
+            </div>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div>
+              <label className="label-field">Cap. max encadrement</label>
+              <input
+                type="number" min={editingProf?.current_supervision_count || 0} max={20}
+                value={profMaxSup} onChange={(e) => setProfMaxSup(Number(e.target.value))}
+                className="input-field text-xs"
+              />
+            </div>
+            <div>
+              <label className="label-field">Cap. max jury</label>
+              <input
+                type="number" min={0} max={30}
+                value={profMaxJury} onChange={(e) => setProfMaxJury(Number(e.target.value))}
+                className="input-field text-xs"
+              />
+            </div>
+            <div>
+              <label className="label-field">{editingProf ? 'Nouveau MDP (opt.)' : 'MDP initial (opt.)'}</label>
+              <input
+                type="password" minLength={6} maxLength={128}
+                value={profPassword} onChange={(e) => setProfPassword(e.target.value)}
+                placeholder={editingProf ? 'Inchangé si vide' : 'Défaut : Prof123!'}
+                className="input-field text-xs"
+              />
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-4 text-xs font-medium text-[#223247]">
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" checked={profAvail} onChange={(e) => setProfAvail(e.target.checked)} className="h-4 w-4 accent-[#0D6EFD]" />
+              Disponible pour encadrer
+            </label>
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" checked={profJuryElig} onChange={(e) => setProfJuryElig(e.target.checked)} className="h-4 w-4 accent-[#0D6EFD]" />
+              Éligible aux jurys
+            </label>
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" checked={profActive} onChange={(e) => setProfActive(e.target.checked)} className="h-4 w-4 accent-[#0D6EFD]" />
+              Compte actif
+            </label>
+          </div>
+          <div className="flex flex-wrap justify-end gap-2 pt-2">
+            <Button type="button" variant="secondary" onClick={() => { setProfModalOpen(false); setProfModalError(null); }}>
+              Annuler
+            </Button>
+            <Button type="submit" disabled={savingProf}>
+              {savingProf ? 'Enregistrement...' : editingProf ? 'Enregistrer les modifications' : "Créer l'enseignant"}
+            </Button>
           </div>
         </form>
       </Modal>

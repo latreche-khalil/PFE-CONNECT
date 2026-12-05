@@ -5,7 +5,7 @@ import {
 } from 'recharts';
 import {
   AlertTriangle, Building2, Calendar, CheckCircle2, ChevronLeft, ChevronRight,
-  Download, Pencil, Play, Plus, ShieldAlert, SlidersHorizontal, Upload, X,
+  Download, Pencil, Play, Plus, Printer, ShieldAlert, SlidersHorizontal, Upload, X,
 } from 'lucide-react';
 import { Badge, Button, Card, EmptyState, statusBadgeVariant } from '../../../components/ui';
 import { t } from '../../../i18n/fr';
@@ -158,6 +158,59 @@ export const JuryTab: React.FC<Props> = ({
     safeDefensePage * DEFENSES_PAGE_SIZE
   );
 
+  const handlePrintSchedule = () => {
+    const list = displayedSchedule?.scheduled_defenses || [];
+    if (list.length === 0) return;
+    const esc = (v: unknown) =>
+      String(v ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    const rowsHtml = list
+      .map(
+        (d: any) => `
+        <tr>
+          <td><strong>${esc(d.date)}</strong><br/><span>${esc(d.start_time)} – ${esc(d.end_time)}</span></td>
+          <td><strong>${esc(d.room_name)}</strong></td>
+          <td><strong>${esc(d.project_title)}</strong><br/><span>Étudiant : ${esc(d.student_name)} · Encadrant : ${esc(d.supervisor_name || '—')}</span></td>
+          <td>${(d.jury_members || [])
+            .map((m: any) => `${esc(t.juryRole[m.role] || m.role)} : <strong>${esc(m.professor_name)}</strong>`)
+            .join('<br/>')}</td>
+        </tr>`
+      )
+      .join('');
+    const w = window.open('', '_blank', 'width=1024,height=760');
+    if (!w) return;
+    w.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"/><title>Planning des Soutenances PFE</title>
+      <style>
+        body{font-family:'Segoe UI',Arial,sans-serif;color:#1e293b;margin:24px;font-size:12px}
+        .hdr{text-align:center;border-bottom:2px solid #2C4B7C;padding-bottom:10px;margin-bottom:16px}
+        .hdr h1{margin:4px 0;font-size:16px;color:#2C4B7C;text-transform:uppercase}
+        .hdr p{margin:2px 0;font-size:11px;color:#475569}
+        table{width:100%;border-collapse:collapse;margin-top:8px}
+        th{background:#2C4B7C;color:#fff;text-align:left;padding:7px 8px;font-size:11px;border:1px solid #cbd5e1}
+        td{padding:7px 8px;border:1px solid #cbd5e1;vertical-align:top;line-height:1.4}
+        tr:nth-child(even) td{background:#f8fafc}
+        span{color:#475569;font-size:11px}
+        .ftr{margin-top:18px;display:flex;justify-content:space-between;font-size:11px;color:#475569}
+        @media print{body{margin:12px}}
+      </style></head><body>
+      <div class="hdr">
+        <p>Université 20 Août 1955 — Skikda · Département d'Informatique</p>
+        <h1>Planning Officiel des Soutenances PFE (${list.length} soutenances)</h1>
+        <p>${isPreviewMode ? 'Aperçu de simulation (non encore publié)' : 'Planning validé'} · Édité le ${new Date().toLocaleDateString('fr-FR')}</p>
+      </div>
+      <table><thead><tr>
+        <th style="width:15%">Date & Horaire</th>
+        <th style="width:13%">Salle</th>
+        <th style="width:42%">Projet, Étudiant & Encadrant</th>
+        <th style="width:30%">Commission du Jury</th>
+      </tr></thead><tbody>${rowsHtml}</tbody></table>
+      <div class="ftr"><span>Généré par PFE CONNECT</span><span>Visa du Chef de Département : ______________________</span></div>
+      <script>window.onload=function(){window.print();};</script></body></html>`);
+    w.document.close();
+  };
+
   const sectionTabs: {
     id: JurySection;
     label: string;
@@ -242,7 +295,16 @@ export const JuryTab: React.FC<Props> = ({
             className="w-full justify-center sm:w-auto"
             onClick={() => onDownloadCsv('/reporting/schedule.xlsx', 'planning_soutenances_pfe.xlsx')}
           >
-            <Download className="h-3.5 w-3.5" /> Exporter planning
+            <Download className="h-3.5 w-3.5" /> Exporter Excel
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={!displayedSchedule || displayedSchedule.scheduled_defenses.length === 0}
+            className="col-span-2 w-full justify-center sm:w-auto"
+            onClick={handlePrintSchedule}
+          >
+            <Printer className="h-3.5 w-3.5" /> Imprimer / PDF
           </Button>
         </div>
       </div>

@@ -5,15 +5,13 @@ import { SupervisionRequestItem } from '../../../types';
 
 interface Props {
   requests: SupervisionRequestItem[];
-  profInterests: any[];
   onCancelRequest: (reqId: number) => void;
   onOpenResubmitModal: (r: SupervisionRequestItem) => void;
-  onRespondInterest: (interestId: number, decision: 'ACCEPTED' | 'DECLINED') => void;
   onNavigate: (tab: string) => void;
 }
 
 export const RequestsTab: React.FC<Props> = ({
-  requests, profInterests, onCancelRequest, onOpenResubmitModal, onRespondInterest, onNavigate,
+  requests, onCancelRequest, onOpenResubmitModal, onNavigate,
 }) => {
   return (
     <div className="space-y-5">
@@ -71,40 +69,6 @@ export const RequestsTab: React.FC<Props> = ({
           </div>
         )}
       </Card>
-
-      {profInterests.length > 0 && (
-        <Card
-          title="Enseignants intéressés par vos projets publics"
-          subtitle="Découverte bidirectionnelle : vous restez libre d'accepter ou de décliner."
-        >
-          <div className="space-y-3">
-            {profInterests.map((pi) => (
-              <div key={pi.id} className="rounded border border-slate-200 bg-[#F8FAFC] p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <div className="text-sm font-bold text-[#2C4B7C]">{pi.professor_name}</div>
-                    <div className="text-xs text-slate-500">
-                      {pi.professor_specialization} · Projet : {pi.project_title}
-                    </div>
-                  </div>
-                  <Badge variant={statusBadgeVariant(pi.status)}>{pi.status}</Badge>
-                </div>
-                <p className="mt-2 text-xs text-slate-700">{pi.message}</p>
-                {pi.status === 'PENDING' && (
-                  <div className="mt-3 flex gap-2">
-                    <Button size="sm" onClick={() => onRespondInterest(pi.id, 'ACCEPTED')}>
-                      Accepter le contact
-                    </Button>
-                    <Button size="sm" variant="secondary" onClick={() => onRespondInterest(pi.id, 'DECLINED')}>
-                      Décliner
-                    </Button>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        </Card>
-      )}
     </div>
   );
 };

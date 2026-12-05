@@ -1,4 +1,4 @@
-"""Professors module: profile, availability, supervised projects, and bidirectional student project discovery."""
+"""Professors module: profile, availability, and supervised projects."""
 from __future__ import annotations
 
 from datetime import date, time
@@ -8,16 +8,13 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session, joinedload
 
-from app.ai.matcher import MatchingWeights, ProfessorCandidate, ProjectMatchInput, SupervisorMatcher
 from app.core.database import get_db
 from app.core.security import get_current_user, require_roles
-from app.domain.enums import InterestStatus, ProjectStatus, ProjectVisibility, UserRole
+from app.domain.enums import UserRole
 from app.models.entities import (
     AvailabilitySlot,
     DefenseSlot,
-    Notification,
     Professor,
-    ProfessorInterest,
     Project,
     Student,
     User,
@@ -47,10 +44,6 @@ class AvailabilityUpdateItem(BaseModel):
     start_time: time
     end_time: time
     is_available: bool
-
-
-class ExpressInterestRequest(BaseModel):
-    message: str = Field(min_length=5, max_length=1000)
 
 
 def _serialize_professor(p: Professor) -> dict:
@@ -334,200 +327,3 @@ def list_my_supervised_projects(
             }
         )
     return out
-
-
-@router.get("/discover-projects")
-def discover_public_student_projects(
-    domain: Optional[str] = Query(default=None),
-    skill: Optional[str] = Query(default=None),
-    project_type: Optional[str] = Query(default=None),
-    only_recommended: bool = Query(default=False),
-    db: Session = Depends(get_db),
-    current_user: User = Depends(require_roles(UserRole.PROFESSOR)),
-) -> list:
-    """Bidirectional AI discovery: browse opt-in PUBLIC student proposals ranked by compatibility
-    with the logged-in professor's specialization, skills, and research interests."""
-    p = (
-        db.query(Professor)
-        .options(joinedload(Professor.user), joinedload(Professor.department))
-        .filter(Professor.user_id == current_user.id)
-        .first()
-    )
-    if not p:
-        return []
-
-    projects = (
-        db.query(Project)
-        .options(
-            joinedload(Project.student).joinedload(Student.user),
-            joinedload(Project.professor_interests),
-        )
-        .filter(
-            Project.visibility == ProjectVisibility.PUBLIC.value,
-            Project.supervisor_id.is_(None),
-            Project.status.in_([ProjectStatus.SUBMITTED.value, ProjectStatus.DRAFT.value]),
-        )
-        .order_by(Project.created_at.desc())
-        .all()
-    )
-
-    filtered_projects = []
-    for proj in projects:
-        if domain and domain.lower() not in proj.domain.lower():
-            continue
-        if project_type and proj.project_type != project_type:
-            continue
-        if skill:
-            all_sk = " ".join(proj.extracted_skills + proj.preferred_technologies + proj.research_interests).lower()
-            if skill.lower() not in all_sk:
-                continue
-        filtered_projects.append(proj)
-
-    if not filtered_projects:
-        return []
-
-    prof_candidate = ProfessorCandidate(
-        professor_id=p.id,
-        user_id=p.user_id,
-        full_name=p.user.full_name,
-        email=p.user.email,
-        department_name=p.department.name if p.department else "",
-        academic_grade=p.academic_grade or "",
-        academic_specialization=p.academic_specialization or "",
-        domains=p.domains or [],
-        technical_skills=p.technical_skills or [],
-        programming_languages=p.programming_languages or [],
-        frameworks=p.frameworks or [],
-        research_interests=p.research_interests or [],
-        previous_experience=p.previous_experience or "",
-        supervision_history=p.supervision_history or [],
-        maximum_supervision_capacity=max(p.maximum_supervision_capacity or 1, (p.current_supervision_count or 0) + 1),
-        current_supervision_count=p.current_supervision_count or 0,
-        availability=True,
-    )
-
-    proj_inputs = [
-        ProjectMatchInput(
-            title=proj.title,
-            description=proj.description,
-            domain=proj.domain,
-            subdomain=proj.subdomain,
-            technical_skills=proj.extracted_skills or [],
-            preferred_technologies=proj.preferred_technologies or [],
-            research_interests=proj.research_interests or [],
-        )
-        for proj in filtered_projects
-    ]
-
-    matcher = SupervisorMatcher()
-    weights = MatchingWeights().normalized()
-    # Batch bilingual TF-IDF similarity: professor profile vs all open public student proposals
-    sem_sims, _ = matcher.provider.compute_similarities(
-        prof_candidate.semantic_text(),
-        [pi.semantic_text() for pi in proj_inputs],
-        force_tfidf=True,
-    )
-
-    results = []
-    for proj, proj_input, sem_sim in zip(filtered_projects, proj_inputs, sem_sims):
-        required_skills = proj_input.all_required_skills()
-        skill_score, matched_skills, _ = matcher._score_skills(required_skills, prof_candidate)
-        domain_score, domain_reason = matcher._score_domain(proj_input, prof_candidate)
-        research_score, matched_research = matcher._score_research(proj_input, prof_candidate)
-
-        overall = (
-            weights.technical_skills * skill_score
-            + weights.semantic_similarity * sem_sim
-            + weights.academic_domain * domain_score
-            + weights.research_interests * research_score
-        )
-        if domain_score <= 0.2 and skill_score < 0.25:
-            overall *= 0.65
-
-        compat_pct = round(overall * 100.0, 1)
-        is_recommended = bool(compat_pct >= 45.0 or (domain_score >= 0.65 and len(matched_skills) >= 1))
-        if only_recommended and not is_recommended:
-            continue
-
-        reasons: List[str] = []
-        if domain_reason:
-            reasons.append(domain_reason)
-        if matched_skills:
-            reasons.append(f"Compétences communes : {', '.join(matched_skills[:5])}.")
-        if matched_research:
-            reasons.append(f"Axes de recherche concordants : {', '.join(matched_research[:3])}.")
-
-        my_interest = next((i for i in proj.professor_interests if i.professor_id == p.id), None)
-        # Privacy: expose student name & specialization only (not private email/number) on opt-in public projects
-        results.append(
-            {
-                "id": proj.id,
-                "title": proj.title,
-                "description": proj.description,
-                "domain": proj.domain,
-                "subdomain": proj.subdomain,
-                "extracted_skills": proj.extracted_skills,
-                "preferred_technologies": proj.preferred_technologies,
-                "research_interests": proj.research_interests,
-                "project_type": proj.project_type,
-                "student_display_name": proj.student.user.full_name,
-                "student_specialization": proj.student.specialization,
-                "created_at": proj.created_at.isoformat(),
-                "my_interest_status": my_interest.status if my_interest else None,
-                "compatibility_score": compat_pct,
-                "is_recommended": is_recommended,
-                "matched_skills": matched_skills,
-                "match_reasons": reasons,
-            }
-        )
-
-    results.sort(key=lambda item: (-item["compatibility_score"], item["created_at"]), reverse=False)
-    return results
-
-
-@router.post("/projects/{project_id}/interest", status_code=201)
-def express_interest_in_student_project(
-    project_id: int,
-    payload: ExpressInterestRequest,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(require_roles(UserRole.PROFESSOR)),
-) -> dict:
-    p = db.query(Professor).filter(Professor.user_id == current_user.id).first()
-    proj = (
-        db.query(Project)
-        .options(joinedload(Project.student).joinedload(Student.user))
-        .filter(Project.id == project_id)
-        .first()
-    )
-    if not proj:
-        raise HTTPException(status_code=404, detail="Projet introuvable.")
-    if proj.visibility != ProjectVisibility.PUBLIC.value:
-        raise HTTPException(status_code=403, detail="Ce projet n'est pas ouvert à la découverte par les enseignants.")
-    if proj.supervisor_id is not None:
-        raise HTTPException(status_code=400, detail="Ce projet dispose déjà d'un encadrant.")
-
-    existing = (
-        db.query(ProfessorInterest)
-        .filter_by(project_id=proj.id, professor_id=p.id)
-        .first()
-    )
-    if existing:
-        raise HTTPException(status_code=409, detail="Vous avez déjà manifesté votre intérêt pour ce projet.")
-
-    interest = ProfessorInterest(
-        project_id=proj.id,
-        professor_id=p.id,
-        message=payload.message.strip(),
-        status=InterestStatus.PENDING.value,
-    )
-    db.add(interest)
-    db.add(
-        Notification(
-            user_id=proj.student.user_id,
-            title="Un enseignant s'intéresse à votre projet PFE",
-            message=f"{current_user.full_name} a manifesté son intérêt pour votre projet « {proj.title} ».",
-        )
-    )
-    db.commit()
-    db.refresh(interest)
-    return {"id": interest.id, "status": interest.status}

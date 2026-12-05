@@ -1,19 +1,20 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
+  ArrowDown,
   ArrowLeft,
+  ArrowUp,
   Award,
   Calendar,
   CheckCircle2,
-  ClipboardList,
   Download,
   ExternalLink,
   FileText,
+  History,
   Layers,
-  MessageSquare,
+  Pencil,
   Plus,
   Printer,
-  Send,
   ShieldCheck,
   Trash2,
   Upload,
@@ -33,6 +34,7 @@ import {
   ScoreBar,
   ToastNotification,
   UniversityLogo,
+  progressBarColor,
   statusBadgeVariant,
 } from '../components/ui';
 import { t } from '../i18n/fr';
@@ -71,7 +73,7 @@ export const ProjectWorkspacePage: React.FC = () => {
   const [data, setData] = useState<any | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [banner, setBanner] = useState<{ type: 'success' | 'error' | 'info'; message: string } | null>(null);
-  const [subTab, setSubTab] = useState<'overview' | 'tasks' | 'documents' | 'comments' | 'defense'>('overview');
+  const [subTab, setSubTab] = useState<'overview' | 'documents' | 'defense'>('overview');
 
   // Document upload form (Offline Local File OR External URL)
   const [uploadMode, setUploadMode] = useState<'file' | 'url'>('file');
@@ -88,16 +90,6 @@ export const ProjectWorkspacePage: React.FC = () => {
   const [reviewDocError, setReviewDocError] = useState<string | null>(null);
   const [showPvModal, setShowPvModal] = useState(false);
 
-  // Task creation form
-  const [taskTitle, setTaskTitle] = useState('');
-  const [taskAssignee, setTaskAssignee] = useState('');
-  const [taskDue, setTaskDue] = useState('');
-  const [creatingTask, setCreatingTask] = useState(false);
-
-  // Comment composer
-  const [commentText, setCommentText] = useState('');
-  const [sendingComment, setSendingComment] = useState(false);
-
   // Milestone editor / revision modal
   const [editingMs, setEditingMs] = useState<{
     milestone: any;
@@ -113,6 +105,16 @@ export const ProjectWorkspacePage: React.FC = () => {
   const [revisionStatus, setRevisionStatus] = useState<string>('IN_PROGRESS');
   const [revisionText, setRevisionText] = useState('');
   const [savingRevisionMs, setSavingRevisionMs] = useState(false);
+
+  // Supervisor stage customization (add / edit / reorder / delete)
+  const [stageModalMs, setStageModalMs] = useState<{ milestone: any | null } | null>(null);
+  const [stageTitle, setStageTitle] = useState('');
+  const [stageDesc, setStageDesc] = useState('');
+  const [stageDueDate, setStageDueDate] = useState('');
+  const [savingStage, setSavingStage] = useState(false);
+  const [stageError, setStageError] = useState<string | null>(null);
+  const [busyReorder, setBusyReorder] = useState(false);
+  const [showStageAudit, setShowStageAudit] = useState(true);
   const [revisionMsError, setRevisionMsError] = useState<string | null>(null);
 
   const backPath =
@@ -215,6 +217,83 @@ export const ProjectWorkspacePage: React.FC = () => {
     } finally {
       setSavingRevisionMs(false);
     }
+  };
+
+  const openStageModal = (milestone: any | null) => {
+    setStageError(null);
+    setStageModalMs({ milestone });
+    setStageTitle(milestone ? milestone.title || '' : '');
+    setStageDesc(milestone ? milestone.description || '' : '');
+    setStageDueDate(milestone?.due_date || '');
+  };
+
+  const handleSaveStage = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!stageModalMs || !data?.project) return;
+    setSavingStage(true);
+    setStageError(null);
+    try {
+      if (stageModalMs.milestone) {
+        await api.patch(`/projects/${data.project.id}/milestones/${stageModalMs.milestone.id}`, {
+          title: stageTitle.trim(),
+          description: stageDesc.trim(),
+          due_date: stageDueDate || undefined,
+        });
+        setBanner({ type: 'success', message: 'Étape modifiée (tracée pour l’administration).' });
+      } else {
+        await api.post(`/projects/${data.project.id}/milestones`, {
+          title: stageTitle.trim(),
+          description: stageDesc.trim(),
+          due_date: stageDueDate || null,
+        });
+        setBanner({ type: 'success', message: 'Nouvelle étape ajoutée au projet.' });
+      }
+      setStageModalMs(null);
+      await loadWorkspace(true);
+    } catch (err) {
+      setStageError(extractErrorMessage(err));
+    } finally {
+      setSavingStage(false);
+    }
+  };
+
+  const handleMoveStage = async (index: number, direction: -1 | 1) => {
+    if (!data?.project?.milestones) return;
+    const ms = data.project.milestones;
+    const targetIdx = index + direction;
+    if (targetIdx < 0 || targetIdx >= ms.length) return;
+    const ids = ms.map((m: any) => m.id);
+    const [moved] = ids.splice(index, 1);
+    ids.splice(targetIdx, 0, moved);
+    setBusyReorder(true);
+    try {
+      await api.post(`/projects/${data.project.id}/milestones/reorder`, { milestone_ids: ids });
+      setBanner({ type: 'success', message: 'Ordre des étapes mis à jour.' });
+      await loadWorkspace(true);
+    } catch (err) {
+      setBanner({ type: 'error', message: extractErrorMessage(err) });
+    } finally {
+      setBusyReorder(false);
+    }
+  };
+
+  const handleDeleteStage = (m: any) => {
+    if (!data?.project) return;
+    setConfirmAction({
+      title: 'Supprimer cette étape ?',
+      message: `L'étape « ${m.title} » sera retirée du suivi. Cette modification sera visible par l'administration.`,
+      confirmLabel: 'Supprimer',
+      variant: 'danger',
+      onConfirm: async () => {
+        try {
+          await api.delete(`/projects/${data.project.id}/milestones/${m.id}`);
+          setBanner({ type: 'info', message: `Étape « ${m.title} » supprimée.` });
+          await loadWorkspace(true);
+        } catch (err) {
+          setBanner({ type: 'error', message: extractErrorMessage(err) });
+        }
+      },
+    });
   };
 
   const handleUploadDoc = async (e: React.FormEvent) => {
@@ -331,62 +410,6 @@ export const ProjectWorkspacePage: React.FC = () => {
       setReviewDocError(extractErrorMessage(err));
     } finally {
       setReviewingDoc(false);
-    }
-  };
-
-  const handleCreateTask = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!data?.project || taskTitle.trim().length < 3) return;
-    setCreatingTask(true);
-    try {
-      await api.post(`/projects/${data.project.id}/tasks`, {
-        title: taskTitle.trim(),
-        assignee_name: taskAssignee.trim(),
-        due_date: taskDue || undefined,
-      });
-      setTaskTitle('');
-      setTaskAssignee('');
-      setTaskDue('');
-      await loadWorkspace(true);
-    } catch (err) {
-      setBanner({ type: 'error', message: extractErrorMessage(err) });
-    } finally {
-      setCreatingTask(false);
-    }
-  };
-
-  const handleMoveTask = async (taskId: number, status: 'TODO' | 'IN_PROGRESS' | 'DONE') => {
-    if (!data?.project) return;
-    try {
-      await api.patch(`/projects/${data.project.id}/tasks/${taskId}`, { status });
-      await loadWorkspace(true);
-    } catch (err) {
-      setBanner({ type: 'error', message: extractErrorMessage(err) });
-    }
-  };
-
-  const handleDeleteTask = async (taskId: number) => {
-    if (!data?.project) return;
-    try {
-      await api.delete(`/projects/${data.project.id}/tasks/${taskId}`);
-      await loadWorkspace(true);
-    } catch (err) {
-      setBanner({ type: 'error', message: extractErrorMessage(err) });
-    }
-  };
-
-  const handlePostComment = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!data?.project || commentText.trim().length < 2) return;
-    setSendingComment(true);
-    try {
-      await api.post(`/projects/${data.project.id}/comments`, { content: commentText.trim() });
-      setCommentText('');
-      await loadWorkspace(true);
-    } catch (err) {
-      setBanner({ type: 'error', message: extractErrorMessage(err) });
-    } finally {
-      setSendingComment(false);
     }
   };
 
@@ -534,21 +557,11 @@ export const ProjectWorkspacePage: React.FC = () => {
             {/* Workspace Navigation Tabs */}
             <div className="flex flex-wrap gap-2 border-b border-[#D8DEE6] pb-3">
               {[
-                { id: 'overview', label: 'Aperçu & 7 Étapes', icon: <Layers className="h-3.5 w-3.5" /> },
-                {
-                  id: 'tasks',
-                  label: `Tâches (${data.tasks.length})`,
-                  icon: <ClipboardList className="h-3.5 w-3.5" />,
-                },
+                { id: 'overview', label: `Aperçu & Étapes (${proj.milestones.length})`, icon: <Layers className="h-3.5 w-3.5" /> },
                 {
                   id: 'documents',
                   label: `Documents & Versions (${data.documents.length})`,
                   icon: <FileText className="h-3.5 w-3.5" />,
-                },
-                {
-                  id: 'comments',
-                  label: `Discussion (${data.comments.length})`,
-                  icon: <MessageSquare className="h-3.5 w-3.5" />,
                 },
                 {
                   id: 'defense',
@@ -635,14 +648,59 @@ export const ProjectWorkspacePage: React.FC = () => {
 
                 <div className="lg:col-span-8">
                   <Card
-                    title="Suivi structuré en 7 étapes officielles"
+                    title={`Suivi structuré (${proj.milestones.length} étapes)`}
                     subtitle={`Avancement global : ${proj.overall_progress_pct ?? 0}% · Jalons en retard : ${proj.delayed_milestones_count ?? 0}`}
+                    actions={
+                      perms.can_review_milestones ? (
+                        <Button size="sm" variant="secondary" onClick={() => openStageModal(null)}>
+                          <Plus className="h-3.5 w-3.5" /> Ajouter une étape
+                        </Button>
+                      ) : undefined
+                    }
                   >
+                    {/* Admin & Supervisor Visibility: History of Stage Customizations */}
+                    {Array.isArray(data.milestone_modifications) && data.milestone_modifications.length > 0 && (
+                      <div className="mb-4 rounded-[5px] border border-[#B6D4FE] bg-[#EFF6FF]/60 p-3 text-xs">
+                        <button
+                          type="button"
+                          onClick={() => setShowStageAudit((v) => !v)}
+                          className="flex w-full items-center justify-between gap-2 font-semibold text-[#1E3A5F]"
+                        >
+                          <span className="inline-flex items-center gap-1.5">
+                            <History className="h-3.5 w-3.5 text-[#0D6EFD]" />
+                            Modifications des étapes par l&apos;encadrant ({data.milestone_modifications.length})
+                          </span>
+                          <span className="text-[11px] text-[#0D6EFD]">
+                            {showStageAudit ? 'Masquer' : 'Afficher'}
+                          </span>
+                        </button>
+                        {showStageAudit && (
+                          <ul className="mt-2 space-y-1.5 border-t border-[#B6D4FE]/60 pt-2 text-[11px] text-slate-700">
+                            {data.milestone_modifications.slice(0, 10).map((mod: any) => {
+                              const actionLabel =
+                                mod.action === 'MILESTONE_ADDED'
+                                  ? `Étape ajoutée : « ${mod.details?.title || ''} »`
+                                  : mod.action === 'MILESTONE_DELETED'
+                                  ? `Étape supprimée : « ${mod.details?.deleted_title || ''} »`
+                                  : mod.action === 'MILESTONE_REORDERED'
+                                  ? 'Ordre des étapes modifié'
+                                  : `Étape modifiée : « ${mod.details?.new_title || mod.details?.title || ''} »`;
+                              return (
+                                <li key={mod.id} className="flex flex-wrap items-baseline justify-between gap-2">
+                                  <span>
+                                    <strong className="text-[#2C4B7C]">{cleanDisplayName(mod.actor_name)}</strong> — {actionLabel}
+                                  </span>
+                                  <span className="font-mono text-[10px] text-slate-500">
+                                    {new Date(mod.created_at).toLocaleString('fr-FR')}
+                                  </span>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        )}
+                      </div>
+                    )}
                     <div className="mb-4 space-y-2.5 rounded-[5px] border border-[#D8DEE6] bg-[#F8FAFC] p-3.5">
-                      <ScoreBar
-                        label={`Avancement tâches — Étudiant (${data.progress_metrics?.tasks_done ?? 0}/${data.progress_metrics?.tasks_total ?? 0})`}
-                        value={data.progress_metrics?.task_completion_pct ?? 0}
-                      />
                       <ScoreBar
                         label="Avancement réel — Encadrant"
                         value={data.progress_metrics?.actual_progress_pct ?? proj.overall_progress_pct ?? 0}
@@ -687,7 +745,7 @@ export const ProjectWorkspacePage: React.FC = () => {
                       />
                     ) : (
                       <div className="space-y-3">
-                        {proj.milestones.map((m: any) => (
+                        {proj.milestones.map((m: any, mIdx: number) => (
                           <div
                             key={m.id}
                             className={`rounded-[4px] border p-3.5 ${
@@ -705,8 +763,14 @@ export const ProjectWorkspacePage: React.FC = () => {
                                   <Badge variant={statusBadgeVariant(m.status)}>
                                     {t.milestoneStatus[m.status] || m.status}
                                   </Badge>
-                                  <Badge variant="navy">{m.progress_pct}%</Badge>
+                                  <span className="text-xs font-bold text-[#223247]">{m.progress_pct}%</span>
                                   {m.is_delayed && <Badge variant="red">En retard</Badge>}
+                                </div>
+                                <div className="mt-1.5 h-1.5 w-full max-w-md overflow-hidden rounded-full bg-slate-200">
+                                  <div
+                                    className={`h-full transition-all duration-300 ${progressBarColor(m.progress_pct)}`}
+                                    style={{ width: `${m.progress_pct}%` }}
+                                  />
                                 </div>
                                 <div className="mt-1 text-xs text-slate-600">
                                   {m.description} {m.due_date ? `· Échéance : ${m.due_date}` : ''}
@@ -756,7 +820,43 @@ export const ProjectWorkspacePage: React.FC = () => {
                                 </Button>
                               )}
                               {perms.can_review_milestones && (
-                                <div className="flex gap-1.5">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    disabled={mIdx === 0 || busyReorder}
+                                    onClick={() => handleMoveStage(mIdx, -1)}
+                                    title="Avancer cette étape"
+                                    className="rounded border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-100 disabled:opacity-30"
+                                  >
+                                    <ArrowUp className="h-3.5 w-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={mIdx === proj.milestones.length - 1 || busyReorder}
+                                    onClick={() => handleMoveStage(mIdx, 1)}
+                                    title="Reculer cette étape"
+                                    className="rounded border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-100 disabled:opacity-30"
+                                  >
+                                    <ArrowDown className="h-3.5 w-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => openStageModal(m)}
+                                    title="Modifier cette étape"
+                                    className="rounded border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-100 hover:text-[#0D6EFD]"
+                                  >
+                                    <Pencil className="h-3.5 w-3.5" />
+                                  </button>
+                                  {proj.milestones.length > 1 && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeleteStage(m)}
+                                      title="Supprimer cette étape"
+                                      className="rounded border border-slate-200 bg-white p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-600"
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    </button>
+                                  )}
                                   <Button
                                     size="sm"
                                     variant="secondary"
@@ -789,136 +889,7 @@ export const ProjectWorkspacePage: React.FC = () => {
               </div>
             )}
 
-            {/* SUB-TAB 2: TASKS KANBAN */}
-            {subTab === 'tasks' && (
-              <div className="space-y-5">
-                {perms.can_manage_tasks && (
-                  <Card title="Ajouter une tâche au projet">
-                    <form onSubmit={handleCreateTask} className="grid gap-3 sm:grid-cols-12 items-end">
-                      <div className="sm:col-span-5">
-                        <label className="label-field">Intitulé de la tâche *</label>
-                        <input
-                          required
-                          minLength={3}
-                          value={taskTitle}
-                          onChange={(e) => setTaskTitle(e.target.value)}
-                          placeholder="Ex. Rédiger le diagramme de séquence UML"
-                          className="input-field"
-                        />
-                      </div>
-                      <div className="sm:col-span-3">
-                        <label className="label-field">Responsable</label>
-                        <input
-                          value={taskAssignee}
-                          onChange={(e) => setTaskAssignee(e.target.value)}
-                          placeholder="Nom du membre"
-                          className="input-field"
-                        />
-                      </div>
-                      <div className="sm:col-span-2">
-                        <label className="label-field">Échéance</label>
-                        <input
-                          type="date"
-                          value={taskDue}
-                          onChange={(e) => setTaskDue(e.target.value)}
-                          className="input-field"
-                        />
-                      </div>
-                      <div className="sm:col-span-2">
-                        <Button type="submit" disabled={creatingTask} className="w-full">
-                          <Plus className="h-3.5 w-3.5" /> {creatingTask ? 'Ajout...' : 'Ajouter'}
-                        </Button>
-                      </div>
-                    </form>
-                  </Card>
-                )}
-
-                <div className="grid gap-4 md:grid-cols-3">
-                  {[
-                    { key: 'TODO', label: 'À faire', accent: 'border-t-slate-400' },
-                    { key: 'IN_PROGRESS', label: 'En cours', accent: 'border-t-[#0D6EFD]' },
-                    { key: 'DONE', label: 'Terminé', accent: 'border-t-emerald-600' },
-                  ].map((col) => {
-                    const colTasks = data.tasks.filter((tk: any) => tk.status === col.key);
-                    return (
-                      <div
-                        key={col.key}
-                        className={`rounded-[4px] border border-[#D8DEE6] border-t-4 ${col.accent} bg-white p-4 shadow-sm`}
-                      >
-                        <div className="mb-3 flex items-center justify-between">
-                          <h3 className="text-xs font-bold uppercase text-[#374A67]">{col.label}</h3>
-                          <Badge variant="navy">{colTasks.length}</Badge>
-                        </div>
-                        {colTasks.length === 0 ? (
-                          <p className="text-xs text-slate-400 italic">Aucune tâche.</p>
-                        ) : (
-                          <div className="space-y-2.5">
-                            {colTasks.map((tk: any) => (
-                              <div
-                                key={tk.id}
-                                className="rounded border border-[#D8DEE6] bg-[#F8FAFC] p-3 text-xs"
-                              >
-                                <div className="font-semibold text-[#223247]">{tk.title}</div>
-                                <div className="mt-1 text-[11px] text-slate-500">
-                                  {tk.assignee_name || 'Équipe'} {tk.due_date ? `· ${tk.due_date}` : ''}
-                                </div>
-                                {perms.can_manage_tasks && (
-                                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-1 border-t border-slate-200 pt-2">
-                                    <div className="flex gap-1">
-                                      {col.key !== 'TODO' && (
-                                        <button
-                                          onClick={() => handleMoveTask(tk.id, 'TODO')}
-                                          className="rounded border border-slate-300 bg-white px-2 py-0.5 text-[10px] hover:bg-slate-100"
-                                        >
-                                          À faire
-                                        </button>
-                                      )}
-                                      {col.key !== 'IN_PROGRESS' && (
-                                        <button
-                                          onClick={() => handleMoveTask(tk.id, 'IN_PROGRESS')}
-                                          className="rounded border border-blue-300 bg-blue-50 px-2 py-0.5 text-[10px] text-[#0D6EFD] hover:bg-blue-100"
-                                        >
-                                          En cours
-                                        </button>
-                                      )}
-                                      {col.key !== 'DONE' && (
-                                        <button
-                                          onClick={() => handleMoveTask(tk.id, 'DONE')}
-                                          className="rounded border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[10px] text-emerald-700 hover:bg-emerald-100"
-                                        >
-                                          Terminé
-                                        </button>
-                                      )}
-                                    </div>
-                                    <button
-                                      onClick={() =>
-                                        setConfirmAction({
-                                          title: 'Supprimer cette tâche ?',
-                                          message: `La tâche « ${tk.title} » sera retirée du tableau Kanban.`,
-                                          confirmLabel: 'Supprimer',
-                                          variant: 'danger',
-                                          onConfirm: () => handleDeleteTask(tk.id),
-                                        })
-                                      }
-                                      className="text-slate-400 hover:text-red-600"
-                                      title="Supprimer"
-                                    >
-                                      <Trash2 className="h-3.5 w-3.5" />
-                                    </button>
-                                  </div>
-                                )}
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {/* SUB-TAB 3: VERSIONED DOCUMENTS & DELIVERABLES */}
+            {/* SUB-TAB 2: VERSIONED DOCUMENTS & DELIVERABLES */}
             {subTab === 'documents' && (
               <div className="space-y-5">
                 {perms.can_upload_documents && (
@@ -1111,58 +1082,7 @@ export const ProjectWorkspacePage: React.FC = () => {
               </div>
             )}
 
-            {/* SUB-TAB 4: SHARED COMMENTS & FEEDBACK LOG */}
-            {subTab === 'comments' && (
-              <Card title="Discussion du projet">
-                <div className="space-y-3 mb-5">
-                  {data.comments.length === 0 ? (
-                    <EmptyState
-                      title="Aucun commentaire pour l'instant"
-                      description="Démarrez la discussion avec votre encadrant ou vos coéquipiers ci-dessous."
-                    />
-                  ) : (
-                    data.comments.map((c: any) => (
-                      <div
-                        key={c.id}
-                        className="rounded-[4px] border border-[#D8DEE6] bg-[#F8FAFC] p-3.5 text-xs"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2">
-                            <span className="font-bold text-[#2C4B7C]">{c.author_name}</span>
-                            <Badge variant="navy">{c.author_role_label}</Badge>
-                          </div>
-                          <span className="text-[11px] text-slate-400">
-                            {new Date(c.created_at).toLocaleString('fr-FR')}
-                          </span>
-                        </div>
-                        <p className="mt-2 whitespace-pre-line text-slate-700">{c.content}</p>
-                      </div>
-                    ))
-                  )}
-                </div>
-
-                {perms.can_comment && (
-                  <form onSubmit={handlePostComment} className="space-y-2.5 border-t border-[#D8DEE6] pt-4">
-                    <label className="label-field">Ajouter un message ou une remarque</label>
-                    <textarea
-                      required
-                      minLength={2}
-                      rows={3}
-                      value={commentText}
-                      onChange={(e) => setCommentText(e.target.value)}
-                      placeholder="Écrivez votre commentaire, question technique ou retour d'encadrement..."
-                      className="input-field"
-                    />
-                    <Button type="submit" disabled={sendingComment}>
-                      <Send className="h-3.5 w-3.5" />
-                      {sendingComment ? 'Envoi...' : 'Publier le commentaire'}
-                    </Button>
-                  </form>
-                )}
-              </Card>
-            )}
-
-            {/* SUB-TAB 5: DEFENSE SCHEDULE & OFFICIAL RESULTS */}
+            {/* SUB-TAB 3: DEFENSE SCHEDULE & OFFICIAL RESULTS */}
             {subTab === 'defense' && (
               <div className="space-y-5">
                 <Card
@@ -1625,6 +1545,63 @@ export const ProjectWorkspacePage: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Supervisor Add / Edit Stage Modal */}
+      <Modal
+        open={Boolean(stageModalMs)}
+        title={stageModalMs?.milestone ? "Modifier l'étape du projet" : 'Ajouter une étape au suivi'}
+        onClose={() => {
+          setStageModalMs(null);
+          setStageError(null);
+        }}
+      >
+        <form onSubmit={handleSaveStage} className="space-y-3.5">
+          {stageError && (
+            <AlertBanner type="error" message={stageError} onDismiss={() => setStageError(null)} />
+          )}
+          <p className="text-xs text-slate-500">
+            Toute modification des étapes est enregistrée et visible par l&apos;administration.
+          </p>
+          <div>
+            <label className="label-field">Titre de l&apos;étape *</label>
+            <input
+              required
+              minLength={2}
+              maxLength={160}
+              value={stageTitle}
+              onChange={(e) => setStageTitle(e.target.value)}
+              className="input-field text-xs"
+            />
+          </div>
+          <div>
+            <label className="label-field">Description</label>
+            <textarea
+              rows={2}
+              maxLength={600}
+              value={stageDesc}
+              onChange={(e) => setStageDesc(e.target.value)}
+              className="input-field text-xs"
+            />
+          </div>
+          <div>
+            <label className="label-field">Échéance (optionnelle)</label>
+            <input
+              type="date"
+              value={stageDueDate}
+              onChange={(e) => setStageDueDate(e.target.value)}
+              className="input-field text-xs"
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-1">
+            <Button type="button" variant="secondary" disabled={savingStage} onClick={() => setStageModalMs(null)}>
+              Annuler
+            </Button>
+            <Button type="submit" disabled={savingStage}>
+              {savingStage ? 'Enregistrement...' : 'Enregistrer'}
+            </Button>
+          </div>
+        </form>
+      </Modal>
 
       <ConfirmModal
         open={Boolean(confirmAction)}

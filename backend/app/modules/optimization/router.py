@@ -58,7 +58,6 @@ def preview_global_allocation(
         .options(
             joinedload(Project.student).joinedload(Student.user),
             joinedload(Project.supervision_requests),
-            joinedload(Project.professor_interests),
             joinedload(Project.skills_rel),
             joinedload(Project.research_interests_rel),
             joinedload(Project.domain_rel),
@@ -75,10 +74,6 @@ def preview_global_allocation(
     )
 
     prof_interests_map = {p.id: [] for p in db_profs}
-    for proj in db_projects:
-        for pi in proj.professor_interests:
-            if pi.professor_id in prof_interests_map:
-                prof_interests_map[pi.professor_id].append(proj.id)
 
     alloc_projects = [
         AllocationProjectInput(

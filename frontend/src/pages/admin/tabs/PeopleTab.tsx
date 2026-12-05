@@ -4,6 +4,7 @@ import {
   ChevronRight,
   Download,
   GraduationCap,
+  Pencil,
   Plus,
   ShieldCheck,
   SlidersHorizontal,
@@ -31,6 +32,10 @@ interface Props {
   onCreateAdmin: (e: React.FormEvent) => void;
   onToggleAdminActive: (id: number) => void;
   onEditProfessorCapacity: (prof: any) => void;
+  onCreateProfessor: () => void;
+  onEditProfessor: (prof: any) => void;
+  onCreateStudent: () => void;
+  onEditStudent: (student: any) => void;
   onDownloadCsv: (path: string, filename: string) => void;
   forcedSection?: PeopleSection;
 }
@@ -56,6 +61,10 @@ export const PeopleTab: React.FC<Props> = ({
   onCreateAdmin,
   onToggleAdminActive,
   onEditProfessorCapacity,
+  onCreateProfessor,
+  onEditProfessor,
+  onCreateStudent,
+  onEditStudent,
   onDownloadCsv,
   forcedSection,
 }) => {
@@ -160,21 +169,33 @@ export const PeopleTab: React.FC<Props> = ({
 
   const exportButton =
     effectiveSection === 'students' ? (
-      <Button
-        size="sm"
-        variant="secondary"
-        onClick={() => onDownloadCsv('/reporting/students.xlsx', 'liste_etudiants_pfe.xlsx')}
-      >
-        <Download className="h-3.5 w-3.5" /> Exporter les étudiants (Excel)
-      </Button>
+      <div className="grid grid-cols-1 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
+        <Button size="sm" className="w-full justify-center sm:w-auto" onClick={onCreateStudent}>
+          <Plus className="h-3.5 w-3.5" /> Ajouter un étudiant
+        </Button>
+        <Button
+          size="sm"
+          variant="secondary"
+          className="w-full justify-center sm:w-auto"
+          onClick={() => onDownloadCsv('/reporting/students.xlsx', 'liste_etudiants_pfe.xlsx')}
+        >
+          <Download className="h-3.5 w-3.5" /> Exporter (Excel)
+        </Button>
+      </div>
     ) : effectiveSection === 'professors' ? (
-      <Button
-        size="sm"
-        variant="secondary"
-        onClick={() => onDownloadCsv('/reporting/professors.xlsx', 'liste_enseignants_pfe.xlsx')}
-      >
-        <Download className="h-3.5 w-3.5" /> Exporter les enseignants (Excel)
-      </Button>
+      <div className="grid grid-cols-1 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
+        <Button size="sm" className="w-full justify-center sm:w-auto" onClick={onCreateProfessor}>
+          <Plus className="h-3.5 w-3.5" /> Ajouter un enseignant
+        </Button>
+        <Button
+          size="sm"
+          variant="secondary"
+          className="w-full justify-center sm:w-auto"
+          onClick={() => onDownloadCsv('/reporting/professors.xlsx', 'liste_enseignants_pfe.xlsx')}
+        >
+          <Download className="h-3.5 w-3.5" /> Exporter (Excel)
+        </Button>
+      </div>
     ) : (
       <Button
         size="sm"
@@ -295,9 +316,12 @@ export const PeopleTab: React.FC<Props> = ({
                       <div className="font-semibold text-[#2C4B7C] leading-snug">{s.full_name}</div>
                       <div className="text-[11px] text-slate-500 break-all">{s.email}</div>
                     </div>
-                    <Badge variant={s.has_supervisor ? 'green' : 'amber'}>
-                      {s.has_supervisor ? 'Encadré' : 'En attente'}
-                    </Badge>
+                    <div className="flex flex-wrap justify-end gap-1 shrink-0">
+                      <Badge variant={s.has_supervisor ? 'green' : 'amber'}>
+                        {s.has_supervisor ? 'Encadré' : 'En attente'}
+                      </Badge>
+                      {s.is_active === false && <Badge variant="red">Désactivé</Badge>}
+                    </div>
                   </div>
                   <div className="grid grid-cols-2 gap-2 border-t border-slate-100 pt-2 text-[11px]">
                     <div>
@@ -313,6 +337,11 @@ export const PeopleTab: React.FC<Props> = ({
                       <span className="text-[#223247]">{s.specialization}</span>
                     </div>
                   </div>
+                  <div className="flex justify-end border-t border-slate-100 pt-2">
+                    <Button size="sm" variant="secondary" onClick={() => onEditStudent(s)}>
+                      <Pencil className="h-3 w-3" /> Modifier
+                    </Button>
+                  </div>
                 </div>
               ))
             )}
@@ -320,7 +349,7 @@ export const PeopleTab: React.FC<Props> = ({
 
           {/* Desktop Table View (>= md) */}
           <div className="hidden md:block overflow-x-auto">
-            <table className="w-full min-w-[640px] text-left text-xs">
+            <table className="w-full min-w-[680px] text-left text-xs">
               <thead>
                 <tr className="univ-table-head text-white">
                   <th className="p-2.5">Étudiant</th>
@@ -328,12 +357,13 @@ export const PeopleTab: React.FC<Props> = ({
                   <th className="p-2.5">Parcours</th>
                   <th className="p-2.5">Projets</th>
                   <th className="p-2.5">Encadrement</th>
+                  <th className="p-2.5 text-right">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
                 {pagedStudents.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="p-6 text-center text-slate-500">
+                    <td colSpan={6} className="p-6 text-center text-slate-500">
                       Aucun étudiant ne correspond aux critères de recherche.
                     </td>
                   </tr>
@@ -341,7 +371,10 @@ export const PeopleTab: React.FC<Props> = ({
                   pagedStudents.map((s) => (
                     <tr key={s.id} className="hover:bg-[#F8FAFC]">
                       <td className="p-2.5">
-                        <div className="font-semibold text-[#2C4B7C]">{s.full_name}</div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-semibold text-[#2C4B7C]">{s.full_name}</span>
+                          {s.is_active === false && <Badge variant="red">Désactivé</Badge>}
+                        </div>
                         <div className="text-[11px] text-slate-500">{s.email}</div>
                       </td>
                       <td className="p-2.5 font-mono">{s.student_number}</td>
@@ -351,6 +384,11 @@ export const PeopleTab: React.FC<Props> = ({
                         <Badge variant={s.has_supervisor ? 'green' : 'amber'}>
                           {s.has_supervisor ? 'Encadré' : 'En attente'}
                         </Badge>
+                      </td>
+                      <td className="p-2.5 text-right whitespace-nowrap">
+                        <Button size="sm" variant="secondary" onClick={() => onEditStudent(s)}>
+                          <Pencil className="h-3 w-3" /> Modifier
+                        </Button>
                       </td>
                     </tr>
                   ))
@@ -427,9 +465,14 @@ export const PeopleTab: React.FC<Props> = ({
                         <strong>{p.current_jury_count}/{p.maximum_jury_capacity}</strong>
                       </span>
                     </div>
-                    <Button size="sm" variant="secondary" onClick={() => onEditProfessorCapacity(p)}>
-                      <SlidersHorizontal className="h-3 w-3" /> Capacités
-                    </Button>
+                    <div className="flex items-center gap-1.5">
+                      <Button size="sm" variant="secondary" onClick={() => onEditProfessor(p)}>
+                        <Pencil className="h-3 w-3" /> Modifier
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={() => onEditProfessorCapacity(p)}>
+                        <SlidersHorizontal className="h-3 w-3" />
+                      </Button>
+                    </div>
                   </div>
                 </div>
               ))
@@ -484,10 +527,15 @@ export const PeopleTab: React.FC<Props> = ({
                           {!p.is_jury_eligible && <Badge variant="amber">Hors jury</Badge>}
                         </div>
                       </td>
-                      <td className="p-2.5 text-right">
-                        <Button size="sm" variant="secondary" onClick={() => onEditProfessorCapacity(p)}>
-                          <SlidersHorizontal className="h-3 w-3" /> Capacités
-                        </Button>
+                      <td className="p-2.5 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5">
+                          <Button size="sm" variant="secondary" onClick={() => onEditProfessor(p)}>
+                            <Pencil className="h-3 w-3" /> Modifier
+                          </Button>
+                          <Button size="sm" variant="ghost" onClick={() => onEditProfessorCapacity(p)} title="Capacités rapides">
+                            <SlidersHorizontal className="h-3 w-3" />
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   ))

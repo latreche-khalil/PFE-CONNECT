@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Download, FileText } from 'lucide-react';
+import { ChevronDown, ChevronUp, Download, FileText } from 'lucide-react';
 import { api } from '../api/client';
-import { Badge, Button, Card } from './ui';
+import { Button, Card } from './ui';
 
 export interface DepartmentDocItem {
   id: number;
@@ -37,9 +37,12 @@ export async function downloadDepartmentDoc(doc: DepartmentDocItem): Promise<voi
   window.URL.revokeObjectURL(url);
 }
 
-export const DepartmentDocumentsCard: React.FC = () => {
+export const DepartmentDocumentsCard: React.FC<{ defaultExpanded?: boolean }> = ({
+  defaultExpanded = false,
+}) => {
   const [docs, setDocs] = useState<DepartmentDocItem[]>([]);
   const [downloadingId, setDownloadingId] = useState<number | null>(null);
+  const [expanded, setExpanded] = useState(defaultExpanded);
 
   useEffect(() => {
     let active = true;
@@ -66,7 +69,31 @@ export const DepartmentDocumentsCard: React.FC = () => {
   };
 
   return (
-    <Card title={`Documents officiels & Modèles (${docs.length})`}>
+    <Card
+      title={`Documents officiels & Modèles (${docs.length})`}
+      actions={
+        <button
+          type="button"
+          onClick={() => setExpanded((v) => !v)}
+          className="inline-flex items-center gap-1 rounded-[5px] border border-[#D8DEE6] bg-[#F8FAFC] px-2.5 py-1 text-xs font-semibold text-[#2C4B7C] hover:bg-slate-100 transition-colors"
+        >
+          {expanded ? (
+            <>
+              Masquer <ChevronUp className="h-3.5 w-3.5" />
+            </>
+          ) : (
+            <>
+              Afficher ({docs.length}) <ChevronDown className="h-3.5 w-3.5" />
+            </>
+          )}
+        </button>
+      }
+    >
+      {!expanded ? (
+        <p className="text-xs text-slate-500">
+          Guides PFE, modèles de mémoire et documents officiels du département disponibles au téléchargement.
+        </p>
+      ) : (
       <div className="divide-y divide-slate-200">
         {docs.map((doc) => (
           <div
@@ -78,9 +105,9 @@ export const DepartmentDocumentsCard: React.FC = () => {
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="font-semibold text-[#2C4B7C]">{doc.title}</span>
-                  <Badge variant="navy">{doc.category_label}</Badge>
-                  <Badge variant="neutral">v{doc.version_number}</Badge>
-                  <span className="text-[11px] text-slate-500">{doc.academic_year}</span>
+                  <span className="text-[11px] text-slate-500">
+                    · {doc.category_label} · v{doc.version_number} ({doc.academic_year})
+                  </span>
                 </div>
                 <div className="mt-0.5 text-[11px] text-slate-500 truncate">
                   {doc.file_name} · {formatBytes(doc.file_size_bytes)}
@@ -99,6 +126,7 @@ export const DepartmentDocumentsCard: React.FC = () => {
           </div>
         ))}
       </div>
+      )}
     </Card>
   );
 };

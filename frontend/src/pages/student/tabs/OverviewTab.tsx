@@ -106,7 +106,7 @@ export const OverviewTab: React.FC<Props> = ({
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-[4px] border border-[#D8DEE6] bg-white px-4 py-3 text-xs">
           <div>
             <div className="font-semibold text-[#2C4B7C]">Espace collaboratif de mon projet PFE</div>
-            <div className="text-slate-600">{activeProject.title} — tâches Kanban, livrables PDF/ZIP et discussions</div>
+            <div className="text-slate-600">{activeProject.title} — étapes de suivi et livrables PDF/ZIP</div>
           </div>
           <Button size="sm" onClick={() => navigate(`/projects/${activeProject.id}`)}>
             <ExternalLink className="h-3.5 w-3.5" /> Ouvrir l&apos;espace projet

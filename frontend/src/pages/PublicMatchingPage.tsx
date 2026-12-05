@@ -24,6 +24,7 @@ import {
 import { api, extractErrorMessage } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { t } from '../i18n/fr';
+import { PublicHeader } from '../components/PublicHeader';
 import { buildTopicAuthQuery, mergePublicContext } from '../utils/publicContext';
 import {
   AlertBanner,
@@ -498,61 +499,8 @@ export const PublicMatchingPage: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-[#F4F7FA] text-[#223247] flex flex-col">
-      {/* Top Academic Portal Navbar */}
-      <header className="univ-header sticky top-0 z-30 text-white shadow-sm">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 lg:px-6">
-          <Link to="/" className="flex items-center gap-3 shrink-0">
-            <UniversityLogo size="md" variant="circle" />
-            <div>
-              <div className="text-sm font-bold tracking-wide text-white">{t.appName}</div>
-              <div className="hidden text-[11px] text-slate-300 sm:block">{t.departmentDefault}</div>
-            </div>
-          </Link>
-
-          <nav className="hidden items-center gap-5 text-[13px] md:flex" aria-label="Navigation publique">
-            <Link to="/" className="text-slate-100 hover:text-[#F5C518]">
-              Accueil
-            </Link>
-            <Link to="/catalog" className="text-slate-100 hover:text-[#F5C518]">
-              Sujets PFE
-            </Link>
-            <Link to="/matching" className="font-semibold text-[#F5C518]">
-              Matching IA
-            </Link>
-            <Link to="/faq" className="text-slate-100 hover:text-[#F5C518]">
-              Aide &amp; FAQ
-            </Link>
-          </nav>
-
-          <div className="flex items-center gap-2">
-            {user ? (
-              <Link
-                to={dashboardPath}
-                className="inline-flex items-center gap-1.5 rounded-[4px] bg-[#0D6EFD] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#0B5ED7]"
-              >
-                Mon espace ({t.roles[user.role]})
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            ) : (
-              <>
-                <Link
-                  to="/login"
-                  className="rounded-[4px] border border-white/30 bg-white/10 px-3 py-1.5 text-xs font-medium text-white hover:bg-white/20"
-                >
-                  Se connecter
-                </Link>
-                <Link
-                  to="/register"
-                  className="hidden sm:inline-flex items-center gap-1.5 rounded-[4px] bg-[#0D6EFD] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#0B5ED7]"
-                >
-                  <UserPlus className="h-3.5 w-3.5" />
-                  Créer un compte
-                </Link>
-              </>
-            )}
-          </div>
-        </div>
-      </header>
+      {/* Unified Academic Portal Navbar */}
+      <PublicHeader active="matching" />
 
       {/* Compact Focused Header Strip */}
       <section className="border-b border-[#D8DEE6] bg-white">

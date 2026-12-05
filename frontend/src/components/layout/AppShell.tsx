@@ -297,7 +297,7 @@ export const AppShell: React.FC<{
           aria-label="Navigation principale"
           className="hidden border-t border-white/10 bg-[#2E3F58] lg:block"
         >
-          <div className="mx-auto flex max-w-7xl flex-wrap xl:flex-nowrap items-center gap-0.5 xl:gap-1 px-4 lg:px-6">
+          <div className="mx-auto flex max-w-7xl flex-wrap xl:flex-nowrap items-center justify-center gap-0.5 xl:gap-1 px-4 lg:px-6">
             {navGroups && navGroups.length > 0
               ? navGroups.map((group, groupIdx) => {
                   const isSingle = group.items.length === 1;
@@ -573,17 +573,19 @@ export const AppShell: React.FC<{
         )}
       </header>
 
-      {/* Centered Official Page Title + Short Sky-Blue Underline Accent */}
-      <div className="mx-auto w-full max-w-7xl px-3 pt-4 pb-2 text-center sm:px-4 sm:pt-6 lg:px-6">
-        <h1 className="text-base font-bold uppercase tracking-wide text-[#374A67] sm:text-xl">
-          {pageTitle}
-        </h1>
-        {pageSubtitle && <p className="mt-1 text-xs text-slate-500">{pageSubtitle}</p>}
-        <div className="mx-auto mt-2 h-[2.5px] w-12 rounded-full bg-[#2BA6E0]" />
+      {/* Compact Centered Official Page Title */}
+      <div className="mx-auto w-full max-w-7xl px-3 pt-2.5 pb-1 text-center sm:px-4 sm:pt-3.5 lg:px-6">
+        <div className="flex flex-wrap items-baseline justify-center gap-x-2.5 gap-y-0.5">
+          <h1 className="text-sm font-bold uppercase tracking-wide text-[#374A67] sm:text-base">
+            {pageTitle}
+          </h1>
+          {pageSubtitle && <p className="text-[11px] text-slate-500">· {pageSubtitle}</p>}
+        </div>
+        <div className="mx-auto mt-1.5 h-[2px] w-10 rounded-full bg-[#2BA6E0]" />
       </div>
 
       {/* Main Content */}
-      <main className="mx-auto w-full max-w-7xl flex-1 px-3 pb-10 pt-3 sm:px-4 sm:pb-12 sm:pt-4 lg:px-6">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-3 pb-8 pt-2.5 sm:px-4 sm:pb-10 sm:pt-3 lg:px-6">
         <div className="space-y-4 sm:space-y-5">{children}</div>
       </main>
 

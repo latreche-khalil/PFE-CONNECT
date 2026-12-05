@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime, timezone
+import re
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -86,11 +87,80 @@ class AdminProjectCreateRequest(BaseModel):
 
 
 class MilestoneUpdateRequest(BaseModel):
-    status: MilestoneStatus
+    status: Optional[MilestoneStatus] = None
     progress_pct: Optional[int] = Field(default=None, ge=0, le=100)
     deliverable_link: Optional[str] = Field(default=None, max_length=300)
     student_note: Optional[str] = None
     professor_feedback: Optional[str] = None
+    title: Optional[str] = Field(default=None, min_length=2, max_length=160)
+    description: Optional[str] = Field(default=None, max_length=600)
+    due_date: Optional[date] = None
+
+
+class MilestoneCreateRequest(BaseModel):
+    title: str = Field(min_length=2, max_length=160)
+    description: str = Field(default="", max_length=600)
+    due_date: Optional[date] = None
+    insert_at: Optional[int] = Field(default=None, ge=1)
+
+
+class MilestoneReorderRequest(BaseModel):
+    milestone_ids: List[int] = Field(min_length=1)
+
+
+def _strip_stage_prefix(title: str) -> str:
+    return re.sub(r"^\s*\d+\.\s+", "", (title or "").strip()).strip()
+
+
+def _normalize_stage_order(db: Session, milestones: List[ProjectMilestone]) -> None:
+    """Safely normalize order_index 1..N and keep any leading 'N. ' numbering in sync."""
+    for idx, m in enumerate(milestones, start=1):
+        m.order_index = 1000 + idx
+    db.flush()
+    for idx, m in enumerate(milestones, start=1):
+        m.order_index = idx
+        if re.match(r"^\s*\d+\.\s+", m.title or ""):
+            m.title = f"{idx}. {_strip_stage_prefix(m.title)}"
+    db.flush()
+
+
+def _notify_project_students(db: Session, proj: Project, title: str, message: str) -> None:
+    notify_uids = [proj.student.user_id] if proj.student else []
+    if proj.team_id is not None:
+        t_members = (
+            db.query(TeamMember)
+            .options(joinedload(TeamMember.student))
+            .filter(TeamMember.team_id == proj.team_id)
+            .all()
+        )
+        for tm in t_members:
+            if tm.student and tm.student.user_id not in notify_uids:
+                notify_uids.append(tm.student.user_id)
+    for uid in notify_uids:
+        db.add(Notification(user_id=uid, title=title, message=message))
+
+
+def _require_project_supervisor(db: Session, current_user: User, project_id: int) -> Project:
+    if current_user.role != UserRole.PROFESSOR.value:
+        raise HTTPException(
+            status_code=403,
+            detail="Seul l'encadrant du projet peut personnaliser les étapes du suivi.",
+        )
+    proj = (
+        db.query(Project)
+        .options(joinedload(Project.milestones), joinedload(Project.student))
+        .filter(Project.id == project_id)
+        .first()
+    )
+    if not proj:
+        raise HTTPException(status_code=404, detail="Projet introuvable.")
+    prof = db.query(Professor).filter(Professor.user_id == current_user.id).first()
+    if not prof or proj.supervisor_id != prof.id:
+        raise HTTPException(
+            status_code=403,
+            detail="Seul l'encadrant assigné à ce projet peut modifier ses étapes.",
+        )
+    return proj
 
 
 def _serialize_project(p: Project) -> dict:
@@ -674,12 +744,16 @@ def update_milestone(
         student = db.query(Student).filter(Student.user_id == current_user.id).first()
         if not student or not student_can_access_project(db, student.id, proj):
             raise HTTPException(status_code=403, detail="Accès refusé.")
-        if payload.status not in (MilestoneStatus.NOT_STARTED, MilestoneStatus.IN_PROGRESS, MilestoneStatus.SUBMITTED):
+        if payload.status is None or payload.status not in (
+            MilestoneStatus.NOT_STARTED,
+            MilestoneStatus.IN_PROGRESS,
+            MilestoneStatus.SUBMITTED,
+        ):
             raise HTTPException(status_code=400, detail="Un étudiant peut uniquement passer un jalon en cours ou soumis.")
-        if payload.progress_pct is not None:
+        if payload.progress_pct is not None or payload.title is not None or payload.description is not None or payload.due_date is not None:
             raise HTTPException(
                 status_code=403,
-                detail="Seul l'encadrant est autorisé à définir le pourcentage d'avancement d'une étape du mémoire.",
+                detail="Seul l'encadrant est autorisé à modifier les étapes ou le pourcentage d'avancement.",
             )
         milestone.status = payload.status.value
         if payload.deliverable_link is not None:
@@ -691,41 +765,69 @@ def update_milestone(
     elif current_user.role == UserRole.PROFESSOR.value:
         prof = db.query(Professor).filter(Professor.user_id == current_user.id).first()
         if not prof or proj.supervisor_id != prof.id:
-            raise HTTPException(status_code=403, detail="Seul l'encadrant peut évaluer ce jalon.")
-        milestone.status = payload.status.value
+            raise HTTPException(status_code=403, detail="Seul l'encadrant peut évaluer ou modifier ce jalon.")
+
+        structural_changes: dict = {}
+        if payload.title is not None:
+            new_title = payload.title.strip()
+            if new_title and new_title != milestone.title:
+                structural_changes["old_title"] = milestone.title
+                structural_changes["new_title"] = new_title
+                milestone.title = new_title
+        if payload.description is not None:
+            new_desc = payload.description.strip()
+            if new_desc != (milestone.description or ""):
+                structural_changes["description_updated"] = True
+                milestone.description = new_desc
+        if payload.due_date is not None and payload.due_date != milestone.due_date:
+            structural_changes["old_due_date"] = milestone.due_date.isoformat() if milestone.due_date else None
+            structural_changes["new_due_date"] = payload.due_date.isoformat()
+            milestone.due_date = payload.due_date
+
+        progress_changed = False
+        if payload.status is not None:
+            milestone.status = payload.status.value
+            progress_changed = True
         if payload.progress_pct is not None:
             milestone.progress_pct = payload.progress_pct
+            progress_changed = True
         elif payload.status == MilestoneStatus.APPROVED:
             milestone.progress_pct = 100
         elif payload.status == MilestoneStatus.REVISION_REQUESTED and milestone.progress_pct >= 100:
             milestone.progress_pct = 75
         if payload.professor_feedback is not None:
             milestone.professor_feedback = payload.professor_feedback
-        milestone.reviewed_at = datetime.now(timezone.utc)
+            progress_changed = True
+        if progress_changed:
+            milestone.reviewed_at = datetime.now(timezone.utc)
 
-        # Notify the student owner AND every accepted member of the team/group
-        notify_uids = [proj.student.user_id] if proj.student else []
-        if proj.team_id is not None:
-            t_members = (
-                db.query(TeamMember)
-                .options(joinedload(TeamMember.student))
-                .filter(TeamMember.team_id == proj.team_id)
-                .all()
-            )
-            for tm in t_members:
-                if tm.student and tm.student.user_id not in notify_uids:
-                    notify_uids.append(tm.student.user_id)
-        fb_note = f" — Remarque : {milestone.professor_feedback}" if milestone.professor_feedback else ""
-        for uid in notify_uids:
+        if structural_changes:
             db.add(
-                Notification(
-                    user_id=uid,
-                    title=f"Avancement mis à jour ({milestone.progress_pct}%)",
-                    message=(
-                        f"{current_user.full_name} a mis à jour « {milestone.title} » : "
-                        f"{milestone.progress_pct}% ({milestone.status}){fb_note}"
-                    ),
+                AuditLog(
+                    user_id=current_user.id,
+                    action="MILESTONE_CUSTOMIZED",
+                    entity_type="Project",
+                    entity_id=proj.id,
+                    details={
+                        "project_title": proj.title,
+                        "milestone_id": milestone.id,
+                        "order_index": milestone.order_index,
+                        "title": milestone.title,
+                        **structural_changes,
+                    },
                 )
+            )
+
+        if progress_changed:
+            fb_note = f" — Remarque : {milestone.professor_feedback}" if milestone.professor_feedback else ""
+            _notify_project_students(
+                db,
+                proj,
+                title=f"Avancement mis à jour ({milestone.progress_pct}%)",
+                message=(
+                    f"{current_user.full_name} a mis à jour « {milestone.title} » : "
+                    f"{milestone.progress_pct}% ({milestone.status}){fb_note}"
+                ),
             )
     else:
         raise HTTPException(
@@ -736,7 +838,166 @@ def update_milestone(
     db.commit()
     return {
         "id": milestone.id,
+        "order_index": milestone.order_index,
+        "title": milestone.title,
+        "description": milestone.description,
+        "due_date": milestone.due_date.isoformat() if milestone.due_date else None,
         "status": milestone.status,
         "progress_pct": milestone.progress_pct,
         "deliverable_link": milestone.deliverable_link,
     }
+
+
+@router.post("/{project_id}/milestones", status_code=201)
+def create_project_milestone(
+    project_id: int,
+    payload: MilestoneCreateRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict:
+    """Allow the assigned supervisor to add a custom stage (visible to Administration via AuditLog)."""
+    proj = _require_project_supervisor(db, current_user, project_id)
+    ordered = sorted(proj.milestones, key=lambda x: x.order_index)
+    insert_idx = (
+        max(0, min(len(ordered), payload.insert_at - 1))
+        if payload.insert_at is not None
+        else len(ordered)
+    )
+    clean_title = _strip_stage_prefix(payload.title)
+    new_ms = ProjectMilestone(
+        project_id=proj.id,
+        order_index=len(ordered) + 1001,
+        title=f"{insert_idx + 1}. {clean_title}",
+        description=payload.description.strip(),
+        due_date=payload.due_date,
+        status=MilestoneStatus.NOT_STARTED.value,
+        progress_pct=0,
+    )
+    db.add(new_ms)
+    db.flush()
+    ordered.insert(insert_idx, new_ms)
+    _normalize_stage_order(db, ordered)
+
+    db.add(
+        AuditLog(
+            user_id=current_user.id,
+            action="MILESTONE_ADDED",
+            entity_type="Project",
+            entity_id=proj.id,
+            details={
+                "project_title": proj.title,
+                "milestone_id": new_ms.id,
+                "title": new_ms.title,
+                "order_index": new_ms.order_index,
+                "due_date": new_ms.due_date.isoformat() if new_ms.due_date else None,
+            },
+        )
+    )
+    _notify_project_students(
+        db,
+        proj,
+        title="Nouvelle étape ajoutée au suivi PFE",
+        message=f"{current_user.full_name} a ajouté l'étape « {new_ms.title} » à votre projet.",
+    )
+    db.commit()
+    return {
+        "id": new_ms.id,
+        "order_index": new_ms.order_index,
+        "title": new_ms.title,
+        "description": new_ms.description,
+        "due_date": new_ms.due_date.isoformat() if new_ms.due_date else None,
+        "status": new_ms.status,
+        "progress_pct": new_ms.progress_pct,
+    }
+
+
+@router.post("/{project_id}/milestones/reorder")
+def reorder_project_milestones(
+    project_id: int,
+    payload: MilestoneReorderRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict:
+    """Allow the assigned supervisor to reorder project stages (move earlier/later), audited for Administration."""
+    proj = _require_project_supervisor(db, current_user, project_id)
+    ordered_before = sorted(proj.milestones, key=lambda x: x.order_index)
+    by_id = {m.id: m for m in ordered_before}
+
+    if len(payload.milestone_ids) != len(by_id) or set(payload.milestone_ids) != set(by_id.keys()):
+        raise HTTPException(
+            status_code=400,
+            detail="La liste des étapes à réordonner doit contenir exactement toutes les étapes du projet.",
+        )
+
+    before_titles = [m.title for m in ordered_before]
+    ordered_after = [by_id[mid] for mid in payload.milestone_ids]
+    _normalize_stage_order(db, ordered_after)
+    after_titles = [m.title for m in ordered_after]
+
+    db.add(
+        AuditLog(
+            user_id=current_user.id,
+            action="MILESTONE_REORDERED",
+            entity_type="Project",
+            entity_id=proj.id,
+            details={
+                "project_title": proj.title,
+                "before": before_titles,
+                "after": after_titles,
+            },
+        )
+    )
+    db.commit()
+    return {
+        "project_id": proj.id,
+        "milestones": [{"id": m.id, "order_index": m.order_index, "title": m.title} for m in ordered_after],
+    }
+
+
+@router.delete("/{project_id}/milestones/{milestone_id}")
+def delete_project_milestone(
+    project_id: int,
+    milestone_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict:
+    """Allow the assigned supervisor to delete a stage (min 1 kept), audited for Administration."""
+    proj = _require_project_supervisor(db, current_user, project_id)
+    ordered = sorted(proj.milestones, key=lambda x: x.order_index)
+    if len(ordered) <= 1:
+        raise HTTPException(
+            status_code=400,
+            detail="Un projet doit conserver au moins une étape de suivi.",
+        )
+    target = next((m for m in ordered if m.id == milestone_id), None)
+    if not target:
+        raise HTTPException(status_code=404, detail="Étape introuvable.")
+
+    deleted_title = target.title
+    deleted_order = target.order_index
+    remaining = [m for m in ordered if m.id != milestone_id]
+    db.delete(target)
+    db.flush()
+    _normalize_stage_order(db, remaining)
+
+    db.add(
+        AuditLog(
+            user_id=current_user.id,
+            action="MILESTONE_DELETED",
+            entity_type="Project",
+            entity_id=proj.id,
+            details={
+                "project_title": proj.title,
+                "deleted_title": deleted_title,
+                "deleted_order": deleted_order,
+            },
+        )
+    )
+    _notify_project_students(
+        db,
+        proj,
+        title="Étape retirée du suivi PFE",
+        message=f"{current_user.full_name} a retiré l'étape « {deleted_title} » du suivi du projet.",
+    )
+    db.commit()
+    return {"deleted": True, "remaining_count": len(remaining)}

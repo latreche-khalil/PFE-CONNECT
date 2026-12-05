@@ -544,26 +544,6 @@ def test_unified_project_workspace_rbac_documents_tasks_comments_and_defense(tes
     )
     assert d2.status_code == 201 and d2.json()["version_number"] == 2
 
-    t_resp = client.post(
-        f"/api/v1/projects/{proj_id}/tasks",
-        headers=owner_headers,
-        json={"title": "Finaliser benchmarks", "assignee_name": "Étudiant"},
-    )
-    assert t_resp.status_code == 201
-    t_upd = client.patch(
-        f"/api/v1/projects/{proj_id}/tasks/{t_resp.json()['id']}",
-        headers=owner_headers,
-        json={"status": "DONE"},
-    )
-    assert t_upd.status_code == 200 and t_upd.json()["status"] == "DONE"
-
-    c_resp = client.post(
-        f"/api/v1/projects/{proj_id}/comments",
-        headers=owner_headers,
-        json={"content": "Nous avons déposé la v2 du cahier des charges."},
-    )
-    assert c_resp.status_code == 201
-
     # 3. Supervisor opens SAME workspace -> sees SUPERVISOR role & reviews v2 document
     ws_sup = client.get(f"/api/v1/projects/{proj_id}/workspace", headers=sup_headers)
     assert ws_sup.status_code == 200
@@ -593,36 +573,16 @@ def test_unified_project_workspace_rbac_documents_tasks_comments_and_defense(tes
     assert body["lifecycle"]["current_key"] == "DEFENSE_SCHEDULED"
     assert body["defense_schedule"]["room_name"] == first_def["room_name"]
     assert len(body["documents"]) == 2
-    assert len(body["tasks"]) == 1
-    assert len(body["comments"]) == 1
 
-    # 6. Admin sees ADMIN role in read-only pedagogical mode (cannot create tasks, review docs, or post comments)
+    # 6. Admin sees ADMIN role in read-only pedagogical mode (cannot review docs or milestones)
     ws_admin = client.get(f"/api/v1/projects/{proj_id}/workspace", headers=admin_headers)
     assert ws_admin.status_code == 200
     admin_perms = ws_admin.json()["permissions"]
     assert ws_admin.json()["viewer_role_in_project"] == "ADMIN"
-    assert admin_perms["can_manage_tasks"] is False
     assert admin_perms["can_review_documents"] is False
     assert admin_perms["can_review_milestones"] is False
-    assert admin_perms["can_comment"] is False
     assert admin_perms["can_toggle_defense_eligible"] is True
 
-    assert (
-        client.post(
-            f"/api/v1/projects/{proj_id}/tasks",
-            headers=admin_headers,
-            json={"title": "Tâche interdite admin"},
-        ).status_code
-        == 403
-    )
-    assert (
-        client.post(
-            f"/api/v1/projects/{proj_id}/comments",
-            headers=admin_headers,
-            json={"content": "Commentaire interdit admin"},
-        ).status_code
-        == 403
-    )
     assert (
         client.patch(
             f"/api/v1/projects/{proj_id}/documents/{d2.json()['id']}/review",

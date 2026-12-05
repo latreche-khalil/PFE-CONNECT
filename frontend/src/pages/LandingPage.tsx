@@ -9,17 +9,17 @@ import {
   FolderKanban,
   GraduationCap,
   HelpCircle,
-  Lock,
   ShieldCheck,
   Sparkles,
-  UserPlus,
   Users,
   Zap,
 } from 'lucide-react';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
-import { UniversityLogo } from '../components/ui';
+import { PublicHeader } from '../components/PublicHeader';
+import { Badge, Card, UniversityLogo } from '../components/ui';
 import { t } from '../i18n/fr';
+import { PublicCatalogTopic } from '../types';
 
 const QUICK_TEST_PROFILES = [
   { id: 'ia', label: 'IA & Deep Learning', skills: 'Deep Learning · Computer Vision · RAG & LLM' },
@@ -35,6 +35,7 @@ export const LandingPage: React.FC = () => {
     open_topics_count: number;
     supervisors_count: number;
     domains_count: number;
+    sample_topics: PublicCatalogTopic[];
   } | null>(null);
 
   useEffect(() => {
@@ -47,6 +48,7 @@ export const LandingPage: React.FC = () => {
           open_topics_count: Number(res.data.open_topics_count ?? 0),
           supervisors_count: Number(res.data.supervisors_count ?? 0),
           domains_count: Number(res.data.domains_count ?? 0),
+          sample_topics: Array.isArray(res.data.sample_topics) ? res.data.sample_topics : [],
         });
       })
       .catch(() => {});
@@ -65,360 +67,360 @@ export const LandingPage: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-[#F4F7FA] text-[#223247] flex flex-col">
-      {/* Unified Institutional Top Bar (#374A67) — identical to PublicMatchingPage, PublicExplorePage & AppShell */}
-      <header className="univ-header sticky top-0 z-30 text-white shadow-sm">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 lg:px-6">
-          <Link to="/" className="flex items-center gap-3 shrink-0">
-            <UniversityLogo size="md" variant="circle" />
-            <div>
-              <div className="text-sm font-bold tracking-wide text-white leading-tight">
-                {t.appName}
-              </div>
-              <div className="hidden text-[11px] text-slate-300 sm:block">
-                {t.departmentDefault}
-              </div>
-            </div>
-          </Link>
+      <PublicHeader active="home" />
 
-          <nav className="hidden items-center gap-5 text-[13px] md:flex" aria-label="Navigation principale">
-            <Link to="/" className="font-semibold text-[#F5C518]">
-              Accueil
-            </Link>
-            <Link to="/catalog" className="text-slate-100 hover:text-[#F5C518]">
-              Sujets PFE
-            </Link>
-            <Link to="/matching" className="text-slate-100 hover:text-[#F5C518]">
-              Matching IA
-            </Link>
-            <Link to="/faq" className="text-slate-100 hover:text-[#F5C518]">
-              Aide &amp; FAQ
-            </Link>
-          </nav>
-
-          <div className="flex items-center gap-2">
-            {user ? (
-              <Link
-                to={dashboardPath}
-                className="inline-flex items-center gap-1.5 rounded-[4px] bg-[#0D6EFD] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#0B5ED7]"
-              >
-                Mon espace ({t.roles[user.role]})
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            ) : (
-              <>
-                <Link
-                  to="/login"
-                  className="rounded-[4px] border border-white/30 bg-white/10 px-3 py-1.5 text-xs font-medium text-white hover:bg-white/20"
-                >
-                  Se connecter
-                </Link>
-                <Link
-                  to="/register"
-                  className="hidden sm:inline-flex items-center gap-1.5 rounded-[4px] bg-[#0D6EFD] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#0B5ED7]"
-                >
-                  <UserPlus className="h-3.5 w-3.5" />
-                  Créer un compte
-                </Link>
-              </>
-            )}
-          </div>
-        </div>
-
-        {/* Mobile quick nav bar so navigation stays effortless on small screens */}
-        <div className="flex items-center justify-center gap-5 border-t border-white/10 bg-[#2E3F59] px-4 py-1.5 text-xs md:hidden">
-          <Link to="/catalog" className="text-slate-100 hover:text-[#F5C518]">
-            Sujets PFE
-          </Link>
-          <Link to="/matching" className="text-slate-100 hover:text-[#F5C518]">
-            Matching IA
-          </Link>
-          <Link to="/faq" className="text-slate-100 hover:text-[#F5C518]">
-            Aide &amp; FAQ
-          </Link>
-        </div>
-      </header>
-
-      {/* Hero Section — Clean, Institutional, Immediately Actionable */}
+      {/* Hero Section — Unified with Authenticated Portal Design System */}
       <section className="border-b border-[#D8DEE6] bg-white">
-        <div className="mx-auto max-w-6xl px-4 py-10 lg:px-6 lg:py-14">
-          <div className="grid gap-8 lg:grid-cols-12 lg:items-center">
-            {/* Left Column: Value Proposition + Direct Actions + Live KPIs */}
+        <div className="mx-auto max-w-6xl px-4 py-8 lg:px-6 lg:py-11">
+          <div className="grid gap-7 lg:grid-cols-12 lg:items-center">
+            {/* Left Column: Title + Actions + Dashboard-style KPI Cards */}
             <div className="lg:col-span-7">
-              <span className="univ-pill mb-3">
-                Portail Universitaire Officiel · Accès Public &amp; Espaces PFE
-              </span>
-              <h1 className="mt-1 text-3xl font-bold tracking-tight text-[#374A67] sm:text-4xl">
+              <div className="mb-3 flex flex-wrap items-center gap-2">
+                <Badge variant="teal">Portail Universitaire Officiel · PFE</Badge>
+                <Badge variant="green" className="gap-1.5">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
+                  Campagne 2025/2026 · Choix ouverts
+                </Badge>
+              </div>
+              <h1 className="mt-1 text-2xl font-bold tracking-tight text-[#2C4B7C] sm:text-3xl lg:text-[34px] lg:leading-tight">
                 Gérez vos projets de fin d&apos;études{' '}
                 <span className="text-[#0D6EFD]">de A à Z</span>
               </h1>
               <div className="mt-3 h-[3px] w-14 rounded-full bg-[#2BA6E0]" />
-              <p className="mt-4 max-w-xl text-sm leading-relaxed text-slate-600 sm:text-base">
+              <p className="mt-3.5 max-w-xl text-sm font-normal leading-relaxed text-slate-700 sm:text-[15px]">
                 Trouvez votre sujet PFE grâce au matching IA sans créer de compte, constituez
                 votre équipe, suivez l&apos;encadrement et consultez votre planning de soutenance
                 dans un seul portail académique.
               </p>
 
-              <div className="mt-6 flex flex-wrap items-center gap-3">
+              <div className="mt-6 flex flex-wrap items-center gap-2.5">
                 <Link
                   to="/matching"
-                  className="inline-flex items-center gap-2 rounded-[5px] bg-[#0D6EFD] px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#0B5ED7]"
+                  className="inline-flex items-center gap-2 rounded-[5px] bg-[#0D6EFD] px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-[#0B5ED7]"
                 >
                   <Sparkles className="h-4 w-4" />
                   Matching IA (sans compte)
                 </Link>
                 <Link
                   to="/catalog"
-                  className="inline-flex items-center gap-2 rounded-[5px] border border-[#2C4B7C]/40 bg-white px-5 py-2.5 text-sm font-semibold text-[#2C4B7C] hover:bg-[#F0F4F8]"
+                  className="inline-flex items-center gap-2 rounded-[5px] border border-[#B8C4D4] bg-white px-4 py-2 text-sm font-medium text-[#374A67] transition-colors hover:bg-[#F0F4F8]"
                 >
                   <Compass className="h-4 w-4" />
                   Explorer les sujets
                 </Link>
               </div>
 
-              {/* Compact Live Stats Strip */}
-              <div className="mt-7 grid grid-cols-3 gap-3 max-w-md">
-                <div className="rounded-[5px] border border-[#D8DEE6] bg-[#F8FAFC] px-3.5 py-2.5">
-                  <div className="text-xl font-extrabold text-[#2C4B7C]">
-                    {overviewStats ? overviewStats.open_topics_count : '—'}
-                  </div>
-                  <div className="text-[11px] font-medium text-slate-500">Sujets ouverts</div>
-                </div>
-                <div className="rounded-[5px] border border-[#D8DEE6] bg-[#F8FAFC] px-3.5 py-2.5">
-                  <div className="text-xl font-extrabold text-[#2C4B7C]">
-                    {overviewStats ? overviewStats.supervisors_count : '—'}
-                  </div>
-                  <div className="text-[11px] font-medium text-slate-500">Enseignants</div>
-                </div>
-                <div className="rounded-[5px] border border-[#D8DEE6] bg-[#F8FAFC] px-3.5 py-2.5">
-                  <div className="text-xl font-extrabold text-[#2C4B7C]">
-                    {overviewStats ? overviewStats.domains_count : '—'}
-                  </div>
-                  <div className="text-[11px] font-medium text-slate-500">Domaines</div>
-                </div>
+              {/* Dashboard-consistent KPI Cards */}
+              <div className="mt-6 grid max-w-lg grid-cols-3 gap-3">
+                <Link to="/catalog" className="group block">
+                  <Card className="transition-all duration-200 group-hover:border-[#374A67]/45 group-hover:bg-[#F3F6FA] group-hover:shadow-[0_6px_18px_-8px_rgba(55,74,103,0.18)]">
+                    <div className="text-[11px] font-bold uppercase tracking-wide text-[#374A67]">
+                      Sujets ouverts
+                    </div>
+                    <div className="mt-1.5 flex items-center justify-between">
+                      <span className="text-2xl font-bold text-[#2C4B7C]">
+                        {overviewStats ? overviewStats.open_topics_count : '—'}
+                      </span>
+                      <ArrowRight className="h-4 w-4 text-[#374A67] transition-transform group-hover:translate-x-0.5" />
+                    </div>
+                  </Card>
+                </Link>
+                <Link to="/catalog" className="group block">
+                  <Card className="transition-all duration-200 group-hover:border-[#374A67]/45 group-hover:bg-[#F3F6FA] group-hover:shadow-[0_6px_18px_-8px_rgba(55,74,103,0.18)]">
+                    <div className="text-[11px] font-bold uppercase tracking-wide text-[#374A67]">
+                      Enseignants
+                    </div>
+                    <div className="mt-1.5 text-2xl font-bold text-[#2C4B7C]">
+                      {overviewStats ? overviewStats.supervisors_count : '—'}
+                    </div>
+                  </Card>
+                </Link>
+                <Link to="/matching" className="group block">
+                  <Card className="transition-all duration-200 group-hover:border-[#374A67]/45 group-hover:bg-[#F3F6FA] group-hover:shadow-[0_6px_18px_-8px_rgba(55,74,103,0.18)]">
+                    <div className="text-[11px] font-bold uppercase tracking-wide text-[#374A67]">
+                      Domaines
+                    </div>
+                    <div className="mt-1.5 text-2xl font-bold text-[#0D6EFD]">
+                      {overviewStats ? overviewStats.domains_count : '—'}
+                    </div>
+                  </Card>
+                </Link>
               </div>
             </div>
 
-            {/* Right Column: Interactive 1-Click Matching Demo Card */}
+            {/* Right Column: Official Portal Card for 1-Click Matching Demo */}
             <div className="lg:col-span-5">
-              <div className="rounded-[5px] border border-[#D8DEE6] border-t-4 border-t-[#0D6EFD] bg-white p-5 shadow-sm sm:p-6">
-                <div className="flex items-center justify-between gap-2 mb-3">
-                  <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
-                    <Zap className="h-3 w-3" /> Tester en 1 clic
+              <Card
+                className="transition-all duration-200 hover:border-[#374A67]/40 hover:shadow-[0_6px_18px_-8px_rgba(55,74,103,0.16)]"
+                title={
+                  <span className="inline-flex items-center gap-1.5 text-[15px] text-[#1E3350]">
+                    <Zap className="h-4 w-4 text-[#374A67]" />
+                    Découverte &amp; Matching IA
                   </span>
-                  <span className="text-[11px] font-semibold text-[#2BA6E0]">Sans compte</span>
-                </div>
-
-                <h2 className="text-base font-bold text-[#2C4B7C]">
-                  Découverte &amp; Matching Intelligent
-                </h2>
-                <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                  Cliquez sur un profil type pour voir immédiatement les sujets recommandés par
-                  l&apos;IA :
-                </p>
-
-                <div className="mt-3.5 space-y-2">
+                }
+                subtitle="Testez en 1 clic avec un profil type"
+                actions={<Badge variant="green">Sans compte</Badge>}
+              >
+                <div className="space-y-2">
                   {QUICK_TEST_PROFILES.map((preset) => (
                     <button
                       key={preset.id}
                       type="button"
                       onClick={() => navigate(`/matching?preset=${preset.id}`)}
-                      className="group flex w-full items-center justify-between rounded-[4px] border border-[#D8DEE6] bg-[#F8FAFC] px-3 py-2 text-left hover:border-[#0D6EFD] hover:bg-[#EFF6FF]"
+                      className="group flex w-full items-center justify-between rounded-[5px] border border-[#D8DEE6] bg-[#F8FAFC] px-3 py-2.5 text-left transition-all duration-200 hover:border-[#374A67]/45 hover:bg-[#EEF3F8]"
                     >
-                      <div>
-                        <div className="text-xs font-bold text-[#2C4B7C] group-hover:text-[#0D6EFD]">
+                      <div className="min-w-0">
+                        <div className="text-[13px] font-bold text-[#2C4B7C] group-hover:text-[#24344D]">
                           {preset.label}
                         </div>
-                        <div className="text-[10px] text-slate-500">{preset.skills}</div>
+                        <div className="truncate text-xs font-medium text-slate-700">{preset.skills}</div>
                       </div>
-                      <ArrowRight className="h-3.5 w-3.5 text-slate-400 group-hover:text-[#0D6EFD] group-hover:translate-x-0.5 transition-transform" />
+                      <ArrowRight className="h-4 w-4 shrink-0 text-[#374A67] transition-transform group-hover:translate-x-0.5" />
                     </button>
                   ))}
                 </div>
 
-                <div className="mt-4 rounded-[4px] border border-[#BFDBFE] bg-[#EFF6FF]/70 px-3 py-2.5 text-[11px] text-[#1E3A5F]">
-                  <div className="flex items-start gap-2">
-                    <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0D6EFD]" />
-                    <span>
-                      Pour un matching personnalisé selon <strong>votre spécialité et vos centres d&apos;intérêt</strong>,{' '}
-                      <Link to="/login" className="font-bold text-[#0D6EFD] hover:underline">
-                        connectez-vous
-                      </Link>{' '}
-                      ou{' '}
-                      <Link to="/register" className="font-bold text-[#0D6EFD] hover:underline">
-                        créez un compte
-                      </Link>
-                      .
-                    </span>
-                  </div>
+                <div className="mt-3.5 flex items-center gap-2 border-t border-slate-200/80 pt-3 text-xs font-medium text-slate-700">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                  <span>Scores IA explicables · Multilingue FR / EN / AR</span>
                 </div>
-
-                <div className="mt-3 flex items-center gap-2 text-[11px] text-slate-500">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                  <span>Scores IA explicables · FR / EN / AR</span>
-                </div>
-              </div>
+              </Card>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Main Content Area on #F4F7FA Canvas — Short, Scannable & Role-Oriented */}
-      <main className="mx-auto w-full max-w-6xl flex-1 space-y-8 px-4 py-8 lg:px-6">
-        {/* Section 1: Quick Access by Role */}
+      {/* Main Content Area — Same #F4F7FA Canvas & Card System as Authenticated Dashboards */}
+      <main className="mx-auto w-full max-w-6xl flex-1 space-y-6 px-4 py-7 lg:px-6">
+        {/* Section 1: Live Sample Topics inside Official Portal Card */}
+        {overviewStats && overviewStats.sample_topics.length > 0 && (
+          <Card
+            className="transition-all duration-200 hover:border-[#374A67]/40 hover:shadow-[0_6px_18px_-8px_rgba(55,74,103,0.16)]"
+            title={<span className="text-[15px] text-[#1E3350]">Aperçu des sujets PFE ouverts</span>}
+            subtitle="Sélection en direct du catalogue officiel du département"
+            actions={
+              <Link
+                to="/catalog"
+                className="inline-flex items-center gap-1 rounded-[5px] border border-[#B8C4D4] bg-white px-3 py-1.5 text-xs font-medium text-[#374A67] transition-colors hover:bg-[#F0F4F8]"
+              >
+                Voir tout le catalogue ({overviewStats.open_topics_count})
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            }
+          >
+            <div className="grid gap-4 md:grid-cols-3">
+              {overviewStats.sample_topics.slice(0, 3).map((tp, idx) => (
+                <Link
+                  key={tp.code || `${tp.title}-${idx}`}
+                  to="/catalog"
+                  className="group flex flex-col justify-between rounded-[6px] border border-[#D8DEE6] bg-[#F8FAFC]/60 p-4 transition-all duration-200 hover:border-[#374A67]/45 hover:bg-[#F3F6FA] hover:shadow-[0_6px_18px_-8px_rgba(55,74,103,0.18)]"
+                >
+                  <div>
+                    <div className="mb-2.5 flex flex-wrap items-center justify-between gap-1.5">
+                      <Badge variant="teal">{tp.domain}</Badge>
+                      {tp.code && (
+                        <span className="font-mono text-[11px] font-semibold text-slate-600">
+                          {tp.code}
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="text-sm font-bold leading-snug text-[#1E3350] line-clamp-2 transition-colors group-hover:text-[#374A67]">
+                      {tp.title}
+                    </h3>
+                    {tp.supervisor_name && (
+                      <div className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-[#374A67]">
+                        <GraduationCap className="h-3.5 w-3.5 shrink-0 text-[#374A67]" />
+                        <span className="truncate">{tp.supervisor_name}</span>
+                      </div>
+                    )}
+                    <p className="mt-2 text-[13px] leading-relaxed text-slate-700 line-clamp-2">
+                      {tp.description}
+                    </p>
+                  </div>
+
+                  <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/70 pt-2.5">
+                    <div className="flex flex-wrap gap-1">
+                      {(tp.required_skills || []).slice(0, 3).map((sk) => (
+                        <Badge key={sk} variant="neutral" className="text-[11px]">
+                          {sk}
+                        </Badge>
+                      ))}
+                    </div>
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#0D6EFD]">
+                      Consulter
+                      <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                    </span>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </Card>
+        )}
+
+        {/* Section 2: Dedicated Spaces by Role (Official Card System) */}
         <section aria-labelledby="roles-heading">
-          <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
+          <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 id="roles-heading" className="text-lg font-bold text-[#374A67]">
+              <h2 id="roles-heading" className="text-base font-bold text-[#2C4B7C]">
                 Un espace dédié à chaque acteur du PFE
               </h2>
-              <div className="mt-1.5 h-[3px] w-12 rounded-full bg-[#2BA6E0]" />
+              <p className="text-xs font-medium text-slate-700">
+                Interfaces adaptées aux missions de chaque profil universitaire
+              </p>
             </div>
             <Link
               to="/faq"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[#0D6EFD] hover:underline"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0D6EFD] hover:underline"
             >
               <HelpCircle className="h-3.5 w-3.5" /> Guide d&apos;utilisation &amp; FAQ
             </Link>
           </div>
 
           <div className="grid gap-4 md:grid-cols-3">
-            <div className="rounded-[5px] border border-[#D8DEE6] border-t-4 border-t-[#0D6EFD] bg-white p-5 shadow-sm flex flex-col justify-between">
-              <div>
-                <div className="mb-3 inline-flex items-center gap-2 text-sm font-bold text-[#2C4B7C]">
-                  <span className="rounded bg-[#EFF6FF] p-2 text-[#0D6EFD]">
-                    <GraduationCap className="h-4 w-4" />
-                  </span>
-                  Étudiants (L3 / M2)
+            <Card className="group transition-all duration-200 hover:border-[#374A67]/45 hover:bg-[#F3F6FA] hover:shadow-[0_6px_18px_-8px_rgba(55,74,103,0.18)]">
+              <div className="flex h-full flex-col justify-between">
+                <div>
+                  <div className="mb-3 inline-flex items-center gap-2.5 text-[15px] font-bold text-[#1E3350] transition-colors group-hover:text-[#374A67]">
+                    <span className="rounded-[5px] border border-[#BFDBFE] bg-[#EFF6FF] p-2 text-[#0D6EFD]">
+                      <GraduationCap className="h-4 w-4" />
+                    </span>
+                    Étudiants (L3 / M2)
+                  </div>
+                  <p className="text-[13px] leading-relaxed text-slate-700">
+                    Découvrez les sujets adaptés à votre profil, formez votre binôme/groupe, déposez
+                    vos livrables et consultez votre date et note de soutenance.
+                  </p>
                 </div>
-                <p className="text-xs leading-relaxed text-slate-600">
-                  Découvrez les sujets adaptés à votre profil, formez votre binôme/groupe, déposez
-                  vos livrables et consultez votre date et note de soutenance.
-                </p>
+                <div className="mt-4 border-t border-slate-200/80 pt-3">
+                  <Link
+                    to={user ? dashboardPath : '/register'}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#0D6EFD] hover:underline"
+                  >
+                    {user ? 'Accéder à mon espace' : 'Créer un compte étudiant'}{' '}
+                    <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                  </Link>
+                </div>
               </div>
-              <div className="mt-4 flex flex-wrap gap-2 pt-3 border-t border-slate-100">
-                <Link
-                  to="/matching"
-                  className="inline-flex items-center gap-1 rounded-[4px] bg-[#0D6EFD] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0B5ED7]"
-                >
-                  Matching IA <ArrowRight className="h-3 w-3" />
-                </Link>
-                <Link
-                  to={user ? dashboardPath : '/register'}
-                  className="inline-flex items-center gap-1 rounded-[4px] border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs font-medium text-[#374A67] hover:bg-[#F8FAFC]"
-                >
-                  {user ? 'Mon espace' : 'Inscription'}
-                </Link>
-              </div>
-            </div>
+            </Card>
 
-            <div className="rounded-[5px] border border-[#D8DEE6] border-t-4 border-t-[#2BA6E0] bg-white p-5 shadow-sm flex flex-col justify-between">
-              <div>
-                <div className="mb-3 inline-flex items-center gap-2 text-sm font-bold text-[#2C4B7C]">
-                  <span className="rounded bg-sky-50 p-2 text-[#2BA6E0]">
-                    <BookOpen className="h-4 w-4" />
-                  </span>
-                  Enseignants &amp; Jurys
+            <Card className="group transition-all duration-200 hover:border-[#374A67]/45 hover:bg-[#F3F6FA] hover:shadow-[0_6px_18px_-8px_rgba(55,74,103,0.18)]">
+              <div className="flex h-full flex-col justify-between">
+                <div>
+                  <div className="mb-3 inline-flex items-center gap-2.5 text-[15px] font-bold text-[#1E3350] transition-colors group-hover:text-[#374A67]">
+                    <span className="rounded-[5px] border border-emerald-200 bg-emerald-50 p-2 text-emerald-700">
+                      <BookOpen className="h-4 w-4" />
+                    </span>
+                    Enseignants &amp; Jurys
+                  </div>
+                  <p className="text-[13px] leading-relaxed text-slate-700">
+                    Publiez vos sujets, gérez vos demandes d&apos;encadrement selon votre capacité,
+                    validez les jalons et saisissez vos évaluations de jury.
+                  </p>
                 </div>
-                <p className="text-xs leading-relaxed text-slate-600">
-                  Publiez vos sujets, gérez vos demandes d&apos;encadrement selon votre capacité,
-                  validez les jalons et saisissez vos évaluations de jury.
-                </p>
+                <div className="mt-4 border-t border-slate-200/80 pt-3">
+                  <Link
+                    to={user ? dashboardPath : '/login'}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:underline"
+                  >
+                    Accéder à l&apos;espace enseignant{' '}
+                    <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                  </Link>
+                </div>
               </div>
-              <div className="mt-4 pt-3 border-t border-slate-100">
-                <Link
-                  to={user ? dashboardPath : '/login'}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#0D6EFD] hover:underline"
-                >
-                  Accéder à l&apos;espace enseignant <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
-              </div>
-            </div>
+            </Card>
 
-            <div className="rounded-[5px] border border-[#D8DEE6] border-t-4 border-t-[#374A67] bg-white p-5 shadow-sm flex flex-col justify-between">
-              <div>
-                <div className="mb-3 inline-flex items-center gap-2 text-sm font-bold text-[#2C4B7C]">
-                  <span className="rounded bg-slate-100 p-2 text-[#374A67]">
-                    <ShieldCheck className="h-4 w-4" />
-                  </span>
-                  Administration &amp; Département
+            <Card className="group transition-all duration-200 hover:border-[#374A67]/45 hover:bg-[#F3F6FA] hover:shadow-[0_6px_18px_-8px_rgba(55,74,103,0.18)]">
+              <div className="flex h-full flex-col justify-between">
+                <div>
+                  <div className="mb-3 inline-flex items-center gap-2.5 text-[15px] font-bold text-[#1E3350] transition-colors group-hover:text-[#374A67]">
+                    <span className="rounded-[5px] border border-[#CBD5E1] bg-[#F1F5F9] p-2 text-[#374A67]">
+                      <ShieldCheck className="h-4 w-4" />
+                    </span>
+                    Administration &amp; Département
+                  </div>
+                  <p className="text-[13px] leading-relaxed text-slate-700">
+                    Importez vos listes Excel/CSV, pilotez le calendrier PFE, générez le planning des
+                    soutenances sans conflits (planification automatique) et éditez les PV officiels.
+                  </p>
                 </div>
-                <p className="text-xs leading-relaxed text-slate-600">
-                  Importez vos listes Excel/CSV, pilotez le calendrier PFE, générez le planning des
-                  soutenances sans conflits (OR-Tools) et éditez les PV officiels.
-                </p>
+                <div className="mt-4 border-t border-slate-200/80 pt-3">
+                  <Link
+                    to={user ? dashboardPath : '/login'}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#374A67] hover:text-[#0D6EFD] hover:underline"
+                  >
+                    Accéder au pilotage département{' '}
+                    <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                  </Link>
+                </div>
               </div>
-              <div className="mt-4 pt-3 border-t border-slate-100">
-                <Link
-                  to={user ? dashboardPath : '/login'}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#374A67] hover:text-[#0D6EFD] hover:underline"
-                >
-                  Accéder au pilotage département <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
-              </div>
-            </div>
+            </Card>
           </div>
         </section>
 
-        {/* Section 2: Compact 4-Step PFE Cycle */}
-        <section
-          aria-labelledby="cycle-heading"
-          className="rounded-[5px] border border-[#D8DEE6] bg-white p-5 shadow-sm sm:p-6"
+        {/* Section 3: Parcours PFE en 4 étapes (Matches Authenticated OverviewTab Style) */}
+        <Card
+          className="transition-all duration-200 hover:border-[#374A67]/40 hover:shadow-[0_6px_18px_-8px_rgba(55,74,103,0.16)]"
+          title={<span className="text-[15px] text-[#1E3350]">Comment se déroule le cycle PFE ?</span>}
+          subtitle="Un parcours simple en 4 étapes claires, de la recherche de sujet jusqu'à la soutenance."
         >
-          <div className="mb-4">
-            <h2 id="cycle-heading" className="text-base font-bold text-[#374A67]">
-              Comment se déroule le cycle PFE ?
-            </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Un parcours simple en 4 étapes claires, de la recherche de sujet jusqu&apos;à la
-              soutenance.
-            </p>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
             {[
               {
-                num: '01',
+                num: 'Étape 1',
+                badge: 'teal' as const,
                 icon: <Sparkles className="h-4 w-4 text-[#0D6EFD]" />,
+                iconBg: 'bg-[#EFF6FF] border-[#BFDBFE]',
                 title: 'Découverte & Matching',
                 desc: 'Explorez le catalogue ou testez le matching IA selon vos compétences.',
               },
               {
-                num: '02',
-                icon: <Users className="h-4 w-4 text-[#2BA6E0]" />,
+                num: 'Étape 2',
+                badge: 'navy' as const,
+                icon: <Users className="h-4 w-4 text-[#374A67]" />,
+                iconBg: 'bg-[#EEF2F7] border-[#CBD5E1]',
                 title: 'Équipe & Encadrant',
                 desc: 'Formez votre groupe et faites valider votre demande d’encadrement.',
               },
               {
-                num: '03',
-                icon: <FolderKanban className="h-4 w-4 text-emerald-600" />,
+                num: 'Étape 3',
+                badge: 'green' as const,
+                icon: <FolderKanban className="h-4 w-4 text-emerald-700" />,
+                iconBg: 'bg-emerald-50 border-emerald-200',
                 title: 'Espace Projet',
-                desc: 'Suivez les jalons, tâches Kanban et livrables validés avec votre encadrant.',
+                desc: 'Suivez les étapes officielles et déposez vos livrables validés avec votre encadrant.',
               },
               {
-                num: '04',
-                icon: <CalendarCheck className="h-4 w-4 text-[#374A67]" />,
+                num: 'Étape 4',
+                badge: 'amber' as const,
+                icon: <CalendarCheck className="h-4 w-4 text-amber-700" />,
+                iconBg: 'bg-amber-50 border-amber-200',
                 title: 'Soutenance & PV',
                 desc: 'Planning automatique sans conflits, notation du jury et note officielle.',
               },
             ].map((step) => (
-              <div
-                key={step.num}
-                className="rounded-[5px] border border-[#E2E8F0] bg-[#F8FAFC] p-3.5"
-              >
-                <div className="flex items-center justify-between mb-2">
-                  <span className="inline-flex h-7 w-7 items-center justify-center rounded bg-white border border-[#D8DEE6] shadow-xs">
-                    {step.icon}
-                  </span>
-                  <span className="text-xs font-extrabold text-[#2BA6E0]">{step.num}</span>
+                <div
+                  key={step.num}
+                  className="group rounded-[6px] border border-[#D8DEE6] bg-[#F8FAFC] p-4 transition-all duration-200 hover:border-[#374A67]/45 hover:bg-[#EEF3F8]/70 hover:shadow-[0_6px_18px_-8px_rgba(55,74,103,0.16)]"
+                >
+                  <div className="mb-3 flex items-center justify-between gap-2">
+                    <span
+                      className={`inline-flex h-8 w-8 items-center justify-center rounded-[5px] border ${step.iconBg}`}
+                    >
+                      {step.icon}
+                    </span>
+                    <Badge variant={step.badge}>{step.num}</Badge>
+                  </div>
+                  <h3 className="text-sm font-bold text-[#1E3350] transition-colors group-hover:text-[#374A67]">
+                    {step.title}
+                  </h3>
+                  <p className="mt-1.5 text-xs leading-relaxed text-slate-700">{step.desc}</p>
                 </div>
-                <div className="text-xs font-bold text-[#2C4B7C]">{step.title}</div>
-                <p className="mt-1 text-[11px] leading-relaxed text-slate-600">{step.desc}</p>
-              </div>
             ))}
           </div>
-        </section>
+        </Card>
 
-        {/* Section 3: Compact Institutional CTA Band */}
-        <section className="rounded-[5px] bg-[#374A67] px-6 py-6 text-white shadow-sm flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        {/* Section 4: Compact Institutional CTA Band */}
+        <section className="flex flex-col gap-4 rounded-[6px] bg-[#374A67] px-6 py-6 text-white shadow-sm sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-base font-bold text-white sm:text-lg">
               Prêt à démarrer votre PFE ?
@@ -431,14 +433,14 @@ export const LandingPage: React.FC = () => {
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             <Link
               to="/catalog"
-              className="inline-flex items-center gap-1.5 rounded-[4px] bg-white px-4 py-2 text-xs font-semibold text-[#374A67] hover:bg-slate-100"
+              className="inline-flex items-center gap-1.5 rounded-[5px] bg-white px-4 py-2 text-xs font-semibold text-[#374A67] transition-colors hover:bg-[#F0F4F8]"
             >
               <Compass className="h-3.5 w-3.5" />
               Parcourir le catalogue
             </Link>
             <Link
               to={user ? dashboardPath : '/login'}
-              className="inline-flex items-center gap-1.5 rounded-[4px] bg-[#0D6EFD] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0B5ED7]"
+              className="inline-flex items-center gap-1.5 rounded-[5px] bg-[#0D6EFD] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#0B5ED7]"
             >
               {user ? 'Ouvrir mon espace' : 'Se connecter'}
               <ArrowRight className="h-3.5 w-3.5" />
@@ -448,25 +450,26 @@ export const LandingPage: React.FC = () => {
       </main>
 
       {/* Compact Institutional Footer */}
-      <footer className="border-t border-[#D8DEE6] bg-white py-5 text-xs text-slate-500">
+      <footer className="border-t border-[#D8DEE6] bg-white py-5 text-xs font-medium text-slate-700">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 sm:flex-row lg:px-6">
           <div className="flex items-center gap-2.5">
             <UniversityLogo size="nav" variant="circle" />
             <span>
-              <strong className="text-[#374A67]">{t.appName}</strong> — {t.departmentDefault}
+              <strong className="font-bold text-[#2C4B7C]">{t.appName}</strong> —{' '}
+              {t.departmentDefault}
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-4">
-            <Link to="/catalog" className="hover:text-[#0D6EFD]">
+            <Link to="/catalog" className="transition-colors hover:text-[#0D6EFD]">
               Catalogue
             </Link>
-            <Link to="/matching" className="hover:text-[#0D6EFD]">
+            <Link to="/matching" className="transition-colors hover:text-[#0D6EFD]">
               Matching IA
             </Link>
-            <Link to="/faq" className="hover:text-[#0D6EFD]">
+            <Link to="/faq" className="transition-colors hover:text-[#0D6EFD]">
               Aide &amp; FAQ
             </Link>
-            <Link to="/login" className="hover:text-[#0D6EFD]">
+            <Link to="/login" className="transition-colors hover:text-[#0D6EFD]">
               Connexion
             </Link>
           </div>

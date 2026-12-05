@@ -1,7 +1,7 @@
 """Users & Department administrative oversight module."""
 from __future__ import annotations
 
-from typing import Optional
+from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, EmailStr, Field
@@ -9,11 +9,14 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.core.database import get_db
 from app.core.security import get_current_user, hash_password, require_roles
-from app.domain.enums import UserRole
+from app.domain.enums import ProjectVisibility, UserRole
 from app.models.entities import AuditLog, Department, Faculty, Professor, Student, User
 from app.modules.academic_config.service import (
     bootstrap_department_defaults,
     ensure_default_university_and_faculty,
+    resolve_student_program_and_level,
+    sync_professor_taxonomies,
+    sync_student_taxonomies,
 )
 
 router = APIRouter(prefix="/users", tags=["Utilisateurs & Départements"])
@@ -33,10 +36,82 @@ class AdminCapacityUpdate(BaseModel):
     is_jury_eligible: bool = True
 
 
+class AdminProfessorCreate(BaseModel):
+    full_name: str = Field(min_length=3, max_length=160)
+    email: EmailStr
+    academic_grade: str = Field(default="MCA", max_length=80)
+    academic_specialization: str = Field(min_length=2, max_length=160)
+    domains: List[str] = Field(default_factory=list)
+    technical_skills: List[str] = Field(default_factory=list)
+    maximum_supervision_capacity: int = Field(default=4, ge=0, le=20)
+    maximum_jury_capacity: int = Field(default=6, ge=0, le=30)
+    availability: bool = True
+    is_jury_eligible: bool = True
+    is_active: bool = True
+    password: Optional[str] = Field(default=None, min_length=6, max_length=128)
+
+
+class AdminProfessorUpdate(BaseModel):
+    full_name: Optional[str] = Field(default=None, min_length=3, max_length=160)
+    email: Optional[EmailStr] = None
+    academic_grade: Optional[str] = Field(default=None, max_length=80)
+    academic_specialization: Optional[str] = Field(default=None, min_length=2, max_length=160)
+    domains: Optional[List[str]] = None
+    technical_skills: Optional[List[str]] = None
+    maximum_supervision_capacity: Optional[int] = Field(default=None, ge=0, le=20)
+    maximum_jury_capacity: Optional[int] = Field(default=None, ge=0, le=30)
+    availability: Optional[bool] = None
+    is_jury_eligible: Optional[bool] = None
+    is_active: Optional[bool] = None
+    new_password: Optional[str] = Field(default=None, min_length=6, max_length=128)
+
+
 class AdminUserCreate(BaseModel):
     full_name: str = Field(min_length=3, max_length=120)
     email: EmailStr
     password: str = Field(min_length=6, max_length=128)
+
+
+class AdminStudentCreate(BaseModel):
+    full_name: str = Field(min_length=3, max_length=160)
+    email: EmailStr
+    student_number: str = Field(min_length=3, max_length=40)
+    specialization: str = Field(min_length=2, max_length=120)
+    academic_year: str = Field(default="2026/2027", min_length=2, max_length=40)
+    password: Optional[str] = Field(default=None, min_length=6, max_length=128)
+    technical_skills: List[str] = Field(default_factory=list)
+    research_interests: List[str] = Field(default_factory=list)
+    is_active: bool = True
+
+
+class AdminStudentUpdate(BaseModel):
+    full_name: Optional[str] = Field(default=None, min_length=3, max_length=160)
+    email: Optional[EmailStr] = None
+    student_number: Optional[str] = Field(default=None, min_length=3, max_length=40)
+    specialization: Optional[str] = Field(default=None, min_length=2, max_length=120)
+    academic_year: Optional[str] = Field(default=None, min_length=2, max_length=40)
+    technical_skills: Optional[List[str]] = None
+    research_interests: Optional[List[str]] = None
+    is_active: Optional[bool] = None
+    new_password: Optional[str] = Field(default=None, min_length=6, max_length=128)
+
+
+def _serialize_student_admin(s: Student) -> dict:
+    return {
+        "id": s.id,
+        "user_id": s.user_id,
+        "full_name": s.user.full_name,
+        "email": s.user.email,
+        "is_active": s.user.is_active,
+        "student_number": s.student_number,
+        "department_name": s.department.name if s.department else "",
+        "academic_year": s.academic_year,
+        "specialization": s.specialization,
+        "technical_skills": s.technical_skills,
+        "research_interests": s.research_interests,
+        "projects_count": len(s.projects),
+        "has_supervisor": any(p.supervisor_id is not None for p in s.projects),
+    }
 
 
 @router.get("/departments")
@@ -119,24 +194,209 @@ def list_students(
     items = q.order_by(User.full_name).offset(offset).limit(limit).all()
     return {
         "total": total,
-        "items": [
-            {
-                "id": s.id,
-                "user_id": s.user_id,
-                "full_name": s.user.full_name,
-                "email": s.user.email,
-                "student_number": s.student_number,
-                "department_name": s.department.name if s.department else "",
-                "academic_year": s.academic_year,
-                "specialization": s.specialization,
-                "technical_skills": s.technical_skills,
-                "research_interests": s.research_interests,
-                "projects_count": len(s.projects),
-                "has_supervisor": any(p.supervisor_id is not None for p in s.projects),
-            }
-            for s in items
-        ],
+        "items": [_serialize_student_admin(s) for s in items],
     }
+
+
+@router.post("/students", status_code=201)
+def create_student_admin(
+    payload: AdminStudentCreate,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_roles(UserRole.ADMIN)),
+) -> dict:
+    """Create a student account & profile manually from the Admin dashboard."""
+    email_norm = payload.email.lower().strip()
+    if db.query(User).filter(User.email == email_norm).first():
+        raise HTTPException(status_code=409, detail="Un compte avec cette adresse e-mail existe déjà.")
+
+    dept = (
+        db.query(Department).filter(Department.id == admin.department_id).first()
+        if admin.department_id is not None
+        else None
+    )
+    if not dept:
+        dept = db.query(Department).order_by(Department.id.asc()).first()
+    if not dept:
+        raise HTTPException(status_code=400, detail="Aucun département configuré.")
+
+    snum = payload.student_number.strip()
+    if (
+        db.query(Student)
+        .filter(Student.student_number == snum, Student.department_id == dept.id)
+        .first()
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail=f"Le matricule « {snum} » est déjà enregistré dans ce département.",
+        )
+
+    raw_password = (payload.password or "Student123!").strip()
+    spec = payload.specialization.strip()
+    acad_year = payload.academic_year.strip()
+    skills = list(dict.fromkeys(sk.strip() for sk in payload.technical_skills if sk and sk.strip()))
+    interests = list(dict.fromkeys(ri.strip() for ri in payload.research_interests if ri and ri.strip()))
+
+    u = User(
+        full_name=payload.full_name.strip(),
+        email=email_norm,
+        password_hash=hash_password(raw_password),
+        role=UserRole.STUDENT.value,
+        department_id=dept.id,
+        is_active=payload.is_active,
+    )
+    db.add(u)
+    db.flush()
+
+    prog_id, lvl_id = resolve_student_program_and_level(db, dept.id, spec, acad_year)
+    st = Student(
+        user_id=u.id,
+        student_number=snum,
+        department_id=dept.id,
+        program_id=prog_id,
+        level_id=lvl_id,
+        academic_year=acad_year,
+        specialization=spec,
+        technical_skills=skills,
+        research_interests=interests,
+        profile_visibility=ProjectVisibility.PUBLIC.value,
+    )
+    db.add(st)
+    db.flush()
+    sync_student_taxonomies(db, st)
+
+    db.add(
+        AuditLog(
+            user_id=admin.id,
+            action="STUDENT_CREATED",
+            entity_type="Student",
+            entity_id=st.id,
+            details={
+                "full_name": u.full_name,
+                "email": u.email,
+                "student_number": st.student_number,
+                "specialization": st.specialization,
+            },
+        )
+    )
+    db.commit()
+    st_loaded = (
+        db.query(Student)
+        .options(joinedload(Student.user), joinedload(Student.department), joinedload(Student.projects))
+        .filter(Student.id == st.id)
+        .first()
+    )
+    return _serialize_student_admin(st_loaded)
+
+
+@router.patch("/students/{student_id}")
+def update_student_admin(
+    student_id: int,
+    payload: AdminStudentUpdate,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_roles(UserRole.ADMIN)),
+) -> dict:
+    """Update a student's identity, matricule, specialization, skills, status, or password."""
+    st = (
+        db.query(Student)
+        .options(joinedload(Student.user), joinedload(Student.department), joinedload(Student.projects))
+        .filter(Student.id == student_id)
+        .first()
+    )
+    if not st or not st.user:
+        raise HTTPException(status_code=404, detail="Étudiant introuvable.")
+
+    changes: dict = {}
+
+    if payload.full_name is not None:
+        cleaned_name = payload.full_name.strip()
+        if cleaned_name and cleaned_name != st.user.full_name:
+            st.user.full_name = cleaned_name
+            changes["full_name"] = cleaned_name
+
+    if payload.email is not None:
+        email_norm = payload.email.lower().strip()
+        if email_norm != st.user.email:
+            if db.query(User).filter(User.email == email_norm, User.id != st.user_id).first():
+                raise HTTPException(
+                    status_code=409, detail="Un autre compte utilise déjà cette adresse e-mail."
+                )
+            st.user.email = email_norm
+            changes["email"] = email_norm
+
+    if payload.student_number is not None:
+        snum = payload.student_number.strip()
+        if snum and snum != st.student_number:
+            if (
+                db.query(Student)
+                .filter(
+                    Student.student_number == snum,
+                    Student.department_id == st.department_id,
+                    Student.id != st.id,
+                )
+                .first()
+            ):
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"Le matricule « {snum} » est déjà attribué à un autre étudiant.",
+                )
+            st.student_number = snum
+            changes["student_number"] = snum
+
+    spec_or_year_changed = False
+    if payload.specialization is not None:
+        spec = payload.specialization.strip()
+        if spec and spec != st.specialization:
+            st.specialization = spec
+            changes["specialization"] = spec
+            spec_or_year_changed = True
+
+    if payload.academic_year is not None:
+        acad_year = payload.academic_year.strip()
+        if acad_year and acad_year != st.academic_year:
+            st.academic_year = acad_year
+            changes["academic_year"] = acad_year
+            spec_or_year_changed = True
+
+    if spec_or_year_changed:
+        prog_id, lvl_id = resolve_student_program_and_level(
+            db, st.department_id, st.specialization, st.academic_year
+        )
+        st.program_id = prog_id
+        st.level_id = lvl_id
+
+    if payload.technical_skills is not None:
+        skills = list(dict.fromkeys(sk.strip() for sk in payload.technical_skills if sk and sk.strip()))
+        st.technical_skills = skills
+        changes["technical_skills"] = skills
+
+    if payload.research_interests is not None:
+        interests = list(dict.fromkeys(ri.strip() for ri in payload.research_interests if ri and ri.strip()))
+        st.research_interests = interests
+        changes["research_interests"] = interests
+
+    if payload.is_active is not None and payload.is_active != st.user.is_active:
+        st.user.is_active = payload.is_active
+        changes["is_active"] = payload.is_active
+
+    if payload.new_password is not None and payload.new_password.strip():
+        st.user.password_hash = hash_password(payload.new_password.strip())
+        changes["password_reset"] = True
+
+    db.flush()
+    sync_student_taxonomies(db, st)
+
+    db.add(
+        AuditLog(
+            user_id=admin.id,
+            action="STUDENT_UPDATED",
+            entity_type="Student",
+            entity_id=st.id,
+            details=changes or {"no_op": True},
+        )
+    )
+    db.commit()
+    db.refresh(st)
+    return _serialize_student_admin(st)
 
 
 @router.get("/professors")
@@ -173,6 +433,7 @@ def list_professors_admin(
                 "user_id": p.user_id,
                 "full_name": p.user.full_name,
                 "email": p.user.email,
+                "is_active": p.user.is_active,
                 "department_name": p.department.name if p.department else "",
                 "academic_grade": p.academic_grade,
                 "academic_specialization": p.academic_specialization,
@@ -220,6 +481,152 @@ def update_professor_capacity_admin(
             entity_type="Professor",
             entity_id=prof.id,
             details=payload.model_dump(),
+        )
+    )
+    db.commit()
+    return {"id": prof.id, "updated": True}
+
+
+@router.post("/professors", status_code=201)
+def create_professor_admin(
+    payload: AdminProfessorCreate,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_roles(UserRole.ADMIN)),
+) -> dict:
+    """Create a professor account & profile manually from the Admin dashboard."""
+    email_norm = payload.email.lower().strip()
+    if db.query(User).filter(User.email == email_norm).first():
+        raise HTTPException(status_code=409, detail="Un compte avec cette adresse e-mail existe déjà.")
+
+    dept = (
+        db.query(Department).filter(Department.id == admin.department_id).first()
+        if admin.department_id is not None
+        else db.query(Department).order_by(Department.id.asc()).first()
+    )
+    if not dept:
+        raise HTTPException(status_code=400, detail="Aucun département configuré.")
+
+    u = User(
+        full_name=payload.full_name.strip(),
+        email=email_norm,
+        password_hash=hash_password((payload.password or "Prof123!").strip()),
+        role=UserRole.PROFESSOR.value,
+        department_id=dept.id,
+        is_active=payload.is_active,
+    )
+    db.add(u)
+    db.flush()
+
+    spec = payload.academic_specialization.strip()
+    domains = list(dict.fromkeys(d.strip() for d in payload.domains if d and d.strip())) or [spec]
+    skills = list(dict.fromkeys(s.strip() for s in payload.technical_skills if s and s.strip()))
+
+    prof = Professor(
+        user_id=u.id,
+        department_id=dept.id,
+        academic_grade=(payload.academic_grade or "MCA").strip(),
+        academic_specialization=spec,
+        domains=domains,
+        technical_skills=skills,
+        programming_languages=[],
+        frameworks=[],
+        research_interests=[],
+        maximum_supervision_capacity=payload.maximum_supervision_capacity,
+        maximum_jury_capacity=payload.maximum_jury_capacity,
+        availability=payload.availability,
+        is_jury_eligible=payload.is_jury_eligible,
+    )
+    db.add(prof)
+    db.flush()
+    sync_professor_taxonomies(db, prof)
+    db.add(
+        AuditLog(
+            user_id=admin.id,
+            action="PROFESSOR_CREATED",
+            entity_type="Professor",
+            entity_id=prof.id,
+            details={"full_name": u.full_name, "email": u.email, "academic_grade": prof.academic_grade},
+        )
+    )
+    db.commit()
+    return {"id": prof.id, "full_name": u.full_name, "email": u.email}
+
+
+@router.patch("/professors/{professor_id}")
+def update_professor_admin(
+    professor_id: int,
+    payload: AdminProfessorUpdate,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_roles(UserRole.ADMIN)),
+) -> dict:
+    """Update a professor's identity, grade, specialization, capacities, status, or password."""
+    prof = (
+        db.query(Professor)
+        .options(joinedload(Professor.user))
+        .filter(Professor.id == professor_id)
+        .first()
+    )
+    if not prof or not prof.user:
+        raise HTTPException(status_code=404, detail="Enseignant introuvable.")
+
+    changes: dict = {}
+    if payload.full_name is not None:
+        cleaned = payload.full_name.strip()
+        if cleaned and cleaned != prof.user.full_name:
+            prof.user.full_name = cleaned
+            changes["full_name"] = cleaned
+    if payload.email is not None:
+        email_norm = payload.email.lower().strip()
+        if email_norm != prof.user.email:
+            if db.query(User).filter(User.email == email_norm, User.id != prof.user_id).first():
+                raise HTTPException(status_code=409, detail="Un autre compte utilise déjà cette adresse e-mail.")
+            prof.user.email = email_norm
+            changes["email"] = email_norm
+    if payload.academic_grade is not None:
+        prof.academic_grade = payload.academic_grade.strip()
+        changes["academic_grade"] = prof.academic_grade
+    if payload.academic_specialization is not None:
+        prof.academic_specialization = payload.academic_specialization.strip()
+        changes["academic_specialization"] = prof.academic_specialization
+    if payload.domains is not None:
+        prof.domains = list(dict.fromkeys(d.strip() for d in payload.domains if d and d.strip()))
+        changes["domains"] = prof.domains
+    if payload.technical_skills is not None:
+        prof.technical_skills = list(dict.fromkeys(s.strip() for s in payload.technical_skills if s and s.strip()))
+        changes["technical_skills"] = prof.technical_skills
+    if payload.maximum_supervision_capacity is not None:
+        if payload.maximum_supervision_capacity < prof.current_supervision_count:
+            raise HTTPException(
+                status_code=400,
+                detail=f"La capacité maximale ({payload.maximum_supervision_capacity}) ne peut pas être inférieure aux encadrements en cours ({prof.current_supervision_count}).",
+            )
+        prof.maximum_supervision_capacity = payload.maximum_supervision_capacity
+        changes["maximum_supervision_capacity"] = prof.maximum_supervision_capacity
+    if payload.maximum_jury_capacity is not None:
+        prof.maximum_jury_capacity = payload.maximum_jury_capacity
+        changes["maximum_jury_capacity"] = prof.maximum_jury_capacity
+    if payload.availability is not None:
+        prof.availability = payload.availability
+        changes["availability"] = prof.availability
+    if payload.is_jury_eligible is not None:
+        prof.is_jury_eligible = payload.is_jury_eligible
+        changes["is_jury_eligible"] = prof.is_jury_eligible
+    if payload.is_active is not None:
+        prof.user.is_active = payload.is_active
+        changes["is_active"] = prof.user.is_active
+    if payload.new_password is not None and payload.new_password.strip():
+        prof.user.password_hash = hash_password(payload.new_password.strip())
+        changes["password_reset"] = True
+
+    db.flush()
+    sync_professor_taxonomies(db, prof)
+    db.add(
+        AuditLog(
+            user_id=admin.id,
+            action="PROFESSOR_UPDATED",
+            entity_type="Professor",
+            entity_id=prof.id,
+            details=changes or {"no_op": True},
         )
     )
     db.commit()

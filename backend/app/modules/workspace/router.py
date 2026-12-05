@@ -9,7 +9,7 @@ based on the viewer's exact role in that project:
 """
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 from pathlib import Path
 import re
 from typing import Dict, List, Optional, Tuple
@@ -31,9 +31,7 @@ from app.models.entities import (
     Notification,
     Professor,
     Project,
-    ProjectComment,
     ProjectDocument,
-    ProjectTask,
     ProjectTeam,
     Student,
     TeamMember,
@@ -65,22 +63,6 @@ class ReviewDocumentRequest(BaseModel):
     supervisor_feedback: str = Field(default="", max_length=1500)
 
 
-class CreateTaskRequest(BaseModel):
-    title: str = Field(min_length=3, max_length=200)
-    assignee_name: str = Field(default="", max_length=120)
-    due_date: Optional[date] = None
-
-
-class UpdateTaskRequest(BaseModel):
-    status: Optional[str] = Field(default=None, pattern="^(TODO|IN_PROGRESS|DONE)$")
-    title: Optional[str] = Field(default=None, min_length=3, max_length=200)
-    assignee_name: Optional[str] = Field(default=None, max_length=120)
-
-
-class CreateCommentRequest(BaseModel):
-    content: str = Field(min_length=2, max_length=2500)
-
-
 def _resolve_project_access(
     db: Session, user: User, project_id: int
 ) -> Tuple[Project, str, Dict[str, bool]]:
@@ -99,7 +81,7 @@ def _resolve_project_access(
 
     if user.role == UserRole.ADMIN.value:
         # Strict academic separation: Administration monitors progress & manages defense eligibility
-        # in read-only mode — NEVER interferes in student-supervisor tasks, deliverables, milestones, or chat.
+        # in read-only mode — NEVER interferes in student-supervisor deliverables or milestones.
         return (
             proj,
             "ADMIN",
@@ -108,8 +90,6 @@ def _resolve_project_access(
                 "can_review_milestones": False,
                 "can_upload_documents": False,
                 "can_review_documents": False,
-                "can_manage_tasks": False,
-                "can_comment": False,
                 "can_toggle_defense_eligible": True,
                 "can_archive": True,
             },
@@ -127,8 +107,6 @@ def _resolve_project_access(
                 "can_review_milestones": False,
                 "can_upload_documents": True,
                 "can_review_documents": False,
-                "can_manage_tasks": True,
-                "can_comment": True,
                 "can_toggle_defense_eligible": False,
             },
         )
@@ -146,8 +124,6 @@ def _resolve_project_access(
                     "can_review_milestones": True,
                     "can_upload_documents": False,
                     "can_review_documents": True,
-                    "can_manage_tasks": True,
-                    "can_comment": True,
                     "can_toggle_defense_eligible": True,
                 },
             )
@@ -166,8 +142,6 @@ def _resolve_project_access(
                     "can_review_milestones": False,
                     "can_upload_documents": False,
                     "can_review_documents": False,
-                    "can_manage_tasks": False,
-                    "can_comment": True,
                     "can_toggle_defense_eligible": False,
                 },
             )
@@ -329,19 +303,6 @@ def get_project_workspace(
         .order_by(ProjectDocument.created_at.desc())
         .all()
     )
-    tasks = (
-        db.query(ProjectTask)
-        .filter(ProjectTask.project_id == proj.id)
-        .order_by(ProjectTask.created_at.asc())
-        .all()
-    )
-    comments = (
-        db.query(ProjectComment)
-        .options(joinedload(ProjectComment.author))
-        .filter(ProjectComment.project_id == proj.id)
-        .order_by(ProjectComment.created_at.asc())
-        .all()
-    )
 
     defense_schedule = _serialize_defense_schedule(db, proj)
     defense_result = db.query(DefenseResult).filter_by(project_id=proj.id).first()
@@ -369,24 +330,48 @@ def get_project_workspace(
             }
 
     serialized_proj = _serialize_project(proj)
-    tasks_total = len(tasks)
-    tasks_done = sum(1 for tk in tasks if tk.status == "DONE")
-    task_completion_pct = round((tasks_done / tasks_total) * 100) if tasks_total > 0 else 0
+
+    ms_audit_logs = (
+        db.query(AuditLog)
+        .filter(
+            AuditLog.entity_type == "Project",
+            AuditLog.entity_id == proj.id,
+            AuditLog.action.in_(
+                ["MILESTONE_ADDED", "MILESTONE_CUSTOMIZED", "MILESTONE_REORDERED", "MILESTONE_DELETED"]
+            ),
+        )
+        .order_by(AuditLog.created_at.desc())
+        .limit(30)
+        .all()
+    )
+    actor_ids = {lg.user_id for lg in ms_audit_logs if lg.user_id is not None}
+    actor_names = (
+        {u.id: u.full_name for u in db.query(User.id, User.full_name).filter(User.id.in_(actor_ids)).all()}
+        if actor_ids
+        else {}
+    )
 
     return {
         "viewer_role_in_project": viewer_role,
         "permissions": permissions,
         "lifecycle": lifecycle,
         "progress_metrics": {
-            "task_completion_pct": task_completion_pct,
-            "tasks_done": tasks_done,
-            "tasks_total": tasks_total,
             "actual_progress_pct": serialized_proj.get("overall_progress_pct", 0),
             "expected_progress_pct": serialized_proj.get("expected_progress_pct", 0),
             "progress_delta_pct": serialized_proj.get("progress_delta_pct", 0),
             "schedule_pace": serialized_proj.get("schedule_pace", "ON_SCHEDULE"),
         },
         "project": serialized_proj,
+        "milestone_modifications": [
+            {
+                "id": lg.id,
+                "action": lg.action,
+                "actor_name": actor_names.get(lg.user_id, "Encadrant"),
+                "details": lg.details or {},
+                "created_at": lg.created_at.isoformat(),
+            }
+            for lg in ms_audit_logs
+        ],
         "team": team_info,
         "documents": [
             {
@@ -405,27 +390,6 @@ def get_project_workspace(
                 "reviewed_at": d.reviewed_at.isoformat() if d.reviewed_at else None,
             }
             for d in docs
-        ],
-        "tasks": [
-            {
-                "id": t.id,
-                "title": t.title,
-                "assignee_name": t.assignee_name,
-                "status": t.status,
-                "due_date": t.due_date.isoformat() if t.due_date else None,
-                "created_at": t.created_at.isoformat(),
-            }
-            for t in tasks
-        ],
-        "comments": [
-            {
-                "id": c.id,
-                "author_name": c.author.full_name,
-                "author_role_label": c.author_role_label,
-                "content": c.content,
-                "created_at": c.created_at.isoformat(),
-            }
-            for c in comments
         ],
         "defense_schedule": defense_schedule,
         "evaluation_summary": eval_summary,
@@ -717,107 +681,3 @@ def archive_project(
     )
     db.commit()
     return {"id": proj.id, "status": proj.status}
-
-
-@router.post("/{project_id}/tasks", status_code=201)
-def create_project_task(
-    project_id: int,
-    payload: CreateTaskRequest,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-) -> dict:
-    proj, _role, perms = _resolve_project_access(db, current_user, project_id)
-    if not perms["can_manage_tasks"]:
-        raise HTTPException(status_code=403, detail="Action non autorisée sur les tâches de ce projet.")
-
-    task = ProjectTask(
-        project_id=proj.id,
-        title=payload.title.strip(),
-        assignee_name=payload.assignee_name.strip() or current_user.full_name,
-        status="TODO",
-        due_date=payload.due_date,
-    )
-    db.add(task)
-    db.commit()
-    return {"id": task.id, "title": task.title, "status": task.status}
-
-
-@router.patch("/{project_id}/tasks/{task_id}")
-def update_project_task(
-    project_id: int,
-    task_id: int,
-    payload: UpdateTaskRequest,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-) -> dict:
-    proj, _role, perms = _resolve_project_access(db, current_user, project_id)
-    if not perms["can_manage_tasks"]:
-        raise HTTPException(status_code=403, detail="Action non autorisée sur les tâches de ce projet.")
-
-    task = db.query(ProjectTask).filter(ProjectTask.id == task_id, ProjectTask.project_id == proj.id).first()
-    if not task:
-        raise HTTPException(status_code=404, detail="Tâche introuvable.")
-    if payload.status is not None:
-        task.status = payload.status
-    if payload.title is not None:
-        task.title = payload.title.strip()
-    if payload.assignee_name is not None:
-        task.assignee_name = payload.assignee_name.strip()
-    db.commit()
-    return {"id": task.id, "status": task.status, "title": task.title}
-
-
-@router.delete("/{project_id}/tasks/{task_id}")
-def delete_project_task(
-    project_id: int,
-    task_id: int,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-) -> dict:
-    proj, _role, perms = _resolve_project_access(db, current_user, project_id)
-    if not perms["can_manage_tasks"]:
-        raise HTTPException(status_code=403, detail="Action non autorisée.")
-    task = db.query(ProjectTask).filter(ProjectTask.id == task_id, ProjectTask.project_id == proj.id).first()
-    if not task:
-        raise HTTPException(status_code=404, detail="Tâche introuvable.")
-    db.delete(task)
-    db.commit()
-    return {"deleted": True}
-
-
-@router.post("/{project_id}/comments", status_code=201)
-def add_project_comment(
-    project_id: int,
-    payload: CreateCommentRequest,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-) -> dict:
-    proj, viewer_role, perms = _resolve_project_access(db, current_user, project_id)
-    if not perms["can_comment"]:
-        raise HTTPException(status_code=403, detail="Action non autorisée.")
-
-    role_labels = {
-        "STUDENT_MEMBER": "Étudiant",
-        "SUPERVISOR": "Encadrant",
-        "JURY_MEMBER": "Membre du Jury",
-        "ADMIN": "Administration",
-    }
-    comment = ProjectComment(
-        project_id=proj.id,
-        author_user_id=current_user.id,
-        author_role_label=role_labels.get(viewer_role, viewer_role),
-        content=payload.content.strip(),
-    )
-    db.add(comment)
-    db.flush()
-
-    for uid in _participant_user_ids(db, proj, exclude_user_id=current_user.id):
-        db.add(
-            Notification(
-                user_id=uid,
-                title=f"Nouveau commentaire sur « {proj.title} »",
-                message=f"{current_user.full_name} ({comment.author_role_label}) : {comment.content[:140]}",
-            )
-        )
-    db.commit()
-    return {"id": comment.id, "created_at": comment.created_at.isoformat()}

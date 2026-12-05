@@ -1,5 +1,5 @@
-import React from 'react';
-import { Calendar, Clock, Lock } from 'lucide-react';
+import React, { useState } from 'react';
+import { Calendar, ChevronDown, ChevronUp, Clock, Lock } from 'lucide-react';
 import { Badge, Card } from './ui';
 
 export interface PfeCalendarPhase {
@@ -80,22 +80,60 @@ export function getPhaseStatusBadge(status: PfeCalendarPhase['status']): {
 export const CampaignCalendarCard: React.FC<{
   calendar: PfeCalendarData | null;
   highlightKey?: string;
-}> = ({ calendar, highlightKey }) => {
+  defaultExpanded?: boolean;
+}> = ({ calendar, highlightKey, defaultExpanded = false }) => {
+  const [expanded, setExpanded] = useState(defaultExpanded);
   if (!calendar || !calendar.phases?.length) return null;
+
+  const activePhase =
+    calendar.phases.find((p) => p.key === highlightKey) ||
+    calendar.phases.find((p) => p.status === 'OPEN') ||
+    calendar.phases.find((p) => p.status === 'UPCOMING') ||
+    calendar.phases[0];
+  const activeBadge = getPhaseStatusBadge(activePhase.status);
 
   return (
     <Card
-      title="Calendrier PFE"
+      title={`Calendrier PFE (${calendar.phases.length} étapes)`}
       actions={
-        calendar.enforce_deadlines ? (
-          <Badge variant="amber">
-            <span className="inline-flex items-center gap-1">
-              <Lock className="h-3 w-3" /> Mode strict
-            </span>
-          </Badge>
-        ) : undefined
+        <div className="flex flex-wrap items-center gap-2">
+          {calendar.enforce_deadlines && (
+            <Badge variant="amber">
+              <span className="inline-flex items-center gap-1">
+                <Lock className="h-3 w-3" /> Mode strict
+              </span>
+            </Badge>
+          )}
+          <button
+            type="button"
+            onClick={() => setExpanded((v) => !v)}
+            className="inline-flex items-center gap-1 rounded-[5px] border border-[#D8DEE6] bg-[#F8FAFC] px-2.5 py-1 text-xs font-semibold text-[#2C4B7C] hover:bg-slate-100 transition-colors"
+          >
+            {expanded ? (
+              <>
+                Réduire <ChevronUp className="h-3.5 w-3.5" />
+              </>
+            ) : (
+              <>
+                Voir tout le calendrier <ChevronDown className="h-3.5 w-3.5" />
+              </>
+            )}
+          </button>
+        </div>
       }
     >
+      {!expanded ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-[#D8DEE6] bg-[#F8FAFC] px-3.5 py-2.5 text-xs">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="font-bold text-[#2C4B7C]">{activePhase.label}</span>
+            <span className="inline-flex items-center gap-1 text-[#1E3A5F]">
+              <Calendar className="h-3.5 w-3.5 text-[#0D6EFD] shrink-0" />
+              {formatDateRangeFr(activePhase.start_date, activePhase.end_date)}
+            </span>
+          </div>
+          <Badge variant={activeBadge.variant}>{activeBadge.label}</Badge>
+        </div>
+      ) : (
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {calendar.phases.map((p, idx) => {
           const isOpen = p.status === 'OPEN';
@@ -135,6 +173,7 @@ export const CampaignCalendarCard: React.FC<{
           );
         })}
       </div>
+      )}
     </Card>
   );
 };

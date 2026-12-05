@@ -1,8 +1,6 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
-import { ArrowLeft, Cpu, HelpCircle, Lock, Scale, ShieldCheck, Sparkles, Users } from 'lucide-react';
-import { t } from '../i18n/fr';
-import { UniversityLogo } from '../components/ui';
+import { Cpu, HelpCircle, Lock, Scale, ShieldCheck, Sparkles, Users } from 'lucide-react';
+import { PublicHeader } from '../components/PublicHeader';
 
 const FAQS = [
   {
@@ -23,37 +21,13 @@ const FAQS = [
   },
   {
     q: "Qu'est-ce que le Project Workspace unifié ?",
-    a: "Chaque projet dispose d'un espace centralisé unique (/projects/:id) dont l'affichage s'adapte au rôle : les étudiants y gèrent leurs tâches et déposent leurs livrables versionnés (v1, v2...) ; l'encadrant y définit seul le pourcentage d'avancement (%), valide les étapes et commente ; le jury y consulte les livrables ; l'administration y supervise l'état et l'éligibilité en lecture seule pédagogique.",
+    a: "Chaque projet dispose d'un espace centralisé unique (/projects/:id) dont l'affichage s'adapte au rôle : les étudiants y suivent les étapes et déposent leurs livrables versionnés (v1, v2...) ; l'encadrant y définit seul le pourcentage d'avancement (%), valide les étapes et les livrables ; le jury y consulte le dossier ; l'administration y supervise l'état et l'éligibilité en lecture seule pédagogique.",
   },
 ];
 
 export const HelpFaqPage: React.FC = () => (
   <div className="min-h-screen bg-[#F4F7FA] text-[#223247] flex flex-col">
-    <header className="univ-header sticky top-0 z-30 text-white shadow-sm">
-      <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3 lg:px-6">
-        <Link to="/" className="flex items-center gap-3">
-          <UniversityLogo size="md" variant="circle" />
-          <div>
-            <div className="text-sm font-bold tracking-wide text-white">{t.appName}</div>
-            <div className="text-[11px] text-slate-300">{t.departmentDefault}</div>
-          </div>
-        </Link>
-        <div className="flex items-center gap-2.5">
-          <Link
-            to="/"
-            className="inline-flex items-center gap-1.5 rounded-[4px] border border-white/30 bg-white/10 px-3 py-1.5 text-xs font-medium text-white hover:bg-white/20"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" /> Accueil
-          </Link>
-          <Link
-            to="/login"
-            className="rounded-[4px] bg-[#0D6EFD] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#0B5ED7]"
-          >
-            Se connecter
-          </Link>
-        </div>
-      </div>
-    </header>
+    <PublicHeader active="faq" />
 
     <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-10 lg:px-6 space-y-8">
       <div className="text-center">

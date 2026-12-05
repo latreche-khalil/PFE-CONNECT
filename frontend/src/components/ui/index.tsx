@@ -50,7 +50,7 @@ export const Card: React.FC<{
           {title && (
             <h3
               className={`text-sm font-bold tracking-tight ${
-                headerVariant === 'dark' ? 'text-white' : 'text-[#2C4B7C]'
+                headerVariant === 'dark' ? 'text-white' : 'text-[#1E3350]'
               }`}
             >
               {title}
@@ -58,8 +58,8 @@ export const Card: React.FC<{
           )}
           {subtitle && (
             <p
-              className={`mt-0.5 text-xs ${
-                headerVariant === 'dark' ? 'text-slate-200' : 'text-slate-500'
+              className={`mt-0.5 text-xs font-medium ${
+                headerVariant === 'dark' ? 'text-slate-200' : 'text-slate-700'
               }`}
             >
               {subtitle}
@@ -96,14 +96,20 @@ export const Button: React.FC<
   />
 );
 
+export function progressBarColor(value: number): string {
+  const clamped = Math.max(0, Math.min(100, value || 0));
+  if (clamped <= 33) return 'bg-red-500';
+  if (clamped <= 66) return 'bg-amber-400';
+  return 'bg-emerald-500';
+}
+
 export const ScoreBar: React.FC<{ label: string; value: number; weightLabel?: string }> = ({
   label,
   value,
   weightLabel,
 }) => {
   const clamped = Math.max(0, Math.min(100, value));
-  const barColor =
-    clamped >= 80 ? 'bg-[#0D6EFD]' : clamped >= 55 ? 'bg-[#374A67]' : 'bg-amber-600';
+  const barColor = progressBarColor(clamped);
   return (
     <div>
       <div className="mb-1 flex items-center justify-between text-xs">

@@ -1,6 +1,9 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
+  ArrowDown,
+  ArrowUp,
   Calendar,
+  ListChecks,
   Lock,
   Plus,
   ShieldCheck,
@@ -9,6 +12,7 @@ import {
   Unlock,
   X,
 } from 'lucide-react';
+import { api, extractErrorMessage } from '../../../api/client';
 import { Badge, Button, Card } from '../../../components/ui';
 import { CampaignPhasesState } from '../../../types';
 import {
@@ -26,7 +30,16 @@ const CORE_PHASE_KEYS = new Set([
   'defenses',
 ]);
 
-type SettingsSection = 'academic' | 'calendar' | 'phases';
+type SettingsSection = 'academic' | 'calendar' | 'stages' | 'phases';
+
+interface StageTemplateDraft {
+  order_index: number;
+  code: string;
+  title: string;
+  description: string;
+  default_offset_days: number;
+  is_required: boolean;
+}
 
 interface Props {
   acadYear: string;
@@ -84,6 +97,54 @@ export const SettingsTab: React.FC<Props> = ({
 }) => {
   const [activeSection, setActiveSection] = useState<SettingsSection>('academic');
   const [newSpecInput, setNewSpecInput] = useState('');
+  const [defaultStages, setDefaultStages] = useState<StageTemplateDraft[]>([]);
+  const [savingStages, setSavingStages] = useState(false);
+  const [stagesFeedback, setStagesFeedback] = useState<{ type: 'success' | 'error'; msg: string } | null>(null);
+
+  useEffect(() => {
+    api
+      .get('/academic-config/my-stages')
+      .then((res) => {
+        if (Array.isArray(res.data?.stages)) setDefaultStages(res.data.stages);
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleMoveDefaultStage = (idx: number, dir: -1 | 1) => {
+    const nextIdx = idx + dir;
+    if (nextIdx < 0 || nextIdx >= defaultStages.length) return;
+    const copy = [...defaultStages];
+    const [item] = copy.splice(idx, 1);
+    copy.splice(nextIdx, 0, item);
+    setDefaultStages(copy.map((s, i) => ({ ...s, order_index: i + 1 })));
+  };
+
+  const handleSaveDefaultStages = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (defaultStages.length === 0) return;
+    setSavingStages(true);
+    setStagesFeedback(null);
+    try {
+      const payload = defaultStages.map((s, i) => ({
+        order_index: i + 1,
+        code: (s.code || `STAGE_${i + 1}`).trim().toUpperCase().replace(/[^A-Z0-9_]+/g, '_').slice(0, 48),
+        title: s.title.trim(),
+        description: (s.description || '').trim(),
+        default_offset_days: Math.max(1, Number(s.default_offset_days || 15)),
+        is_required: s.is_required !== false,
+      }));
+      await api.put('/academic-config/my-stages', payload);
+      setDefaultStages(payload);
+      setStagesFeedback({
+        type: 'success',
+        msg: 'Étapes par défaut enregistrées. Elles seront appliquées automatiquement à chaque nouveau projet (et personnalisables par l’encadrant).',
+      });
+    } catch (err) {
+      setStagesFeedback({ type: 'error', msg: extractErrorMessage(err) });
+    } finally {
+      setSavingStages(false);
+    }
+  };
 
   const parsedSpecs = useMemo(
     () =>
@@ -156,6 +217,12 @@ export const SettingsTab: React.FC<Props> = ({
       label: 'Calendrier PFE',
       badge: `${calendarPhases.length} phases`,
       icon: <Calendar className="h-4 w-4" />,
+    },
+    {
+      id: 'stages',
+      label: 'Étapes PFE par défaut',
+      badge: `${defaultStages.length}`,
+      icon: <ListChecks className="h-4 w-4" />,
     },
     {
       id: 'phases',
@@ -765,6 +832,147 @@ export const SettingsTab: React.FC<Props> = ({
               </div>
               <Button type="submit" disabled={savingCalendar}>
                 {savingCalendar ? 'Enregistrement...' : 'Enregistrer le calendrier'}
+              </Button>
+            </div>
+          </form>
+        </Card>
+      )}
+
+      {/* Section 2b: Étapes PFE par défaut (modèle initial défini par l'administration) */}
+      {activeSection === 'stages' && (
+        <Card
+          title={`Étapes PFE par défaut (${defaultStages.length})`}
+          subtitle="Ordre et intitulés initiaux appliqués à chaque nouveau projet. Chaque encadrant peut ensuite les adapter sur ses projets (avec suivi visible par l'administration)."
+        >
+          <form onSubmit={handleSaveDefaultStages} className="space-y-3.5">
+            {stagesFeedback && (
+              <div
+                className={`rounded-[5px] border px-3.5 py-2.5 text-xs font-medium ${
+                  stagesFeedback.type === 'success'
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                    : 'border-red-200 bg-red-50 text-red-900'
+                }`}
+              >
+                {stagesFeedback.msg}
+              </div>
+            )}
+
+            <div className="space-y-2.5">
+              {defaultStages.map((st, idx) => (
+                <div
+                  key={`${st.code}-${idx}`}
+                  className="rounded-[6px] border border-[#D8DEE6] bg-[#F8FAFC] p-3 text-xs space-y-2"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-[#2C4B7C]">Étape {idx + 1}</span>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        disabled={idx === 0}
+                        onClick={() => handleMoveDefaultStage(idx, -1)}
+                        className="rounded border border-slate-200 bg-white p-1 text-slate-600 hover:bg-slate-100 disabled:opacity-30"
+                        title="Monter"
+                      >
+                        <ArrowUp className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={idx === defaultStages.length - 1}
+                        onClick={() => handleMoveDefaultStage(idx, 1)}
+                        className="rounded border border-slate-200 bg-white p-1 text-slate-600 hover:bg-slate-100 disabled:opacity-30"
+                        title="Descendre"
+                      >
+                        <ArrowDown className="h-3.5 w-3.5" />
+                      </button>
+                      {defaultStages.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDefaultStages(
+                              defaultStages
+                                .filter((_, i) => i !== idx)
+                                .map((item, i) => ({ ...item, order_index: i + 1 }))
+                            )
+                          }
+                          className="rounded border border-slate-200 bg-white p-1 text-red-600 hover:bg-red-50"
+                          title="Supprimer cette étape"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <div className="grid gap-2 sm:grid-cols-12">
+                    <div className="sm:col-span-5">
+                      <input
+                        required
+                        minLength={2}
+                        value={st.title}
+                        onChange={(e) => {
+                          const next = [...defaultStages];
+                          next[idx] = { ...next[idx], title: e.target.value };
+                          setDefaultStages(next);
+                        }}
+                        placeholder="Titre de l'étape"
+                        className="input-field bg-white text-xs font-semibold"
+                      />
+                    </div>
+                    <div className="sm:col-span-5">
+                      <input
+                        value={st.description}
+                        onChange={(e) => {
+                          const next = [...defaultStages];
+                          next[idx] = { ...next[idx], description: e.target.value };
+                          setDefaultStages(next);
+                        }}
+                        placeholder="Description courte..."
+                        className="input-field bg-white text-xs"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <input
+                        type="number"
+                        min={1}
+                        max={365}
+                        value={st.default_offset_days}
+                        onChange={(e) => {
+                          const next = [...defaultStages];
+                          next[idx] = { ...next[idx], default_offset_days: Number(e.target.value) };
+                          setDefaultStages(next);
+                        }}
+                        title="Délai (jours)"
+                        placeholder="Jours"
+                        className="input-field bg-white text-xs"
+                      />
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3">
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={() =>
+                  setDefaultStages([
+                    ...defaultStages,
+                    {
+                      order_index: defaultStages.length + 1,
+                      code: `STAGE_${defaultStages.length + 1}`,
+                      title: `${defaultStages.length + 1}. Nouvelle étape`,
+                      description: '',
+                      default_offset_days: 15,
+                      is_required: true,
+                    },
+                  ])
+                }
+              >
+                <Plus className="h-3.5 w-3.5" /> Ajouter une étape par défaut
+              </Button>
+              <Button type="submit" size="sm" disabled={savingStages}>
+                {savingStages ? 'Enregistrement...' : 'Enregistrer les étapes par défaut'}
               </Button>
             </div>
           </form>

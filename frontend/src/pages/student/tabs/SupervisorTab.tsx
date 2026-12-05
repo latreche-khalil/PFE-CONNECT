@@ -1,7 +1,7 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Calendar, ExternalLink } from 'lucide-react';
-import { Badge, Button, Card, EmptyState, ScoreBar, statusBadgeVariant } from '../../../components/ui';
+import { Badge, Button, Card, EmptyState, ScoreBar, progressBarColor, statusBadgeVariant } from '../../../components/ui';
 import { t } from '../../../i18n/fr';
 import { ProjectItem } from '../../../types';
 
@@ -99,7 +99,7 @@ export const SupervisorTab: React.FC<Props> = ({
                   </div>
                   <div className="mt-2 h-1.5 w-full max-w-md overflow-hidden rounded-full bg-slate-200">
                     <div
-                      className={`h-full ${m.status === 'APPROVED' ? 'bg-emerald-600' : m.is_delayed ? 'bg-red-600' : 'bg-[#0D6EFD]'}`}
+                      className={`h-full transition-all duration-300 ${progressBarColor(m.progress_pct)}`}
                       style={{ width: `${m.progress_pct}%` }}
                     />
                   </div>
