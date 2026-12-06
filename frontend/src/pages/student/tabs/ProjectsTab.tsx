@@ -43,8 +43,6 @@ interface Props {
   onDetachBaseTopic: () => void;
   onRequestBaseProfChange: (v: boolean) => void;
   onBaseProfMessageChange: (v: string) => void;
-  onFillMedical: () => void;
-  onFillTrustworthyAi: () => void;
   onEditProject: (p: ProjectItem) => void;
   onNavigate: (tab: string) => void;
 }
@@ -58,48 +56,25 @@ export const ProjectsTab: React.FC<Props> = ({
   onSkillsTextChange, onTechTextChange, onResearchTextChange,
   onProjectTypeChange, onTeamMembersTextChange, onVisibilityChange,
   onAnalyze, onCreateProject, onDetachBaseTopic, onRequestBaseProfChange,
-  onBaseProfMessageChange, onFillMedical, onFillTrustworthyAi, onEditProject, onNavigate,
+  onBaseProfMessageChange, onEditProject, onNavigate,
 }) => {
   const navigate = useNavigate();
   return (
     <div className="space-y-5">
       <PhaseDeadlineBanner calendar={pfeCalendar} phaseKey="project_selection" />
-      <div className="grid gap-6 lg:grid-cols-12">
-        <div className="lg:col-span-7">
-          <Card
-            title="Soumettre mon projet PFE"
-            actions={
-              <div className="flex flex-wrap gap-1.5">
-                <Button size="sm" variant="secondary" type="button" onClick={onFillMedical}>Exemple IA</Button>
-                <Button size="sm" variant="secondary" type="button" onClick={onFillTrustworthyAi}>Exemple Trustworthy AI</Button>
-              </div>
-            }
-          >
-            {hasActiveProject ? (
-              <div className="space-y-4 rounded-[4px] border border-amber-300 border-l-4 border-l-amber-600 bg-amber-50/70 p-4 text-xs text-amber-950">
-                <div className="flex items-center gap-2 font-bold text-sm">
-                  <Lock className="h-4 w-4 text-amber-700" />
-                  Un seul projet PFE autorisé par étudiant / groupe
+      <div className={hasActiveProject ? 'space-y-4' : 'grid gap-6 lg:grid-cols-12'}>
+        {!hasActiveProject && (
+          <div className="lg:col-span-7">
+            <Card title="Soumettre mon projet PFE">
+              {topicPhaseClosed ? (
+                <div className="space-y-3 rounded-[4px] border border-amber-300 border-l-4 border-l-amber-600 bg-amber-50/70 p-4 text-xs text-amber-950">
+                  <div className="flex items-center gap-2 font-bold text-sm">
+                    <Lock className="h-4 w-4 text-amber-700" />
+                    Phase de dépôt / choix de sujet clôturée
+                  </div>
+                  <p>La période de sélection des sujets est terminée. Si votre groupe et son sujet ont été validés, ils apparaîtront dès leur importation.</p>
                 </div>
-                <p>
-                  Vous disposez déjà d&apos;un projet PFE actif :{' '}
-                  <strong>« {teamState?.active_project_title || projects[0]?.title} »</strong>.
-                  Pour garantir l&apos;intégrité académique, il est impossible de créer un second projet.
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  <Button size="sm" onClick={() => onNavigate('find-supervisor')}>Voir le Matching IA</Button>
-                  <Button size="sm" variant="secondary" onClick={() => onNavigate('team')}>Gérer mon groupe</Button>
-                </div>
-              </div>
-            ) : topicPhaseClosed ? (
-              <div className="space-y-3 rounded-[4px] border border-amber-300 border-l-4 border-l-amber-600 bg-amber-50/70 p-4 text-xs text-amber-950">
-                <div className="flex items-center gap-2 font-bold text-sm">
-                  <Lock className="h-4 w-4 text-amber-700" />
-                  Phase de dépôt / choix de sujet clôturée
-                </div>
-                <p>La période de sélection des sujets est terminée. Si votre groupe et son sujet ont été validés, ils apparaîtront dès leur importation.</p>
-              </div>
-            ) : (
+              ) : (
               <form onSubmit={onCreateProject} className="space-y-4">
                 {teamState?.in_team && (
                   <div className="rounded border border-[#B6D4FE] border-l-4 border-l-[#0D6EFD] bg-[#EFF6FF] px-3.5 py-2.5 text-xs text-[#1E3A5F]">
@@ -241,12 +216,13 @@ export const ProjectsTab: React.FC<Props> = ({
                     : 'Enregistrer le projet et trouver un encadrant'}
                 </Button>
               </form>
-            )}
-          </Card>
-        </div>
+              )}
+            </Card>
+          </div>
+        )}
 
-        <div className="space-y-4 lg:col-span-5">
-          <Card title={`Mes projets enregistrés (${projects.length})`}>
+        <div className={hasActiveProject ? 'space-y-4' : 'space-y-4 lg:col-span-5'}>
+          <Card title={hasActiveProject ? 'Mon projet PFE' : `Mes projets enregistrés (${projects.length})`}>
             {projects.length === 0 ? (
               <EmptyState
                 title="Aucun projet déposé"

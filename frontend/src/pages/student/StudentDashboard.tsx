@@ -676,8 +676,6 @@ export const StudentDashboard: React.FC = () => {
               onDetachBaseTopic={() => setBaseTopic(null)}
               onRequestBaseProfChange={setRequestBaseProfDirectly}
               onBaseProfMessageChange={setBaseProfMessage}
-              onFillMedical={() => { setBaseTopic(null); setTitle("Classification d'images médicales par Deep Learning et IA explicable"); setDescription('Develop a deep learning application for medical image classification using CNN architectures, PyTorch, and explainable AI (Grad-CAM) to assist clinicians in diagnostic interpretation.'); }}
-              onFillTrustworthyAi={() => { setBaseTopic(null); setTitle('Trustworthy AI : Audit de biais, robustesse adversariale et apprentissage fédéré'); setDescription("Conception d'un framework Trustworthy AI (IA de confiance) en Python et PyTorch évaluant l'équité algorithmique (fairness), la robustesse adversariale, la confidentialité différentielle (privacy-preserving AI) et l'explicabilité SHAP."); }}
               onEditProject={openEditProjectModal}
               onNavigate={setActiveTab}
             />
