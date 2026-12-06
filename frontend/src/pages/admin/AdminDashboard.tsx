@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { BarChart3, Award, BookOpen, Calendar, FileSpreadsheet, FolderKanban, GraduationCap, Settings, ShieldCheck, Sparkles, Upload, UserCog, Users } from 'lucide-react';
+import { BarChart3, Award, BookOpen, Calendar, FileSpreadsheet, FolderKanban, GraduationCap, Settings, ShieldCheck, Sparkles, UserCog, Users } from 'lucide-react';
 import { api, extractErrorMessage } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { AppShell, NavGroup, NavItem } from '../../components/layout/AppShell';
-import { AlertBanner, Button, ConfirmModal, DashboardSkeleton, Modal, ToastNotification } from '../../components/ui';
+import { DashboardSkeleton, ToastNotification } from '../../components/ui';
 import { PfeCalendarPhase } from '../../components/CampaignCalendarCard';
 import { DepartmentDocItem } from '../../components/DepartmentDocumentsCard';
 import { AdminAnalytics, CampaignPhasesState, ProjectItem, ProjectTopicItem, ScheduleResponse } from '../../types';
@@ -12,6 +12,7 @@ import {
   AnalyticsTab, PeopleTab, ProjectsTab, JuryTab,
   AllocationTab, EvaluationsTab, ReportsTab, SettingsTab, PermissionsTab,
 } from './tabs';
+import { AdminModals } from './AdminModals';
 
 type ReportsSubTab = 'exports' | 'import' | 'documents';
 type ImportKind = 'students' | 'professors' | 'topics' | 'rooms' | 'groups_topics';
@@ -1486,622 +1487,176 @@ export const AdminDashboard: React.FC = () => {
         </>
       )}
 
-      {/* Modal: Ajouter Projet & Groupe */}
-      <Modal open={showAdminProjectModal} onClose={() => { setShowAdminProjectModal(false); setAdminProjectModalError(null); }} title="Ajouter un Projet & Groupe validés">
-        <form onSubmit={handleCreateAdminProject} className="space-y-3.5">
-          {adminProjectModalError && (
-            <AlertBanner type="error" message={adminProjectModalError} onDismiss={() => setAdminProjectModalError(null)} />
-          )}
-          {freeStudents.length === 0 ? (
-            <div className="rounded border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950 space-y-2">
-              <p>Aucun étudiant libre. Utilisez l&apos;import Excel/CSV <strong>Groupes &amp; Sujets</strong>.</p>
-              <Button type="button" size="sm" onClick={() => { setShowAdminProjectModal(false); handleOpenGroupsTopicsImport(); }}>
-                <Upload className="h-3.5 w-3.5" /> Ouvrir l&apos;import Excel
-              </Button>
-            </div>
-          ) : (
-            <>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="label-field">Étudiant 1 (Chef de groupe) *</label>
-                  <select required value={adminProjStudent1} onChange={(e) => setAdminProjStudent1(Number(e.target.value))} className="input-field text-xs">
-                    <option value={0}>-- Sélectionner --</option>
-                    {freeStudents.map((s) => <option key={s.id} value={s.id}>{s.full_name} ({s.student_number})</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label className="label-field">Coéquipier (facultatif)</label>
-                  <select value={adminProjStudent2} onChange={(e) => setAdminProjStudent2(Number(e.target.value))} className="input-field text-xs">
-                    <option value={0}>Aucun (Monôme)</option>
-                    {freeStudents.filter((s) => s.id !== adminProjStudent1).map((s) => <option key={s.id} value={s.id}>{s.full_name} ({s.student_number})</option>)}
-                  </select>
-                </div>
-              </div>
-              <div>
-                <label className="label-field">Titre du sujet validé *</label>
-                <input required minLength={5} value={adminProjTitle} onChange={(e) => setAdminProjTitle(e.target.value)} placeholder="Ex. Diagnostic médical par Deep Learning explicable" className="input-field" />
-              </div>
-              <div>
-                <label className="label-field">Description du projet *</label>
-                <textarea required minLength={10} rows={3} value={adminProjDesc} onChange={(e) => setAdminProjDesc(e.target.value)} placeholder="Contexte, objectifs et technologies..." className="input-field" />
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="label-field">Domaine (optionnel)</label>
-                  <input value={adminProjDomain} onChange={(e) => setAdminProjDomain(e.target.value)} placeholder="Ex. Intelligence Artificielle" className="input-field text-xs" />
-                </div>
-                <div>
-                  <label className="label-field">Compétences (séparées par virgules)</label>
-                  <input value={adminProjSkills} onChange={(e) => setAdminProjSkills(e.target.value)} placeholder="Python, Deep Learning, FastAPI" className="input-field text-xs" />
-                </div>
-              </div>
-              <div>
-                <label className="label-field">Encadrant (laisser vide pour l&apos;allocation IA)</label>
-                <select value={adminProjSupervisorId} onChange={(e) => setAdminProjSupervisorId(Number(e.target.value))} className="input-field text-xs">
-                  <option value={0}>Non affecté (à répartir via IA / OR-Tools)</option>
-                  {professors.map((p) => <option key={p.id} value={p.id}>{p.full_name} ({p.current_supervision_count}/{p.maximum_supervision_capacity})</option>)}
-                </select>
-              </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <Button type="button" variant="secondary" onClick={() => setShowAdminProjectModal(false)}>Annuler</Button>
-                <Button type="submit" disabled={creatingAdminProject}>{creatingAdminProject ? 'Enregistrement...' : 'Créer le projet & groupe'}</Button>
-              </div>
-            </>
-          )}
-        </form>
-      </Modal>
-
-      {/* Modal: Saisie Note PV */}
-      <Modal open={Boolean(pvGradeModalTarget)} onClose={() => { setPvGradeModalTarget(null); setPvGradeModalError(null); }} title={`Saisie / Correction Note PV — ${pvGradeModalTarget?.project_title || ''}`}>
-        <form onSubmit={handleSavePvGrade} className="space-y-4">
-          {pvGradeModalError && (
-            <AlertBanner type="error" message={pvGradeModalError} onDismiss={() => setPvGradeModalError(null)} />
-          )}
-          <div>
-            <label className="label-field">Note finale de soutenance (/20) *</label>
-            <input type="number" required min={0} max={20} step={0.25} value={pvScore} onChange={(e) => setPvScore(e.target.value)} className="input-field font-bold" />
-          </div>
-          <div>
-            <label className="label-field">Observations du jury / PV</label>
-            <textarea rows={2} value={pvComments} onChange={(e) => setPvComments(e.target.value)} placeholder="Appréciation générale..." className="input-field" />
-          </div>
-          <div>
-            <label className="label-field">Motif d&apos;audit obligatoire *</label>
-            <input required minLength={3} value={pvReason} onChange={(e) => setPvReason(e.target.value)} className="input-field" />
-          </div>
-          <label className="flex items-center gap-2 text-xs font-medium text-[#223247] cursor-pointer">
-            <input type="checkbox" checked={pvAutoApprove} onChange={(e) => setPvAutoApprove(e.target.checked)} className="h-4 w-4 accent-[#0D6EFD]" />
-            Approuver et publier immédiatement aux étudiants
-          </label>
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="secondary" onClick={() => { setPvGradeModalTarget(null); setPvGradeModalError(null); }}>Annuler</Button>
-            <Button type="submit" disabled={savingPvGrade}>{savingPvGrade ? 'Enregistrement...' : 'Enregistrer la note PV'}</Button>
-          </div>
-        </form>
-      </Modal>
-
-      {/* Modal: Capacités & Éligibilité Enseignant */}
-      <Modal
-        open={Boolean(capModalProf)}
-        onClose={() => { setCapModalProf(null); setCapModalError(null); }}
-        title={`Capacités — ${capModalProf?.full_name || ''}`}
-        maxWidth="max-w-md"
-      >
-        <form onSubmit={handleSaveProfCapacity} className="space-y-3.5">
-          {capModalError && (
-            <AlertBanner type="error" message={capModalError} onDismiss={() => setCapModalError(null)} />
-          )}
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <label className="label-field">Capacité max encadrement *</label>
-              <input
-                type="number"
-                required
-                min={capModalProf?.current_supervision_count || 0}
-                max={20}
-                value={capMaxSup}
-                onChange={(e) => setCapMaxSup(Number(e.target.value))}
-                className="input-field"
-              />
-            </div>
-            <div>
-              <label className="label-field">Capacité max jury *</label>
-              <input
-                type="number"
-                required
-                min={0}
-                max={30}
-                value={capMaxJury}
-                onChange={(e) => setCapMaxJury(Number(e.target.value))}
-                className="input-field"
-              />
-            </div>
-          </div>
-          <label className="flex items-center gap-2 text-xs font-medium text-[#223247] cursor-pointer">
-            <input type="checkbox" checked={capAvail} onChange={(e) => setCapAvail(e.target.checked)} className="h-4 w-4 accent-[#0D6EFD]" />
-            Disponible pour de nouveaux encadrements
-          </label>
-          <label className="flex items-center gap-2 text-xs font-medium text-[#223247] cursor-pointer">
-            <input type="checkbox" checked={capJuryElig} onChange={(e) => setCapJuryElig(e.target.checked)} className="h-4 w-4 accent-[#0D6EFD]" />
-            Éligible aux jurys de soutenance
-          </label>
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="secondary" onClick={() => setCapModalProf(null)}>Annuler</Button>
-            <Button type="submit" disabled={savingCap}>{savingCap ? 'Enregistrement...' : 'Enregistrer'}</Button>
-          </div>
-        </form>
-      </Modal>
-
-      {/* Modal: Ajouter / Modifier un Étudiant */}
-      <Modal
-        open={studentModalOpen}
-        onClose={() => { setStudentModalOpen(false); setStudentModalError(null); }}
-        title={editingStudent ? `Modifier l'étudiant — ${editingStudent.full_name}` : 'Ajouter un étudiant'}
-      >
-        <form onSubmit={handleSaveStudent} className="space-y-3.5">
-          {studentModalError && (
-            <AlertBanner type="error" message={studentModalError} onDismiss={() => setStudentModalError(null)} />
-          )}
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <label className="label-field">Nom complet *</label>
-              <input
-                required
-                minLength={3}
-                maxLength={160}
-                value={stuFullName}
-                onChange={(e) => setStuFullName(e.target.value)}
-                placeholder="Ex. BENALI Mohamed"
-                className="input-field text-xs"
-              />
-            </div>
-            <div>
-              <label className="label-field">Matricule *</label>
-              <input
-                required
-                minLength={3}
-                maxLength={40}
-                value={stuNumber}
-                onChange={(e) => setStuNumber(e.target.value)}
-                placeholder="Ex. 222231045612"
-                className="input-field font-mono text-xs"
-              />
-            </div>
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <label className="label-field">Adresse e-mail universitaire *</label>
-              <input
-                type="email"
-                required
-                value={stuEmail}
-                onChange={(e) => setStuEmail(e.target.value)}
-                placeholder="nom.prenom@univ-skikda.dz"
-                className="input-field text-xs"
-              />
-            </div>
-            <div>
-              <label className="label-field">Année universitaire *</label>
-              <input
-                required
-                minLength={2}
-                maxLength={40}
-                value={stuAcadYear}
-                onChange={(e) => setStuAcadYear(e.target.value)}
-                placeholder="2026/2027"
-                className="input-field text-xs"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="label-field">Parcours / Spécialité *</label>
-            <select
-              value={stuSpec}
-              onChange={(e) => setStuSpec(e.target.value)}
-              className="input-field text-xs"
-            >
-              {studentSpecOptions.map((sp) => (
-                <option key={sp} value={sp}>
-                  {sp}
-                </option>
-              ))}
-              <option value="__CUSTOM__">Autre parcours (saisie libre)...</option>
-            </select>
-            {stuSpec === '__CUSTOM__' && (
-              <input
-                required
-                minLength={2}
-                maxLength={120}
-                value={stuCustomSpec}
-                onChange={(e) => setStuCustomSpec(e.target.value)}
-                placeholder="Ex. Master 2 — Intelligence Artificielle"
-                className="input-field mt-2 text-xs"
-              />
-            )}
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <label className="label-field">Compétences techniques (virgules)</label>
-              <input
-                value={stuSkills}
-                onChange={(e) => setStuSkills(e.target.value)}
-                placeholder="Python, React, SQL..."
-                className="input-field text-xs"
-              />
-            </div>
-            <div>
-              <label className="label-field">
-                {editingStudent ? 'Nouveau mot de passe (optionnel)' : 'Mot de passe initial (optionnel)'}
-              </label>
-              <input
-                type="password"
-                minLength={6}
-                maxLength={128}
-                value={stuPassword}
-                onChange={(e) => setStuPassword(e.target.value)}
-                placeholder={editingStudent ? 'Laisser vide pour conserver' : 'Par défaut : Student123!'}
-                className="input-field text-xs"
-              />
-            </div>
-          </div>
-
-          <label className="flex items-center gap-2 text-xs font-medium text-[#223247] cursor-pointer">
-            <input
-              type="checkbox"
-              checked={stuActive}
-              onChange={(e) => setStuActive(e.target.checked)}
-              className="h-4 w-4 accent-[#0D6EFD]"
-            />
-            Compte étudiant actif (autorisé à se connecter)
-          </label>
-
-          <div className="flex flex-wrap justify-end gap-2 pt-2">
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => { setStudentModalOpen(false); setStudentModalError(null); }}
-            >
-              Annuler
-            </Button>
-            <Button type="submit" disabled={savingStudent}>
-              {savingStudent
-                ? 'Enregistrement...'
-                : editingStudent
-                ? 'Enregistrer les modifications'
-                : "Créer l'étudiant"}
-            </Button>
-          </div>
-        </form>
-      </Modal>
-
-      {/* Modal: Ajouter / Modifier un Enseignant */}
-      <Modal
-        open={profModalOpen}
-        onClose={() => { setProfModalOpen(false); setProfModalError(null); }}
-        title={editingProf ? `Modifier l'enseignant — ${editingProf.full_name}` : 'Ajouter un enseignant'}
-      >
-        <form onSubmit={handleSaveProfessor} className="space-y-3.5">
-          {profModalError && (
-            <AlertBanner type="error" message={profModalError} onDismiss={() => setProfModalError(null)} />
-          )}
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <label className="label-field">Nom complet *</label>
-              <input
-                required minLength={3} maxLength={160}
-                value={profFullName} onChange={(e) => setProfFullName(e.target.value)}
-                placeholder="Ex. Dr. BENSALEM Karim"
-                className="input-field text-xs"
-              />
-            </div>
-            <div>
-              <label className="label-field">Adresse e-mail universitaire *</label>
-              <input
-                type="email" required
-                value={profEmail} onChange={(e) => setProfEmail(e.target.value)}
-                placeholder="k.bensalem@univ-skikda.dz"
-                className="input-field text-xs"
-              />
-            </div>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <label className="label-field">Grade académique</label>
-              <select value={profGrade} onChange={(e) => setProfGrade(e.target.value)} className="input-field text-xs">
-                <option value="Professeur">Professeur</option>
-                <option value="MCA">MCA (Maître de Conférences A)</option>
-                <option value="MCB">MCB (Maître de Conférences B)</option>
-                <option value="MAA">MAA (Maître Assistant A)</option>
-                <option value="MAB">MAB (Maître Assistant B)</option>
-              </select>
-            </div>
-            <div>
-              <label className="label-field">Spécialisation *</label>
-              <input
-                required minLength={2} maxLength={160}
-                value={profSpec} onChange={(e) => setProfSpec(e.target.value)}
-                placeholder="Ex. Intelligence Artificielle & Web"
-                className="input-field text-xs"
-              />
-            </div>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <label className="label-field">Domaines (virgules)</label>
-              <input
-                value={profDomains} onChange={(e) => setProfDomains(e.target.value)}
-                placeholder="IA, Génie Logiciel, Sécurité"
-                className="input-field text-xs"
-              />
-            </div>
-            <div>
-              <label className="label-field">Compétences techniques (virgules)</label>
-              <input
-                value={profSkills} onChange={(e) => setProfSkills(e.target.value)}
-                placeholder="Python, Machine Learning, React"
-                className="input-field text-xs"
-              />
-            </div>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <div>
-              <label className="label-field">Cap. max encadrement</label>
-              <input
-                type="number" min={editingProf?.current_supervision_count || 0} max={20}
-                value={profMaxSup} onChange={(e) => setProfMaxSup(Number(e.target.value))}
-                className="input-field text-xs"
-              />
-            </div>
-            <div>
-              <label className="label-field">Cap. max jury</label>
-              <input
-                type="number" min={0} max={30}
-                value={profMaxJury} onChange={(e) => setProfMaxJury(Number(e.target.value))}
-                className="input-field text-xs"
-              />
-            </div>
-            <div>
-              <label className="label-field">{editingProf ? 'Nouveau MDP (opt.)' : 'MDP initial (opt.)'}</label>
-              <input
-                type="password" minLength={6} maxLength={128}
-                value={profPassword} onChange={(e) => setProfPassword(e.target.value)}
-                placeholder={editingProf ? 'Inchangé si vide' : 'Défaut : Prof123!'}
-                className="input-field text-xs"
-              />
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-4 text-xs font-medium text-[#223247]">
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input type="checkbox" checked={profAvail} onChange={(e) => setProfAvail(e.target.checked)} className="h-4 w-4 accent-[#0D6EFD]" />
-              Disponible pour encadrer
-            </label>
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input type="checkbox" checked={profJuryElig} onChange={(e) => setProfJuryElig(e.target.checked)} className="h-4 w-4 accent-[#0D6EFD]" />
-              Éligible aux jurys
-            </label>
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input type="checkbox" checked={profActive} onChange={(e) => setProfActive(e.target.checked)} className="h-4 w-4 accent-[#0D6EFD]" />
-              Compte actif
-            </label>
-          </div>
-          <div className="flex flex-wrap justify-end gap-2 pt-2">
-            <Button type="button" variant="secondary" onClick={() => { setProfModalOpen(false); setProfModalError(null); }}>
-              Annuler
-            </Button>
-            <Button type="submit" disabled={savingProf}>
-              {savingProf ? 'Enregistrement...' : editingProf ? 'Enregistrer les modifications' : "Créer l'enseignant"}
-            </Button>
-          </div>
-        </form>
-      </Modal>
-
-      {/* Modal: Modifier Projet PFE */}
-      <Modal
-        open={Boolean(editProjectTarget)}
-        onClose={() => { setEditProjectTarget(null); setEditProjError(null); }}
-        title={`Modifier le projet — ${editProjectTarget?.title || ''}`}
-      >
-        <form onSubmit={handleSaveEditProject} className="space-y-3.5">
-          {editProjError && (
-            <AlertBanner type="error" message={editProjError} onDismiss={() => setEditProjError(null)} />
-          )}
-          <div>
-            <label className="label-field">Titre *</label>
-            <input required minLength={5} maxLength={220} value={editProjTitle} onChange={(e) => setEditProjTitle(e.target.value)} className="input-field" />
-          </div>
-          <div>
-            <label className="label-field">Description *</label>
-            <textarea required minLength={15} rows={3} value={editProjDesc} onChange={(e) => setEditProjDesc(e.target.value)} className="input-field" />
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <label className="label-field">Domaine</label>
-              <input value={editProjDomain} onChange={(e) => setEditProjDomain(e.target.value)} className="input-field text-xs" />
-            </div>
-            <div>
-              <label className="label-field">Sous-domaine</label>
-              <input value={editProjSubdomain} onChange={(e) => setEditProjSubdomain(e.target.value)} className="input-field text-xs" />
-            </div>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <label className="label-field">Compétences (virgules)</label>
-              <input value={editProjSkills} onChange={(e) => setEditProjSkills(e.target.value)} className="input-field text-xs" />
-            </div>
-            <div>
-              <label className="label-field">Technologies (virgules)</label>
-              <input value={editProjTechs} onChange={(e) => setEditProjTechs(e.target.value)} className="input-field text-xs" />
-            </div>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <label className="label-field">Axes de recherche (virgules)</label>
-              <input value={editProjResearch} onChange={(e) => setEditProjResearch(e.target.value)} className="input-field text-xs" />
-            </div>
-            <div>
-              <label className="label-field">Visibilité</label>
-              <select value={editProjVis} onChange={(e) => setEditProjVis(e.target.value as 'PUBLIC' | 'PRIVATE')} className="input-field text-xs">
-                <option value="PUBLIC">Public</option>
-                <option value="PRIVATE">Privé</option>
-              </select>
-            </div>
-          </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="secondary" onClick={() => setEditProjectTarget(null)}>Annuler</Button>
-            <Button type="submit" disabled={savingEditProj}>{savingEditProj ? 'Enregistrement...' : 'Enregistrer'}</Button>
-          </div>
-        </form>
-      </Modal>
-
-      {/* Modal: Modifier Sujet du Catalogue */}
-      <Modal
-        open={Boolean(editTopicTarget)}
-        onClose={() => { setEditTopicTarget(null); setEditTopicError(null); }}
-        title={`Modifier le sujet — ${editTopicTarget?.title || ''}`}
-      >
-        <form onSubmit={handleSaveEditTopic} className="space-y-3.5">
-          {editTopicError && (
-            <AlertBanner type="error" message={editTopicError} onDismiss={() => setEditTopicError(null)} />
-          )}
-          <div>
-            <label className="label-field">Titre du sujet *</label>
-            <input required minLength={5} maxLength={220} value={editTopicTitle} onChange={(e) => setEditTopicTitle(e.target.value)} className="input-field" />
-          </div>
-          <div>
-            <label className="label-field">Description *</label>
-            <textarea required minLength={15} rows={3} value={editTopicDesc} onChange={(e) => setEditTopicDesc(e.target.value)} className="input-field" />
-          </div>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <div>
-              <label className="label-field">Domaine *</label>
-              <input required value={editTopicDomain} onChange={(e) => setEditTopicDomain(e.target.value)} className="input-field text-xs" />
-            </div>
-            <div>
-              <label className="label-field">Statut</label>
-              <select value={editTopicStatus} onChange={(e) => setEditTopicStatus(e.target.value as 'OPEN' | 'FILLED' | 'CLOSED')} className="input-field text-xs">
-                <option value="OPEN">Ouvert</option>
-                <option value="FILLED">Pourvu</option>
-                <option value="CLOSED">Clôturé</option>
-              </select>
-            </div>
-            <div>
-              <label className="label-field">Capacité disponible</label>
-              <input type="number" min={0} max={6} value={editTopicCap} onChange={(e) => setEditTopicCap(Number(e.target.value))} className="input-field text-xs" />
-            </div>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <label className="label-field">Compétences requises (virgules)</label>
-              <input value={editTopicSkills} onChange={(e) => setEditTopicSkills(e.target.value)} className="input-field text-xs" />
-            </div>
-            <div>
-              <label className="label-field">Technologies (virgules)</label>
-              <input value={editTopicTechs} onChange={(e) => setEditTopicTechs(e.target.value)} className="input-field text-xs" />
-            </div>
-          </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="secondary" onClick={() => setEditTopicTarget(null)}>Annuler</Button>
-            <Button type="submit" disabled={savingEditTopic}>{savingEditTopic ? 'Enregistrement...' : 'Enregistrer'}</Button>
-          </div>
-        </form>
-      </Modal>
-
-      {/* Modal: Ajustement Manuel Jury & Créneau */}
-      <Modal
-        open={Boolean(editDefenseTarget)}
-        onClose={() => { setEditDefenseTarget(null); setEditDefError(null); }}
-        title={`Modifier jury / créneau — ${editDefenseTarget?.project_title || ''}`}
-      >
-        <form onSubmit={handleSaveEditDefense} className="space-y-3.5">
-          {editDefError && (
-            <AlertBanner type="error" message={editDefError} onDismiss={() => setEditDefError(null)} />
-          )}
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <label className="label-field">Salle *</label>
-              <select value={editDefRoomId} onChange={(e) => setEditDefRoomId(Number(e.target.value))} className="input-field text-xs">
-                {rooms.filter((r) => r.is_active).map((r) => (
-                  <option key={r.id} value={r.id}>{r.name} ({r.capacity} pl.)</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="label-field">Créneau horaire *</label>
-              <select value={editDefSlotId} onChange={(e) => setEditDefSlotId(Number(e.target.value))} className="input-field text-xs">
-                {slots.map((sl) => (
-                  <option key={sl.id} value={sl.id}>{sl.date} · {sl.start_time}–{sl.end_time} ({sl.label})</option>
-                ))}
-              </select>
-            </div>
-          </div>
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <label className="label-field mb-0">Membres du jury *</label>
-              <Button
-                type="button"
-                size="sm"
-                variant="secondary"
-                onClick={() => setEditDefMembers((prev) => [...prev, { professor_id: professors[0]?.id || 0, role: 'EXAMINER' }])}
-              >
-                + Membre
-              </Button>
-            </div>
-            {editDefMembers.map((m, idx) => (
-              <div key={idx} className="grid grid-cols-1 sm:grid-cols-12 items-center gap-2 rounded border border-slate-200 bg-slate-50/70 p-2 sm:border-0 sm:bg-transparent sm:p-0">
-                <select
-                  value={m.role}
-                  onChange={(e) => setEditDefMembers((prev) => prev.map((it, i) => (i === idx ? { ...it, role: e.target.value } : it)))}
-                  className="input-field sm:col-span-4 text-xs"
-                >
-                  <option value="PRESIDENT">Président</option>
-                  <option value="EXAMINER">Examinateur</option>
-                  <option value="RAPPORTEUR">Rapporteur</option>
-                </select>
-                <select
-                  value={m.professor_id}
-                  onChange={(e) => setEditDefMembers((prev) => prev.map((it, i) => (i === idx ? { ...it, professor_id: Number(e.target.value) } : it)))}
-                  className="input-field sm:col-span-6 text-xs"
-                >
-                  {professors.filter((p) => p.is_jury_eligible).map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.full_name} ({p.current_jury_count}/{p.maximum_jury_capacity})
-                    </option>
-                  ))}
-                </select>
-                <div className="sm:col-span-2 text-right">
-                  {editDefMembers.length > 1 && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => setEditDefMembers((prev) => prev.filter((_, i) => i !== idx))}
-                    >
-                      Retirer
-                    </Button>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="secondary" onClick={() => setEditDefenseTarget(null)}>Annuler</Button>
-            <Button type="submit" disabled={savingEditDef}>{savingEditDef ? 'Validation...' : 'Enregistrer le jury'}</Button>
-          </div>
-        </form>
-      </Modal>
-
-      <ConfirmModal
-        open={Boolean(confirmState)}
-        title={confirmState?.title || ''}
-        message={confirmState?.message || ''}
-        confirmLabel={confirmState?.confirmLabel}
-        variant={confirmState?.variant}
-        loading={confirmBusy}
-        onConfirm={runConfirmedAction}
-        onCancel={() => { if (!confirmBusy) setConfirmState(null); }}
+      {/* Modals (extracted to AdminModals.tsx) */}
+      <AdminModals
+        freeStudents={freeStudents}
+        professors={professors}
+        rooms={rooms}
+        slots={slots}
+        studentSpecOptions={studentSpecOptions}
+        showAdminProjectModal={showAdminProjectModal}
+        adminProjectModalError={adminProjectModalError}
+        adminProjStudent1={adminProjStudent1}
+        adminProjStudent2={adminProjStudent2}
+        adminProjTitle={adminProjTitle}
+        adminProjDesc={adminProjDesc}
+        adminProjDomain={adminProjDomain}
+        adminProjSkills={adminProjSkills}
+        adminProjSupervisorId={adminProjSupervisorId}
+        creatingAdminProject={creatingAdminProject}
+        onCloseAdminProjectModal={() => { setShowAdminProjectModal(false); setAdminProjectModalError(null); }}
+        onDismissAdminProjectError={() => setAdminProjectModalError(null)}
+        onOpenGroupsTopicsImportFromModal={() => { setShowAdminProjectModal(false); handleOpenGroupsTopicsImport(); }}
+        onChangeAdminProjStudent1={setAdminProjStudent1}
+        onChangeAdminProjStudent2={setAdminProjStudent2}
+        onChangeAdminProjTitle={setAdminProjTitle}
+        onChangeAdminProjDesc={setAdminProjDesc}
+        onChangeAdminProjDomain={setAdminProjDomain}
+        onChangeAdminProjSkills={setAdminProjSkills}
+        onChangeAdminProjSupervisorId={setAdminProjSupervisorId}
+        onSubmitAdminProject={handleCreateAdminProject}
+        pvGradeModalTarget={pvGradeModalTarget}
+        pvGradeModalError={pvGradeModalError}
+        pvScore={pvScore}
+        pvComments={pvComments}
+        pvReason={pvReason}
+        pvAutoApprove={pvAutoApprove}
+        savingPvGrade={savingPvGrade}
+        onClosePvGradeModal={() => { setPvGradeModalTarget(null); setPvGradeModalError(null); }}
+        onDismissPvGradeError={() => setPvGradeModalError(null)}
+        onChangePvScore={setPvScore}
+        onChangePvComments={setPvComments}
+        onChangePvReason={setPvReason}
+        onChangePvAutoApprove={setPvAutoApprove}
+        onSubmitPvGrade={handleSavePvGrade}
+        capModalProf={capModalProf}
+        capModalError={capModalError}
+        capMaxSup={capMaxSup}
+        capMaxJury={capMaxJury}
+        capAvail={capAvail}
+        capJuryElig={capJuryElig}
+        savingCap={savingCap}
+        onCloseCapModal={() => { setCapModalProf(null); setCapModalError(null); }}
+        onDismissCapError={() => setCapModalError(null)}
+        onChangeCapMaxSup={setCapMaxSup}
+        onChangeCapMaxJury={setCapMaxJury}
+        onChangeCapAvail={setCapAvail}
+        onChangeCapJuryElig={setCapJuryElig}
+        onSubmitProfCapacity={handleSaveProfCapacity}
+        studentModalOpen={studentModalOpen}
+        editingStudent={editingStudent}
+        studentModalError={studentModalError}
+        stuFullName={stuFullName}
+        stuNumber={stuNumber}
+        stuEmail={stuEmail}
+        stuAcadYear={stuAcadYear}
+        stuSpec={stuSpec}
+        stuCustomSpec={stuCustomSpec}
+        stuSkills={stuSkills}
+        stuPassword={stuPassword}
+        stuActive={stuActive}
+        savingStudent={savingStudent}
+        onCloseStudentModal={() => { setStudentModalOpen(false); setStudentModalError(null); }}
+        onDismissStudentError={() => setStudentModalError(null)}
+        onChangeStuFullName={setStuFullName}
+        onChangeStuNumber={setStuNumber}
+        onChangeStuEmail={setStuEmail}
+        onChangeStuAcadYear={setStuAcadYear}
+        onChangeStuSpec={setStuSpec}
+        onChangeStuCustomSpec={setStuCustomSpec}
+        onChangeStuSkills={setStuSkills}
+        onChangeStuPassword={setStuPassword}
+        onChangeStuActive={setStuActive}
+        onSubmitStudent={handleSaveStudent}
+        profModalOpen={profModalOpen}
+        editingProf={editingProf}
+        profModalError={profModalError}
+        profFullName={profFullName}
+        profEmail={profEmail}
+        profGrade={profGrade}
+        profSpec={profSpec}
+        profDomains={profDomains}
+        profSkills={profSkills}
+        profMaxSup={profMaxSup}
+        profMaxJury={profMaxJury}
+        profPassword={profPassword}
+        profAvail={profAvail}
+        profJuryElig={profJuryElig}
+        profActive={profActive}
+        savingProf={savingProf}
+        onCloseProfModal={() => { setProfModalOpen(false); setProfModalError(null); }}
+        onDismissProfError={() => setProfModalError(null)}
+        onChangeProfFullName={setProfFullName}
+        onChangeProfEmail={setProfEmail}
+        onChangeProfGrade={setProfGrade}
+        onChangeProfSpec={setProfSpec}
+        onChangeProfDomains={setProfDomains}
+        onChangeProfSkills={setProfSkills}
+        onChangeProfMaxSup={setProfMaxSup}
+        onChangeProfMaxJury={setProfMaxJury}
+        onChangeProfPassword={setProfPassword}
+        onChangeProfAvail={setProfAvail}
+        onChangeProfJuryElig={setProfJuryElig}
+        onChangeProfActive={setProfActive}
+        onSubmitProfessor={handleSaveProfessor}
+        editProjectTarget={editProjectTarget}
+        editProjError={editProjError}
+        editProjTitle={editProjTitle}
+        editProjDesc={editProjDesc}
+        editProjDomain={editProjDomain}
+        editProjSubdomain={editProjSubdomain}
+        editProjSkills={editProjSkills}
+        editProjTechs={editProjTechs}
+        editProjResearch={editProjResearch}
+        editProjVis={editProjVis}
+        savingEditProj={savingEditProj}
+        onCloseEditProject={() => { setEditProjectTarget(null); setEditProjError(null); }}
+        onDismissEditProjError={() => setEditProjError(null)}
+        onChangeEditProjTitle={setEditProjTitle}
+        onChangeEditProjDesc={setEditProjDesc}
+        onChangeEditProjDomain={setEditProjDomain}
+        onChangeEditProjSubdomain={setEditProjSubdomain}
+        onChangeEditProjSkills={setEditProjSkills}
+        onChangeEditProjTechs={setEditProjTechs}
+        onChangeEditProjResearch={setEditProjResearch}
+        onChangeEditProjVis={setEditProjVis}
+        onSubmitEditProject={handleSaveEditProject}
+        editTopicTarget={editTopicTarget}
+        editTopicError={editTopicError}
+        editTopicTitle={editTopicTitle}
+        editTopicDesc={editTopicDesc}
+        editTopicDomain={editTopicDomain}
+        editTopicStatus={editTopicStatus}
+        editTopicCap={editTopicCap}
+        editTopicSkills={editTopicSkills}
+        editTopicTechs={editTopicTechs}
+        savingEditTopic={savingEditTopic}
+        onCloseEditTopic={() => { setEditTopicTarget(null); setEditTopicError(null); }}
+        onDismissEditTopicError={() => setEditTopicError(null)}
+        onChangeEditTopicTitle={setEditTopicTitle}
+        onChangeEditTopicDesc={setEditTopicDesc}
+        onChangeEditTopicDomain={setEditTopicDomain}
+        onChangeEditTopicStatus={setEditTopicStatus}
+        onChangeEditTopicCap={setEditTopicCap}
+        onChangeEditTopicSkills={setEditTopicSkills}
+        onChangeEditTopicTechs={setEditTopicTechs}
+        onSubmitEditTopic={handleSaveEditTopic}
+        editDefenseTarget={editDefenseTarget}
+        editDefError={editDefError}
+        editDefRoomId={editDefRoomId}
+        editDefSlotId={editDefSlotId}
+        editDefMembers={editDefMembers}
+        savingEditDef={savingEditDef}
+        onCloseEditDefense={() => { setEditDefenseTarget(null); setEditDefError(null); }}
+        onDismissEditDefError={() => setEditDefError(null)}
+        onChangeEditDefRoomId={setEditDefRoomId}
+        onChangeEditDefSlotId={setEditDefSlotId}
+        onChangeEditDefMembers={setEditDefMembers}
+        onSubmitEditDefense={handleSaveEditDefense}
+        confirmState={confirmState}
+        confirmBusy={confirmBusy}
+        onConfirmAction={runConfirmedAction}
+        onCancelConfirm={() => { if (!confirmBusy) setConfirmState(null); }}
       />
     </AppShell>
   );

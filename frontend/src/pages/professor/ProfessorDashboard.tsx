@@ -2,46 +2,33 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
-  ArrowDown,
-  ArrowUp,
   BookPlus,
   Calendar,
   Check,
-  ChevronDown,
-  ChevronRight,
-  ExternalLink,
   FolderCheck,
   Inbox,
   LayoutDashboard,
-  Pencil,
-  Plus,
   SlidersHorizontal,
-  Sparkles,
-  Trash2,
-  X,
 } from 'lucide-react';
 import { api, extractErrorMessage } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { AppShell, NavItem } from '../../components/layout/AppShell';
 import {
-  AlertBanner,
   Badge,
   Button,
-  Card,
-  ConfirmModal,
   DashboardSkeleton,
-  EmptyState,
-  Modal,
   ToastNotification,
-  progressBarColor,
-  statusBadgeVariant,
 } from '../../components/ui';
 import {
-  CampaignCalendarCard,
-  PfeCalendarData,
-  PhaseDeadlineBanner,
-} from '../../components/CampaignCalendarCard';
-import { DepartmentDocumentsCard } from '../../components/DepartmentDocumentsCard';
+  ProfessorOverviewTab,
+  ProfessorRequestsTab,
+  ProfessorSupervisedTab,
+  ProfessorJuriesTab,
+  ProfessorTopicsTab,
+  ProfessorProfileTab,
+} from './tabs';
+import { ProfessorModals } from './ProfessorModals';
+import { PfeCalendarData } from '../../components/CampaignCalendarCard';
 import { t } from '../../i18n/fr';
 import { cleanDisplayName } from '../../utils/format';
 import {
@@ -778,1762 +765,254 @@ export const ProfessorDashboard: React.FC = () => {
         <>
           {/* OVERVIEW */}
           {activeTab === 'overview' && (
-            <div className="space-y-5">
-              <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('supervised')}
-                  className="rounded-[6px] border border-[#D8DEE6] border-t-[3px] border-t-[#374A67] bg-white p-3.5 sm:p-4 text-left shadow-[0_1px_3px_rgba(34,50,71,0.04)] transition-all hover:shadow-md hover:-translate-y-0.5 cursor-pointer"
-                >
-                  <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                    Charge d&apos;encadrement
-                  </div>
-                  <div className="mt-1.5 text-xl sm:text-2xl font-bold text-[#2C4B7C]">
-                    {profile.current_supervision_count} / {profile.maximum_supervision_capacity}
-                  </div>
-                  <div className="mt-2 h-1.5 w-full rounded bg-slate-200">
-                    <div
-                      className={`h-full rounded ${capPct >= 100 ? 'bg-red-600' : 'bg-[#0D6EFD]'}`}
-                      style={{ width: `${Math.min(100, capPct)}%` }}
-                    />
-                  </div>
-                  <div className="mt-1 text-[11px] text-slate-500">
-                    {profile.remaining_capacity} place(s) restante(s)
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('requests')}
-                  className="rounded-[6px] border border-[#D8DEE6] border-t-[3px] border-t-amber-500 bg-white p-3.5 sm:p-4 text-left shadow-[0_1px_3px_rgba(34,50,71,0.04)] transition-all hover:shadow-md hover:-translate-y-0.5 cursor-pointer"
-                >
-                  <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                    Demandes en attente
-                  </div>
-                  <div className="mt-1.5 text-xl sm:text-2xl font-bold text-amber-700">{pendingRequests.length}</div>
-                  <div className="mt-1 text-[11px] text-slate-500">À examiner</div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setActiveTab(topicSelectionClosed ? 'juries' : 'topics')}
-                  className="rounded-[6px] border border-[#D8DEE6] border-t-[3px] border-t-[#0D6EFD] bg-white p-3.5 sm:p-4 text-left shadow-[0_1px_3px_rgba(34,50,71,0.04)] transition-all hover:shadow-md hover:-translate-y-0.5 cursor-pointer"
-                >
-                  <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                    {topicSelectionClosed ? 'Soutenances / Jurys' : 'Sujets publiés'}
-                  </div>
-                  <div className="mt-1.5 text-xl sm:text-2xl font-bold text-[#2C4B7C]">
-                    {topicSelectionClosed ? juryAssignments.length : topics.length}
-                  </div>
-                  <div className="mt-1 text-[11px] text-slate-500">
-                    {topicSelectionClosed ? 'Jurys assignés à évaluer' : 'Dans le catalogue PFE'}
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('profile')}
-                  className="rounded-[6px] border border-[#D8DEE6] border-t-[3px] border-t-emerald-600 bg-white p-3.5 sm:p-4 text-left shadow-[0_1px_3px_rgba(34,50,71,0.04)] transition-all hover:shadow-md hover:-translate-y-0.5 cursor-pointer"
-                >
-                  <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                    Éligibilité Jurys
-                  </div>
-                  <div className="mt-1.5">
-                    <Badge variant={profile.is_jury_eligible ? 'green' : 'neutral'}>
-                      {profile.is_jury_eligible ? 'Éligible' : 'Non éligible'}
-                    </Badge>
-                  </div>
-                  <div className="mt-2 text-[11px] text-slate-500">
-                    Max jury : {profile.maximum_jury_capacity} · Dispos →
-                  </div>
-                </button>
-              </div>
-
-              {pendingRequests.length > 0 && (
-                <Card
-                  title={`Demandes d'encadrement en attente (${pendingRequests.length})`}
-                  actions={
-                    <Button size="sm" variant="secondary" onClick={() => setActiveTab('requests')}>
-                      Tout voir
-                    </Button>
-                  }
-                >
-                  <div className="space-y-3">
-                    {pendingRequests.slice(0, 3).map((r) => (
-                      <div
-                        key={r.id}
-                        className="flex flex-wrap items-center justify-between gap-3 rounded border border-slate-200 bg-[#F8FAFC] p-3.5"
-                      >
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-sm font-bold text-[#2C4B7C]">{r.project_title}</span>
-                            {r.compatibility_score !== null && (
-                              <Badge variant="teal">Compatibilité {r.compatibility_score.toFixed(0)}%</Badge>
-                            )}
-                          </div>
-                          <div className="mt-0.5 text-xs text-slate-600">
-                            Étudiant : <strong>{r.student_name}</strong> ({r.student_number}) · {r.project_domain}
-                          </div>
-                        </div>
-                        <div className="flex gap-2">
-                          <Button
-                            size="sm"
-                            disabled={profile.remaining_capacity <= 0}
-                            onClick={() => {
-                              setDecisionTarget({ req: r, action: 'accept' });
-                              setDecisionNote('Sujet validé et bien aligné avec mes thématiques.');
-                            }}
-                          >
-                            <Check className="h-3.5 w-3.5" /> Accepter
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            onClick={() => {
-                              setDecisionTarget({ req: r, action: 'reject' });
-                              setDecisionNote('');
-                            }}
-                          >
-                            <X className="h-3.5 w-3.5" /> Refuser
-                          </Button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </Card>
-              )}
-
-              <CampaignCalendarCard calendar={pfeCalendar} />
-              <DepartmentDocumentsCard />
-            </div>
+            <ProfessorOverviewTab
+              profile={profile}
+              capPct={capPct}
+              pendingRequests={pendingRequests}
+              topicSelectionClosed={topicSelectionClosed}
+              juryAssignmentsCount={juryAssignments.length}
+              topicsCount={topics.length}
+              pfeCalendar={pfeCalendar}
+              onSelectTab={setActiveTab}
+              onOpenDecision={(req, action, defaultNote) => {
+                setDecisionTarget({ req, action });
+                setDecisionNote(defaultNote);
+              }}
+            />
           )}
 
           {/* SUPERVISION REQUESTS */}
           {activeTab === 'requests' && (
-            <Card
-              title={`Gestion des demandes d'encadrement (${filteredRequests.length})`}
-              subtitle={`Capacité actuelle : ${profile.current_supervision_count}/${profile.maximum_supervision_capacity} (${profile.remaining_capacity} disponible)`}
-              actions={
-                requests.length > 0 ? (
-                  <div className="flex flex-wrap gap-1.5">
-                    {(
-                      [
-                        { id: 'ALL', label: `Toutes (${requests.length})` },
-                        { id: 'PENDING', label: `En attente (${requests.filter((r) => r.status === 'PENDING' || r.status === 'REVISION_REQUESTED').length})` },
-                        { id: 'ACCEPTED', label: `Acceptées (${requests.filter((r) => r.status === 'ACCEPTED').length})` },
-                        { id: 'REJECTED', label: `Refusées (${requests.filter((r) => r.status === 'REJECTED').length})` },
-                      ] as const
-                    ).map((f) => (
-                      <button
-                        key={f.id}
-                        type="button"
-                        onClick={() => setReqStatusFilter(f.id)}
-                        className={`rounded-[5px] px-2.5 py-1 text-xs font-semibold transition-colors ${
-                          reqStatusFilter === f.id
-                            ? 'bg-[#2C4B7C] text-white'
-                            : 'bg-[#F1F5F9] text-[#374A67] hover:bg-[#E2E8F0]'
-                        }`}
-                      >
-                        {f.label}
-                      </button>
-                    ))}
-                  </div>
-                ) : undefined
-              }
-            >
-              {requests.length === 0 ? (
-                <EmptyState
-                  title="Aucune demande reçue"
-                  description="Les demandes soumises par les étudiants apparaîtront ici avec leur score de compatibilité."
-                />
-              ) : filteredRequests.length === 0 ? (
-                <EmptyState
-                  title="Aucune demande dans cette catégorie"
-                  description="Sélectionnez « Toutes » pour afficher l'historique complet des demandes."
-                />
-              ) : (
-                <div className="space-y-4">
-                  {filteredRequests.map((r) => (
-                    <div key={r.id} className="rounded border border-slate-200 bg-[#F8FAFC] p-4">
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <h4 className="text-base font-bold text-[#2C4B7C]">{r.project_title}</h4>
-                            <Badge variant={statusBadgeVariant(r.status)}>
-                              {t.requestStatus[r.status] || r.status}
-                            </Badge>
-                            {r.compatibility_score !== null && (
-                              <Badge variant="teal">Score IA : {r.compatibility_score.toFixed(0)}%</Badge>
-                            )}
-                          </div>
-                          <div className="mt-1 text-xs text-slate-600">
-                            Étudiant : <strong>{r.student_name}</strong> ({r.student_number} · {r.student_email})
-                          </div>
-                          <div className="mt-0.5 text-xs text-slate-500">
-                            Domaine : {r.project_domain} {r.project_subdomain ? `· ${r.project_subdomain}` : ''}
-                          </div>
-                        </div>
-
-                        {(r.status === 'PENDING' || r.status === 'REVISION_REQUESTED') && (
-                          <div className="flex flex-wrap gap-2">
-                            <Button
-                              size="sm"
-                              disabled={profile.remaining_capacity <= 0}
-                              onClick={() => {
-                                setDecisionError(null);
-                                setDecisionTarget({ req: r, action: 'accept' });
-                                setDecisionNote('Projet pertinent, j’accepte l’encadrement.');
-                              }}
-                            >
-                              <Check className="h-3.5 w-3.5" /> Accepter
-                            </Button>
-                            {r.status === 'PENDING' && (
-                              <Button
-                                size="sm"
-                                variant="secondary"
-                                onClick={() => {
-                                  setDecisionError(null);
-                                  setDecisionTarget({ req: r, action: 'revise' });
-                                  setDecisionNote('');
-                                }}
-                              >
-                                Demander modification
-                              </Button>
-                            )}
-                            <Button
-                              size="sm"
-                              variant="danger"
-                              onClick={() => {
-                                setDecisionError(null);
-                                setDecisionTarget({ req: r, action: 'reject' });
-                                setDecisionNote('');
-                              }}
-                            >
-                              <X className="h-3.5 w-3.5" /> Refuser
-                            </Button>
-                          </div>
-                        )}
-                      </div>
-
-                      <p className="mt-3 text-xs text-slate-700 leading-relaxed">{r.project_description}</p>
-
-                      <div className="mt-2.5 flex flex-wrap gap-1">
-                        {[...r.project_skills, ...r.project_technologies].map((sk) => (
-                          <Badge key={sk} variant="neutral">
-                            {sk}
-                          </Badge>
-                        ))}
-                      </div>
-
-                      {r.message && (
-                        <div className="mt-3 rounded border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700">
-                          <strong>Message de l&apos;étudiant :</strong> {r.message}
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </Card>
+            <ProfessorRequestsTab
+              profile={profile}
+              requests={requests}
+              filteredRequests={filteredRequests}
+              reqStatusFilter={reqStatusFilter}
+              onChangeFilter={setReqStatusFilter}
+              onOpenDecision={(req, action, defaultNote) => {
+                setDecisionError(null);
+                setDecisionTarget({ req, action });
+                setDecisionNote(defaultNote);
+              }}
+            />
           )}
 
           {/* SUPERVISED PROJECTS */}
           {activeTab === 'supervised' && (
-            <Card title={`Mes projets encadrés (${supervised.length})`}>
-              {supervised.length === 0 ? (
-                <EmptyState
-                  title="Aucun projet encadré actuellement"
-                  description="Acceptez une demande d'encadrement pour commencer le suivi d'un projet."
-                />
-              ) : (
-                <div className="space-y-4">
-                  {supervised.map((p) => (
-                    <div key={p.id} className="rounded-[4px] border border-[#D8DEE6] bg-[#F8FAFC] p-4">
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div className="min-w-0 flex-1 space-y-1.5">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <h4 className="text-sm font-bold text-[#2C4B7C] leading-snug">{p.title}</h4>
-                            <Badge variant={statusBadgeVariant(p.status)}>
-                              {t.projectStatus[p.status] || p.status}
-                            </Badge>
-                          </div>
-                          <div className="text-xs text-slate-600">
-                            Étudiant : <strong>{p.student_name}</strong> ({p.student_number}) · {p.domain}
-                            {p.team_member_names?.length > 0 && (
-                              <span> · Groupe : {p.team_member_names.join(', ')}</span>
-                            )}
-                          </div>
-                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-600">
-                            <span>
-                              Avancement : <strong className="text-[#223247]">{p.overall_progress_pct ?? 0}%</strong>
-                              <span className="text-slate-400"> (attendu {p.expected_progress_pct ?? 0}%)</span>
-                            </span>
-                            {p.schedule_pace === 'BEHIND' && (
-                              <span className="font-semibold text-red-700">· En retard sur planning</span>
-                            )}
-                            {p.schedule_pace === 'AHEAD' && (
-                              <span className="font-semibold text-emerald-700">· En avance</span>
-                            )}
-                            {p.delayed_milestones_count > 0 && (
-                              <span className="font-semibold text-red-700">
-                                · {p.delayed_milestones_count} étape(s) en retard
-                              </span>
-                            )}
-                            {p.defense_eligible && (
-                              <span className="font-semibold text-emerald-700">· Autorisé soutenance ✓</span>
-                            )}
-                          </div>
-                          <div className="h-1.5 w-full max-w-md overflow-hidden rounded-full bg-slate-200">
-                            <div
-                              className={`h-full rounded-full transition-all duration-300 ${progressBarColor(
-                                p.overall_progress_pct ?? 0
-                              )}`}
-                              style={{ width: `${Math.min(100, p.overall_progress_pct ?? 0)}%` }}
-                            />
-                          </div>
-                        </div>
-
-                        <div className="flex w-full sm:w-auto flex-wrap gap-2">
-                          <Button
-                            size="sm"
-                            onClick={() => navigate(`/projects/${p.id}`)}
-                          >
-                            <ExternalLink className="h-3.5 w-3.5" /> Ouvrir l&apos;espace projet
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            onClick={() => handleToggleDefenseEligible(p)}
-                          >
-                            {p.defense_eligible ? 'Retirer autorisation' : 'Autoriser soutenance'}
-                          </Button>
-                        </div>
-                      </div>
-
-                      {p.milestones && p.milestones.length > 0 && (() => {
-                        const isExpanded = !!expandedMilestones[p.id];
-                        const approvedCount = p.milestones.filter((m: any) => m.status === 'APPROVED').length;
-                        return (
-                          <div className="mt-3 border-t border-[#D8DEE6] pt-3">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setExpandedMilestones((prev) => ({ ...prev, [p.id]: !prev[p.id] }))
-                              }
-                              aria-expanded={isExpanded}
-                              className="flex w-full items-center justify-between rounded-[4px] border border-[#D8DEE6] bg-white px-3 py-2 text-left text-xs font-bold text-[#374A67] transition hover:bg-[#F0F4F8]"
-                            >
-                              <span className="flex items-center gap-2">
-                                {isExpanded ? (
-                                  <ChevronDown className="h-4 w-4 text-[#0D6EFD]" />
-                                ) : (
-                                  <ChevronRight className="h-4 w-4 text-[#0D6EFD]" />
-                                )}
-                                Suivi des étapes du mémoire
-                                <span className="font-normal text-slate-500">
-                                  ({approvedCount}/{p.milestones.length} validées)
-                                </span>
-                              </span>
-                              <span className="text-[11px] font-semibold text-[#0D6EFD]">
-                                {isExpanded ? 'Masquer les détails' : 'Afficher les détails'}
-                              </span>
-                            </button>
-
-                            {isExpanded && (
-                              <div className="mt-2.5 space-y-2.5">
-                                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
-                                  <span>
-                                    Étapes initialisées par l&apos;administration — personnalisables (modifications tracées pour l&apos;administration).
-                                  </span>
-                                  <Button
-                                    size="sm"
-                                    variant="secondary"
-                                    onClick={() => openStageModal(p.id, null)}
-                                  >
-                                    <Plus className="h-3.5 w-3.5" /> Ajouter une étape
-                                  </Button>
-                                </div>
-                                <div className="grid gap-2.5 sm:grid-cols-2">
-                                {p.milestones.map((m: any, mIdx: number) => (
-                                  <div
-                                    key={m.id}
-                                    className={`rounded-[4px] border bg-white p-3 text-xs ${
-                                      m.is_delayed ? 'border-red-300' : 'border-[#D8DEE6]'
-                                    }`}
-                                  >
-                                    <div className="flex items-start justify-between gap-2">
-                                      <span className="font-bold text-[#223247] leading-snug">{m.title}</span>
-                                      <div className="flex items-center gap-1 shrink-0">
-                                        <span
-                                          className={`font-bold mr-1 ${
-                                            (m.progress_pct ?? 0) <= 33
-                                              ? 'text-red-600'
-                                              : (m.progress_pct ?? 0) <= 66
-                                              ? 'text-amber-600'
-                                              : 'text-emerald-700'
-                                          }`}
-                                        >
-                                          {m.progress_pct ?? 0}%
-                                        </span>
-                                        <button
-                                          type="button"
-                                          disabled={mIdx === 0 || busyReorderId !== null}
-                                          onClick={() => handleMoveMilestone(p.id, p.milestones, mIdx, -1)}
-                                          title="Avancer cette étape"
-                                          className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-[#2C4B7C] disabled:opacity-30"
-                                        >
-                                          <ArrowUp className="h-3.5 w-3.5" />
-                                        </button>
-                                        <button
-                                          type="button"
-                                          disabled={mIdx === p.milestones.length - 1 || busyReorderId !== null}
-                                          onClick={() => handleMoveMilestone(p.id, p.milestones, mIdx, 1)}
-                                          title="Reculer cette étape"
-                                          className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-[#2C4B7C] disabled:opacity-30"
-                                        >
-                                          <ArrowDown className="h-3.5 w-3.5" />
-                                        </button>
-                                        <button
-                                          type="button"
-                                          onClick={() => openStageModal(p.id, m)}
-                                          title="Modifier le titre / la date"
-                                          className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-[#0D6EFD]"
-                                        >
-                                          <Pencil className="h-3.5 w-3.5" />
-                                        </button>
-                                        {p.milestones.length > 1 && (
-                                          <button
-                                            type="button"
-                                            onClick={() => handleDeleteMilestone(p.id, m)}
-                                            title="Supprimer cette étape"
-                                            className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"
-                                          >
-                                            <Trash2 className="h-3.5 w-3.5" />
-                                          </button>
-                                        )}
-                                      </div>
-                                    </div>
-                                    <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
-                                      <div
-                                        className={`h-full transition-all duration-300 ${progressBarColor(
-                                          m.progress_pct ?? 0
-                                        )}`}
-                                        style={{ width: `${m.progress_pct ?? 0}%` }}
-                                      />
-                                    </div>
-                                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                                      <div className="flex flex-wrap items-center gap-1">
-                                        <Badge variant={statusBadgeVariant(m.status)}>
-                                          {t.milestoneStatus[m.status] || m.status}
-                                        </Badge>
-                                        {m.is_delayed && <Badge variant="red">En retard</Badge>}
-                                      </div>
-                                      <div className="flex gap-1.5">
-                                        <Button
-                                          size="sm"
-                                          variant="secondary"
-                                          onClick={() => {
-                                            setRevisionError(null);
-                                            setRevisionTarget({ projectId: p.id, milestone: m });
-                                            setRevisionProgress(m.progress_pct ?? 0);
-                                            setRevisionStatus(
-                                              m.status === 'NOT_STARTED' ? 'IN_PROGRESS' : m.status
-                                            );
-                                            setRevisionFeedback(m.professor_feedback || '');
-                                          }}
-                                        >
-                                          Évaluer (%)
-                                        </Button>
-                                        {m.status !== 'APPROVED' && (
-                                          <Button
-                                            size="sm"
-                                            onClick={() => handleApproveMilestone(p.id, m.id)}
-                                          >
-                                            Valider
-                                          </Button>
-                                        )}
-                                      </div>
-                                    </div>
-                                    {m.deliverable_link && (
-                                      <div className="mt-1.5 truncate text-[11px]">
-                                        Livrable :{' '}
-                                        <a
-                                          href={m.deliverable_link}
-                                          target="_blank"
-                                          rel="noreferrer"
-                                          className="text-[#0D6EFD] underline"
-                                        >
-                                          {m.deliverable_link}
-                                        </a>
-                                      </div>
-                                    )}
-                                    {m.professor_feedback && (
-                                      <div className="mt-1 text-[11px] italic text-slate-600">
-                                        Remarque : {m.professor_feedback}
-                                      </div>
-                                    )}
-                                  </div>
-                                ))}
-                                </div>
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })()}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </Card>
-          )}
-
-          {/* SEPARATE JURY MEMBER WORKSPACE */}
-          {activeTab === 'juries' && (
-            <Card
-              title={`Mes jurys & soutenances (${juryAssignments.length})`}
-              actions={
-                <Button size="sm" variant="secondary" onClick={() => setActiveTab('profile')}>
-                  <Calendar className="h-3.5 w-3.5" /> Mes disponibilités ({availabilitySlots.filter((s) => s.is_available).length}/{availabilitySlots.length})
-                </Button>
+            <ProfessorSupervisedTab
+              supervised={supervised}
+              expandedMilestones={expandedMilestones}
+              busyReorderId={busyReorderId}
+              onToggleExpandMilestones={(projectId) =>
+                setExpandedMilestones((prev) => ({ ...prev, [projectId]: !prev[projectId] }))
               }
-            >
-              {juryAssignments.length === 0 ? (
-                <EmptyState
-                  title="Aucune soutenance affectée"
-                  description="Vos soutenances (Président / Examinateur) apparaîtront ici dès publication du planning."
-                />
-              ) : (
-                <>
-                  {/* Mobile Card View (< md) */}
-                  <div className="space-y-2.5 md:hidden">
-                    {juryAssignments.map((ja) => (
-                      <div
-                        key={ja.assignment_id}
-                        className="rounded-[6px] border border-[#D8DEE6] bg-white p-3.5 text-xs space-y-2.5"
-                      >
-                        <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
-                          <div>
-                            <span className="font-bold text-[#223247]">{ja.date}</span>
-                            <span className="ml-1.5 font-mono text-[11px] text-slate-500">
-                              {ja.start_time}–{ja.end_time}
-                            </span>
-                          </div>
-                          <span className="font-semibold text-[#2C4B7C]">{ja.room_name}</span>
-                        </div>
-
-                        <div>
-                          <div className="font-semibold text-[#223247] leading-snug">{ja.project_title}</div>
-                          <div className="mt-1 text-[11px] text-slate-600">
-                            Étudiant : <strong>{ja.student_name}</strong> · Encadrant : {ja.supervisor_name}
-                          </div>
-                          <div className="mt-0.5 text-[11px] text-slate-500">
-                            Rôle : <strong className="text-[#2C4B7C]">{t.juryRole[ja.jury_role] || ja.jury_role}</strong>
-                            {ja.academic_level ? ` · ${ja.academic_level}` : ''}
-                          </div>
-                        </div>
-
-                        <div className="flex items-center justify-between rounded bg-[#F8FAFC] border border-slate-200/80 px-3 py-2">
-                          <span className="text-[11px] text-slate-500">Ma note</span>
-                          {ja.my_evaluation ? (
-                            <div className="text-right">
-                              <span className="text-sm font-extrabold text-[#0D6EFD]">
-                                {ja.my_evaluation.weighted_score.toFixed(2)} / 20
-                              </span>
-                              {ja.defense_result && (
-                                <div className="text-[10px] text-slate-500">
-                                  Moy. {ja.defense_result.final_score.toFixed(2)} (
-                                  {ja.defense_result.status === 'APPROVED'
-                                    ? 'Publié'
-                                    : ja.defense_result.status === 'PRESIDENT_VERIFIED'
-                                    ? 'Vérifié Président'
-                                    : 'Brouillon'}
-                                  )
-                                </div>
-                              )}
-                            </div>
-                          ) : (
-                            <span className="text-[11px] font-semibold text-amber-700">Non évalué</span>
-                          )}
-                        </div>
-
-                        <div className="flex flex-wrap justify-end gap-1.5 pt-0.5">
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            onClick={() => navigate(`/projects/${ja.project_id}`)}
-                          >
-                            <ExternalLink className="h-3.5 w-3.5" /> Dossier
-                          </Button>
-                          {ja.jury_role === 'PRESIDENT' &&
-                            ja.defense_result?.status === 'DRAFT' && (
-                              <Button
-                                size="sm"
-                                variant="secondary"
-                                disabled={verifyingProjId === ja.project_id}
-                                onClick={() =>
-                                  setConfirmAction({
-                                    title: 'Valider la délibération du jury ?',
-                                    message: `Vous confirmez la moyenne de ${ja.defense_result.final_score.toFixed(2)}/20 pour « ${ja.project_title} » en tant que Président du Jury. La note sera transmise à l'administration pour publication officielle.`,
-                                    confirmLabel: 'Valider la délibération',
-                                    variant: 'primary',
-                                    onConfirm: () => handlePresidentVerify(ja.project_id),
-                                  })
-                                }
-                              >
-                                {verifyingProjId === ja.project_id ? '...' : 'Valider délibération'}
-                              </Button>
-                            )}
-                          <Button size="sm" onClick={() => openEvaluationModal(ja)}>
-                            {ja.my_evaluation ? 'Modifier ma note' : 'Évaluer'}
-                          </Button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-
-                  {/* Desktop Table View (>= md) */}
-                  <div className="hidden md:block overflow-x-auto rounded-[4px] border border-[#D8DEE6]">
-                    <table className="w-full border-collapse text-left text-xs">
-                      <thead>
-                        <tr className="univ-table-head text-white">
-                          <th className="p-3">Date &amp; Salle</th>
-                          <th className="p-3">Projet &amp; Étudiant</th>
-                          <th className="p-3">Mon Rôle Jury</th>
-                          <th className="p-3">Ma Note (/20)</th>
-                          <th className="p-3 text-right">Action</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#D8DEE6]">
-                        {juryAssignments.map((ja, idx) => (
-                          <tr key={ja.assignment_id} className={idx % 2 === 0 ? 'bg-white hover:bg-[#F8FAFC]' : 'bg-[#F8FAFC]/60 hover:bg-[#F1F5F9]/70'}>
-                            <td className="p-3 whitespace-nowrap">
-                              <div className="font-bold text-[#223247]">{ja.date}</div>
-                              <div className="text-[11px] text-slate-600">
-                                {ja.start_time}–{ja.end_time} · {ja.room_name}
-                              </div>
-                            </td>
-                            <td className="p-3">
-                              <div className="font-semibold text-[#2C4B7C]">{ja.project_title}</div>
-                              <div className="text-[11px] text-slate-600">
-                                Étudiant : {ja.student_name} · Encadrant : {ja.supervisor_name}
-                                {ja.academic_level ? ` · ${ja.academic_level}` : ''}
-                              </div>
-                            </td>
-                            <td className="p-3 font-medium text-[#223247] whitespace-nowrap">
-                              {t.juryRole[ja.jury_role] || ja.jury_role}
-                            </td>
-                            <td className="p-3">
-                              {ja.my_evaluation ? (
-                                <div>
-                                  <span className="text-sm font-extrabold text-[#0D6EFD]">
-                                    {ja.my_evaluation.weighted_score.toFixed(2)} / 20
-                                  </span>
-                                  {ja.defense_result && (
-                                    <div className="text-[11px] text-slate-500">
-                                      Moyenne : {ja.defense_result.final_score.toFixed(2)} (
-                                      {ja.defense_result.status === 'APPROVED'
-                                        ? 'Publié'
-                                        : ja.defense_result.status === 'PRESIDENT_VERIFIED'
-                                        ? 'Vérifié Président'
-                                        : 'Brouillon'}
-                                      )
-                                    </div>
-                                  )}
-                                </div>
-                              ) : (
-                                <span className="text-xs font-medium text-amber-700">Non évalué</span>
-                              )}
-                            </td>
-                            <td className="p-3 text-right">
-                              <div className="flex flex-wrap justify-end gap-1.5">
-                                <Button
-                                  size="sm"
-                                  variant="secondary"
-                                  onClick={() => navigate(`/projects/${ja.project_id}`)}
-                                >
-                                  <ExternalLink className="h-3.5 w-3.5" /> Dossier
-                                </Button>
-                                {ja.jury_role === 'PRESIDENT' &&
-                                  ja.defense_result?.status === 'DRAFT' && (
-                                    <Button
-                                      size="sm"
-                                      variant="secondary"
-                                      disabled={verifyingProjId === ja.project_id}
-                                      onClick={() =>
-                                        setConfirmAction({
-                                          title: 'Valider la délibération du jury ?',
-                                          message: `Vous confirmez la moyenne de ${ja.defense_result.final_score.toFixed(2)}/20 pour « ${ja.project_title} » en tant que Président du Jury. La note sera transmise à l'administration pour publication officielle.`,
-                                          confirmLabel: 'Valider la délibération',
-                                          variant: 'primary',
-                                          onConfirm: () => handlePresidentVerify(ja.project_id),
-                                        })
-                                      }
-                                    >
-                                      {verifyingProjId === ja.project_id
-                                        ? '...'
-                                        : 'Valider délibération'}
-                                    </Button>
-                                  )}
-                                <Button size="sm" onClick={() => openEvaluationModal(ja)}>
-                                  {ja.my_evaluation ? 'Modifier ma note' : 'Évaluer'}
-                                </Button>
-                              </div>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </>
-              )}
-            </Card>
+              onOpenWorkspace={(projectId) => navigate(`/projects/${projectId}`)}
+              onToggleDefenseEligible={handleToggleDefenseEligible}
+              onOpenStageModal={openStageModal}
+              onMoveMilestone={handleMoveMilestone}
+              onDeleteMilestone={handleDeleteMilestone}
+              onOpenRevisionModal={(projectId, m) => {
+                setRevisionError(null);
+                setRevisionTarget({ projectId, milestone: m });
+                setRevisionProgress(m.progress_pct ?? 0);
+                setRevisionStatus(m.status === 'NOT_STARTED' ? 'IN_PROGRESS' : m.status);
+                setRevisionFeedback(m.professor_feedback || '');
+              }}
+              onApproveMilestone={handleApproveMilestone}
+            />
           )}
 
-          {/* PUBLISH & MANAGE TOPICS */}
+          {/* SEPARATE JURY MEMBER WORKSPACE (extracted to tabs/JuriesTab.tsx) */}
+          {activeTab === 'juries' && (
+            <ProfessorJuriesTab
+              juryAssignments={juryAssignments}
+              availabilitySlots={availabilitySlots}
+              verifyingProjId={verifyingProjId}
+              onOpenProfileAvailability={() => setActiveTab('profile')}
+              onOpenWorkspace={(projectId) => navigate(`/projects/${projectId}`)}
+              onRequestPresidentVerify={(ja) =>
+                setConfirmAction({
+                  title: 'Valider la délibération du jury ?',
+                  message: `Vous confirmez la moyenne de ${ja.defense_result.final_score.toFixed(2)}/20 pour « ${ja.project_title} » en tant que Président du Jury. La note sera transmise à l'administration pour publication officielle.`,
+                  confirmLabel: 'Valider la délibération',
+                  variant: 'primary',
+                  onConfirm: () => handlePresidentVerify(ja.project_id),
+                })
+              }
+              onOpenEvaluationModal={openEvaluationModal}
+            />
+          )}
+
+          {/* PUBLISH & MANAGE TOPICS (extracted to tabs/TopicsTab.tsx) */}
           {activeTab === 'topics' && (
-            <div className="space-y-4">
-              <PhaseDeadlineBanner calendar={pfeCalendar} phaseKey="topic_publication" />
-
-              {showCreateTopicForm && (
-                <Card
-                  title="Publier un nouveau sujet PFE"
-                  actions={
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="secondary"
-                        disabled={suggestingTopic}
-                        onClick={handleSuggestTopicMetadata}
-                      >
-                        <Sparkles className="h-3.5 w-3.5" />
-                        {suggestingTopic ? 'Analyse IA...' : 'Suggérer par IA'}
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => setShowCreateTopicForm(false)}
-                      >
-                        <X className="h-3.5 w-3.5" /> Fermer
-                      </Button>
-                    </div>
-                  }
-                >
-                  <form onSubmit={handleCreateTopic} className="space-y-3.5">
-                    <div className="grid gap-3 sm:grid-cols-3">
-                      <div className="sm:col-span-2">
-                        <label className="label-field">Titre du sujet *</label>
-                        <input
-                          required
-                          minLength={5}
-                          value={topicTitle}
-                          onChange={(e) => setTopicTitle(e.target.value)}
-                          placeholder="Ex: Optimisation hybride par métaheuristiques et ML"
-                          className="input-field"
-                        />
-                      </div>
-                      <div>
-                        <label className="label-field">Code sujet (optionnel)</label>
-                        <input
-                          value={topicCode}
-                          onChange={(e) => setTopicCode(e.target.value)}
-                          placeholder="PFE-2026-111"
-                          maxLength={48}
-                          className="input-field"
-                        />
-                      </div>
-                    </div>
-                    <div>
-                      <label className="label-field">Description *</label>
-                      <textarea
-                        required
-                        minLength={15}
-                        rows={3}
-                        value={topicDesc}
-                        onChange={(e) => setTopicDesc(e.target.value)}
-                        placeholder="Décrivez le contexte et le périmètre du projet. L'IA peut pré-remplir les compétences et mots-clés."
-                        className="input-field"
-                      />
-                    </div>
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <div>
-                        <label className="label-field">Domaine principal *</label>
-                        <input
-                          required
-                          value={topicDomain}
-                          onChange={(e) => setTopicDomain(e.target.value)}
-                          className="input-field"
-                        />
-                      </div>
-                      <div>
-                        <label className="label-field">Niveau de difficulté</label>
-                        <select
-                          value={topicDifficulty}
-                          onChange={(e) => setTopicDifficulty(e.target.value)}
-                          className="input-field"
-                        >
-                          <option value="Intermédiaire">Intermédiaire</option>
-                          <option value="Master 2">Master 2</option>
-                          <option value="Avancé">Avancé</option>
-                          <option value="Recherche">Recherche</option>
-                        </select>
-                      </div>
-                    </div>
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <div>
-                        <label className="label-field">Compétences requises (virgules)</label>
-                        <input
-                          value={topicSkills}
-                          onChange={(e) => setTopicSkills(e.target.value)}
-                          placeholder="Auto-détectées si vide"
-                          className="input-field"
-                        />
-                      </div>
-                      <div>
-                        <label className="label-field">Technologies requises (virgules)</label>
-                        <input
-                          value={topicTech}
-                          onChange={(e) => setTopicTech(e.target.value)}
-                          placeholder="Python, PyTorch"
-                          className="input-field"
-                        />
-                      </div>
-                    </div>
-                    <div className="grid gap-3 sm:grid-cols-3">
-                      <div>
-                        <label className="label-field">Équipe min</label>
-                        <input
-                          type="number"
-                          min={1}
-                          max={6}
-                          value={topicMinTeam}
-                          onChange={(e) => {
-                            const nextMin = Number(e.target.value);
-                            setTopicMinTeam(nextMin);
-                            if (topicMaxTeam < nextMin) setTopicMaxTeam(nextMin);
-                          }}
-                          className="input-field"
-                        />
-                      </div>
-                      <div>
-                        <label className="label-field">Équipe max</label>
-                        <input
-                          type="number"
-                          min={topicMinTeam}
-                          max={6}
-                          value={topicMaxTeam}
-                          onChange={(e) => setTopicMaxTeam(Number(e.target.value))}
-                          className="input-field"
-                        />
-                      </div>
-                      <div>
-                        <label className="label-field">Capacité sujets</label>
-                        <input
-                          type="number"
-                          min={1}
-                          max={6}
-                          value={topicCapacity}
-                          onChange={(e) => setTopicCapacity(Number(e.target.value))}
-                          className="input-field"
-                        />
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => setShowAdvancedTopicFields((v) => !v)}
-                      className="flex items-center gap-1.5 text-xs font-semibold text-[#0D6EFD] hover:underline"
-                    >
-                      {showAdvancedTopicFields ? (
-                        <ChevronDown className="h-3.5 w-3.5" />
-                      ) : (
-                        <ChevronRight className="h-3.5 w-3.5" />
-                      )}
-                      Champs structurés avancés (problématique, bonus, livrables, multi-domaines)
-                    </button>
-
-                    {showAdvancedTopicFields && (
-                      <div className="space-y-3 rounded border border-[#D8DEE6] bg-[#F8FAFC] p-3">
-                        <div>
-                          <label className="label-field">Problématique scientifique</label>
-                          <textarea
-                            rows={2}
-                            value={topicProblem}
-                            onChange={(e) => setTopicProblem(e.target.value)}
-                            placeholder="Ex: Étudier comment les techniques hybrides améliorent la convergence..."
-                            className="input-field bg-white"
-                          />
-                        </div>
-                        <div className="grid gap-3 sm:grid-cols-2">
-                          <div>
-                            <label className="label-field">Domaines secondaires (virgules)</label>
-                            <input
-                              value={topicSecondaryDomains}
-                              onChange={(e) => setTopicSecondaryDomains(e.target.value)}
-                              placeholder="Cybersécurité, Cloud Computing"
-                              className="input-field bg-white"
-                            />
-                          </div>
-                          <div>
-                            <label className="label-field">Profil / Filière cible</label>
-                            <input
-                              value={topicProfile}
-                              onChange={(e) => setTopicProfile(e.target.value)}
-                              placeholder="Destiné à : master2_ia"
-                              className="input-field bg-white"
-                            />
-                          </div>
-                        </div>
-                        <div className="grid gap-3 sm:grid-cols-2">
-                          <div>
-                            <label className="label-field">Compétences appréciées / bonus</label>
-                            <input
-                              value={topicPrefSkills}
-                              onChange={(e) => setTopicPrefSkills(e.target.value)}
-                              placeholder="Docker, Quantum Computing"
-                              className="input-field bg-white"
-                            />
-                          </div>
-                          <div>
-                            <label className="label-field">Mots-clés (virgules)</label>
-                            <input
-                              value={topicKeywords}
-                              onChange={(e) => setTopicKeywords(e.target.value)}
-                              placeholder="Metaheuristics, Hybrid Optimization"
-                              className="input-field bg-white"
-                            />
-                          </div>
-                        </div>
-                        <div>
-                          <label className="label-field">Livrables attendus (virgules)</label>
-                          <input
-                            value={topicDeliverables}
-                            onChange={(e) => setTopicDeliverables(e.target.value)}
-                            placeholder="État de l'art, Prototype, Évaluation expérimentale, Mémoire"
-                            className="input-field bg-white"
-                          />
-                        </div>
-                        <div>
-                          <label className="label-field">Objectifs attendus</label>
-                          <input
-                            value={topicObj}
-                            onChange={(e) => setTopicObj(e.target.value)}
-                            className="input-field bg-white"
-                          />
-                        </div>
-                      </div>
-                    )}
-
-                    <Button type="submit" disabled={creatingTopic}>
-                      {creatingTopic ? 'Publication...' : 'Publier dans le catalogue'}
-                    </Button>
-                  </form>
-                </Card>
-              )}
-
-              <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2.5 sm:gap-3">
-                <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 flex-1 min-w-0">
-                  <input
-                    value={topicSearch}
-                    onChange={(e) => setTopicSearch(e.target.value)}
-                    placeholder="Rechercher dans mes sujets (code, titre, domaine)..."
-                    className="input-field w-full sm:max-w-md text-xs"
-                  />
-                  <select
-                    aria-label="Filtrer par statut de sujet"
-                    value={topicStatusFilter}
-                    onChange={(e) =>
-                      setTopicStatusFilter(e.target.value as 'ALL' | 'OPEN' | 'FILLED' | 'CLOSED')
-                    }
-                    className="input-field w-full sm:w-auto sm:min-w-[160px] text-xs"
-                  >
-                    <option value="ALL">Tous les statuts ({topics.length})</option>
-                    <option value="OPEN">Ouverts ({topics.filter((t) => t.status === 'OPEN').length})</option>
-                    <option value="FILLED">Pourvus ({topics.filter((t) => t.status === 'FILLED').length})</option>
-                    <option value="CLOSED">Clôturés ({topics.filter((t) => t.status === 'CLOSED').length})</option>
-                  </select>
-                </div>
-                <Button
-                  size="sm"
-                  variant={showCreateTopicForm ? 'secondary' : 'primary'}
-                  className="w-full sm:w-auto justify-center"
-                  onClick={() => setShowCreateTopicForm((v) => !v)}
-                >
-                  {showCreateTopicForm ? (
-                    <>
-                      <X className="h-3.5 w-3.5" /> Fermer le formulaire
-                    </>
-                  ) : (
-                    <>
-                      <BookPlus className="h-3.5 w-3.5" /> Publier un sujet
-                    </>
-                  )}
-                </Button>
-              </div>
-
-              <Card title={`Mes sujets publiés (${filteredTopics.length})`}>
-                {topics.length === 0 ? (
-                  <EmptyState
-                    title="Aucun sujet publié"
-                    description="Cliquez sur « Publier un sujet » pour proposer un sujet PFE aux étudiants."
-                    action={
-                      <Button size="sm" onClick={() => setShowCreateTopicForm(true)}>
-                        <BookPlus className="h-3.5 w-3.5" /> Publier un sujet
-                      </Button>
-                    }
-                  />
-                ) : filteredTopics.length === 0 ? (
-                  <EmptyState
-                    title="Aucun sujet trouvé"
-                    description="Aucun de vos sujets ne correspond aux critères de recherche."
-                  />
-                ) : (
-                  <div className="space-y-3">
-                    {filteredTopics.map((tp) => {
-                      const teamLabel =
-                        tp.min_team_size !== undefined && tp.max_team_size !== undefined
-                          ? tp.min_team_size === tp.max_team_size
-                            ? `${tp.min_team_size} étudiant${tp.min_team_size > 1 ? 's' : ''}`
-                            : `${tp.min_team_size}–${tp.max_team_size} étudiants`
-                          : null;
-                      return (
-                        <div key={tp.id} className="rounded-[6px] border border-[#D8DEE6] bg-white p-3.5 space-y-2">
-                          <div className="flex flex-wrap items-start justify-between gap-2">
-                            <div className="min-w-0 flex-1">
-                              <div className="mb-1 flex flex-wrap items-center gap-2">
-                                {tp.code && (
-                                  <span className="inline-block rounded bg-[#EFF6FF] border border-[#B6D4FE] px-2 py-0.5 font-mono text-[11px] font-bold text-[#2C4B7C]">
-                                    {tp.code}
-                                  </span>
-                                )}
-                                <Badge
-                                  variant={
-                                    tp.status === 'OPEN'
-                                      ? 'green'
-                                      : tp.status === 'FILLED'
-                                      ? 'amber'
-                                      : 'neutral'
-                                  }
-                                >
-                                  {tp.status === 'OPEN'
-                                    ? 'Ouvert'
-                                    : tp.status === 'FILLED'
-                                    ? 'Pourvu'
-                                    : 'Clôturé'}
-                                </Badge>
-                                <span className="text-[11px] text-slate-500">
-                                  {tp.domain}{teamLabel ? ` · Équipe : ${teamLabel}` : ''}
-                                </span>
-                              </div>
-                              <h4 className="text-sm font-bold text-[#223247] leading-snug">{tp.title}</h4>
-                            </div>
-                            <div className="flex shrink-0 items-center gap-1.5">
-                              <Button
-                                size="sm"
-                                variant="secondary"
-                                onClick={() => openEditTopicModal(tp)}
-                              >
-                                <Pencil className="h-3 w-3" /> Modifier
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                onClick={() => handleRequestDeleteTopic(tp)}
-                                aria-label="Supprimer le sujet"
-                              >
-                                <Trash2 className="h-3.5 w-3.5 text-red-600" />
-                              </Button>
-                            </div>
-                          </div>
-                          {tp.problem_statement && tp.problem_statement !== tp.description && (
-                            <p className="text-[11px] font-medium text-[#374A67]">
-                              Problématique : {tp.problem_statement}
-                            </p>
-                          )}
-                          <p className="text-xs text-slate-600">{tp.description}</p>
-                          {(tp.required_skills.length > 0 || tp.required_technologies.length > 0) && (
-                            <div className="text-[11px] text-slate-500">
-                              <strong>Compétences :</strong>{' '}
-                              {[...tp.required_skills, ...tp.required_technologies].join(' · ')}
-                            </div>
-                          )}
-                          {(tp.expected_deliverables || []).length > 0 && (
-                            <div className="text-[11px] text-slate-500">
-                              <strong>Livrables :</strong> {(tp.expected_deliverables || []).join(' · ')}
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </Card>
-            </div>
+            <ProfessorTopicsTab
+              pfeCalendar={pfeCalendar}
+              topics={topics}
+              filteredTopics={filteredTopics}
+              showCreateTopicForm={showCreateTopicForm}
+              suggestingTopic={suggestingTopic}
+              creatingTopic={creatingTopic}
+              showAdvancedTopicFields={showAdvancedTopicFields}
+              topicTitle={topicTitle}
+              topicCode={topicCode}
+              topicDesc={topicDesc}
+              topicDomain={topicDomain}
+              topicDifficulty={topicDifficulty}
+              topicSkills={topicSkills}
+              topicTech={topicTech}
+              topicMinTeam={topicMinTeam}
+              topicMaxTeam={topicMaxTeam}
+              topicCapacity={topicCapacity}
+              topicProblem={topicProblem}
+              topicSecondaryDomains={topicSecondaryDomains}
+              topicProfile={topicProfile}
+              topicPrefSkills={topicPrefSkills}
+              topicKeywords={topicKeywords}
+              topicDeliverables={topicDeliverables}
+              topicObj={topicObj}
+              topicSearch={topicSearch}
+              topicStatusFilter={topicStatusFilter}
+              onToggleCreateForm={(open) =>
+                setShowCreateTopicForm((v) => (open === undefined ? !v : open))
+              }
+              onSuggestMetadata={handleSuggestTopicMetadata}
+              onCreateTopic={handleCreateTopic}
+              onToggleAdvancedFields={() => setShowAdvancedTopicFields((v) => !v)}
+              onChangeTopicTitle={setTopicTitle}
+              onChangeTopicCode={setTopicCode}
+              onChangeTopicDesc={setTopicDesc}
+              onChangeTopicDomain={setTopicDomain}
+              onChangeTopicDifficulty={setTopicDifficulty}
+              onChangeTopicSkills={setTopicSkills}
+              onChangeTopicTech={setTopicTech}
+              onChangeTopicMinTeam={setTopicMinTeam}
+              onChangeTopicMaxTeam={setTopicMaxTeam}
+              onChangeTopicCapacity={setTopicCapacity}
+              onChangeTopicProblem={setTopicProblem}
+              onChangeTopicSecondaryDomains={setTopicSecondaryDomains}
+              onChangeTopicProfile={setTopicProfile}
+              onChangeTopicPrefSkills={setTopicPrefSkills}
+              onChangeTopicKeywords={setTopicKeywords}
+              onChangeTopicDeliverables={setTopicDeliverables}
+              onChangeTopicObj={setTopicObj}
+              onChangeTopicSearch={setTopicSearch}
+              onChangeTopicStatusFilter={setTopicStatusFilter}
+              onOpenEditTopic={openEditTopicModal}
+              onRequestDeleteTopic={handleRequestDeleteTopic}
+            />
           )}
 
-          {/* PROFILE & AVAILABILITY */}
+          {/* PROFILE & AVAILABILITY (extracted to tabs/ProfileTab.tsx) */}
           {activeTab === 'profile' && (
-            <div className="grid gap-6 lg:grid-cols-12">
-              <div className="lg:col-span-7">
-                <Card title="Mon profil technique & capacité d'encadrement">
-                  <form onSubmit={handleSaveProfile} className="space-y-3.5">
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <div>
-                        <label className="label-field">Grade académique</label>
-                        <select
-                          value={editGrade}
-                          onChange={(e) => setEditGrade(e.target.value)}
-                          className="input-field"
-                        >
-                          <option value="">— Sélectionner —</option>
-                          <option value="Professeur">Professeur</option>
-                          <option value="MCA">MCA (Maître de Conférences A)</option>
-                          <option value="MCB">MCB (Maître de Conférences B)</option>
-                          <option value="MAA">MAA (Maître Assistant A)</option>
-                          <option value="MAB">MAB (Maître Assistant B)</option>
-                          {editGrade &&
-                            !['Professeur', 'MCA', 'MCB', 'MAA', 'MAB'].includes(editGrade) && (
-                              <option value={editGrade}>{editGrade}</option>
-                            )}
-                        </select>
-                      </div>
-                      <div>
-                        <label className="label-field">Spécialisation académique</label>
-                        <input
-                          value={editSpec}
-                          onChange={(e) => setEditSpec(e.target.value)}
-                          className="input-field"
-                        />
-                      </div>
-                    </div>
-                    <div>
-                      <label className="label-field">Domaines académiques (virgules)</label>
-                      <input
-                        value={editDomains}
-                        onChange={(e) => setEditDomains(e.target.value)}
-                        placeholder="Ex. Intelligence Artificielle, Génie Logiciel, Sécurité"
-                        className="input-field"
-                      />
-                    </div>
-                    <div>
-                      <label className="label-field">Compétences techniques (virgules)</label>
-                      <input
-                        value={editSkills}
-                        onChange={(e) => setEditSkills(e.target.value)}
-                        className="input-field"
-                      />
-                    </div>
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <div>
-                        <label className="label-field">Langages de programmation</label>
-                        <input
-                          value={editLangs}
-                          onChange={(e) => setEditLangs(e.target.value)}
-                          className="input-field"
-                        />
-                      </div>
-                      <div>
-                        <label className="label-field">Frameworks &amp; Outils</label>
-                        <input
-                          value={editFrameworks}
-                          onChange={(e) => setEditFrameworks(e.target.value)}
-                          className="input-field"
-                        />
-                      </div>
-                    </div>
-                    <div>
-                      <label className="label-field">Axes de recherche</label>
-                      <input
-                        value={editResearch}
-                        onChange={(e) => setEditResearch(e.target.value)}
-                        className="input-field"
-                      />
-                    </div>
-                    <div>
-                      <label className="label-field">Expérience antérieure &amp; bio académique</label>
-                      <textarea
-                        rows={2}
-                        value={editPrevExp}
-                        onChange={(e) => setEditPrevExp(e.target.value)}
-                        placeholder="Ex. 12 ans d'enseignement en apprentissage automatique et systèmes distribués..."
-                        className="input-field"
-                      />
-                    </div>
-                    <div>
-                      <label className="label-field">Historique d&apos;encadrement (un sujet par ligne)</label>
-                      <textarea
-                        rows={3}
-                        value={editSupHistory}
-                        onChange={(e) => setEditSupHistory(e.target.value)}
-                        placeholder="Ex. Détection d'anomalies réseau par Deep Learning (2025)"
-                        className="input-field"
-                      />
-                    </div>
-                    <div className="grid gap-3 sm:grid-cols-3">
-                      <div>
-                        <label className="label-field">Capacité max encadrement</label>
-                        <input
-                          type="number"
-                          min={profile.current_supervision_count}
-                          max={20}
-                          value={editMaxSup}
-                          onChange={(e) => setEditMaxSup(Number(e.target.value))}
-                          className="input-field"
-                        />
-                      </div>
-                      <div>
-                        <label className="label-field">Capacité max jury</label>
-                        <input
-                          type="number"
-                          min={0}
-                          max={30}
-                          value={editMaxJury}
-                          onChange={(e) => setEditMaxJury(Number(e.target.value))}
-                          className="input-field"
-                        />
-                      </div>
-                      <div className="flex items-end pb-2">
-                        <label className="flex items-center gap-2 text-xs font-medium text-[#2C4B7C] cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={editAvail}
-                            onChange={(e) => setEditAvail(e.target.checked)}
-                            className="h-4 w-4 accent-[#0D6EFD]"
-                          />
-                          Disponible pour encadrer
-                        </label>
-                      </div>
-                    </div>
-                    <Button type="submit" disabled={savingProfile}>
-                      {savingProfile ? 'Enregistrement...' : 'Enregistrer le profil'}
-                    </Button>
-                  </form>
-                </Card>
-              </div>
-
-              <div className="lg:col-span-5">
-                <Card title="Disponibilités pour les jurys">
-                  <div className="space-y-2">
-                    {availabilitySlots.map((sl) => (
-                      <div
-                        key={sl.defense_slot_id}
-                        className="flex items-center justify-between rounded border border-slate-200 bg-[#F8FAFC] px-3.5 py-2.5 text-xs"
-                      >
-                        <div className="flex items-center gap-2">
-                          <Calendar className="h-4 w-4 text-slate-400" />
-                          <div>
-                            <div className="font-semibold text-[#2C4B7C]">
-                              {sl.date} · {sl.start_time}–{sl.end_time}
-                            </div>
-                            <div className="text-[11px] text-slate-500">{sl.label}</div>
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          disabled={togglingSlotId === sl.defense_slot_id}
-                          onClick={() => handleToggleAvailabilitySlot(sl)}
-                          className={`rounded border px-2.5 py-1 text-xs font-medium disabled:opacity-50 ${
-                            sl.is_available
-                              ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
-                              : 'border-red-300 bg-red-50 text-red-800'
-                          }`}
-                        >
-                          {togglingSlotId === sl.defense_slot_id
-                            ? '...'
-                            : sl.is_available
-                            ? 'Disponible'
-                            : 'Indisponible'}
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                </Card>
-              </div>
-            </div>
+            <ProfessorProfileTab
+              profile={profile}
+              availabilitySlots={availabilitySlots}
+              togglingSlotId={togglingSlotId}
+              savingProfile={savingProfile}
+              editGrade={editGrade}
+              editSpec={editSpec}
+              editDomains={editDomains}
+              editSkills={editSkills}
+              editLangs={editLangs}
+              editFrameworks={editFrameworks}
+              editResearch={editResearch}
+              editPrevExp={editPrevExp}
+              editSupHistory={editSupHistory}
+              editMaxSup={editMaxSup}
+              editMaxJury={editMaxJury}
+              editAvail={editAvail}
+              onChangeGrade={setEditGrade}
+              onChangeSpec={setEditSpec}
+              onChangeDomains={setEditDomains}
+              onChangeSkills={setEditSkills}
+              onChangeLangs={setEditLangs}
+              onChangeFrameworks={setEditFrameworks}
+              onChangeResearch={setEditResearch}
+              onChangePrevExp={setEditPrevExp}
+              onChangeSupHistory={setEditSupHistory}
+              onChangeMaxSup={setEditMaxSup}
+              onChangeMaxJury={setEditMaxJury}
+              onChangeAvail={setEditAvail}
+              onSaveProfile={handleSaveProfile}
+              onToggleAvailabilitySlot={handleToggleAvailabilitySlot}
+            />
           )}
         </>
       )}
 
-      {/* Accept / Revise / Reject Modal */}
-      <Modal
-        open={Boolean(decisionTarget)}
-        title={
-          decisionTarget?.action === 'accept'
-            ? "Confirmer l'acceptation d'encadrement"
-            : decisionTarget?.action === 'revise'
-            ? "Demander une modification de l'idée PFE"
-            : 'Refuser la demande d’encadrement'
-        }
-        onClose={() => {
-          setDecisionTarget(null);
-          setDecisionError(null);
-        }}
-      >
-        {decisionTarget && (
-          <div className="space-y-4">
-            {decisionError && (
-              <AlertBanner
-                type="error"
-                message={decisionError}
-                onDismiss={() => setDecisionError(null)}
-              />
-            )}
-            <p className="text-xs text-slate-700">
-              Projet : <strong>{decisionTarget.req.project_title}</strong> — Étudiant :{' '}
-              <strong>{decisionTarget.req.student_name}</strong>
-            </p>
-            <div>
-              <label className="label-field">
-                {decisionTarget.action === 'revise'
-                  ? 'Modifications demandées sur le sujet (obligatoire) *'
-                  : 'Commentaire / Motif (facultatif)'}
-              </label>
-              <textarea
-                rows={3}
-                value={decisionNote}
-                onChange={(e) => setDecisionNote(e.target.value)}
-                placeholder={
-                  decisionTarget.action === 'revise'
-                    ? 'Ex. Précisez le jeu de données cible et la méthodologie d’évaluation avant validation...'
-                    : ''
-                }
-                className="input-field"
-              />
-            </div>
-            <div className="flex justify-end gap-2">
-              <Button
-                variant="secondary"
-                disabled={processingDecision}
-                onClick={() => {
-                  setDecisionTarget(null);
-                  setDecisionError(null);
-                }}
-              >
-                Annuler
-              </Button>
-              <Button
-                variant={
-                  decisionTarget.action === 'reject'
-                    ? 'danger'
-                    : decisionTarget.action === 'revise'
-                    ? 'secondary'
-                    : 'primary'
-                }
-                disabled={processingDecision}
-                onClick={handleDecision}
-              >
-                {processingDecision
-                  ? 'Traitement...'
-                  : decisionTarget.action === 'accept'
-                  ? "Confirmer l'acceptation"
-                  : decisionTarget.action === 'revise'
-                  ? 'Envoyer la demande de modification'
-                  : 'Confirmer le refus'}
-              </Button>
-            </div>
-          </div>
-        )}
-      </Modal>
-
-      {/* Supervisor Milestone Progress & Review Modal */}
-      <Modal
-        open={Boolean(revisionTarget)}
-        title={`Définir l'avancement — ${revisionTarget?.milestone?.title || ''}`}
-        onClose={() => {
-          setRevisionTarget(null);
-          setRevisionError(null);
-        }}
-      >
-        <div className="space-y-4">
-          <p className="text-xs text-slate-600">
-            En tant qu&apos;encadrant, vous définissez le pourcentage officiel d&apos;avancement de cette étape du mémoire.
-          </p>
-          {revisionError && (
-            <div className="rounded border border-red-300 bg-red-50 px-3 py-2 text-xs font-medium text-red-800">
-              {revisionError}
-            </div>
-          )}
-          <div>
-            <label className="label-field">
-              Pourcentage d&apos;avancement :{' '}
-              <strong className="text-[#0D6EFD]">
-                {revisionStatus === 'APPROVED' ? 100 : revisionProgress}%
-              </strong>
-            </label>
-            <input
-              type="range"
-              min={0}
-              max={100}
-              step={5}
-              disabled={revisionStatus === 'APPROVED'}
-              value={revisionStatus === 'APPROVED' ? 100 : revisionProgress}
-              onChange={(e) => setRevisionProgress(Number(e.target.value))}
-              className="w-full accent-[#0D6EFD]"
-            />
-          </div>
-          <div>
-            <label className="label-field">Statut de l&apos;étape</label>
-            <select
-              value={revisionStatus}
-              onChange={(e) => {
-                setRevisionStatus(e.target.value);
-                if (e.target.value === 'APPROVED') setRevisionProgress(100);
-              }}
-              className="input-field"
-            >
-              <option value="NOT_STARTED">Non commencé</option>
-              <option value="IN_PROGRESS">En cours</option>
-              <option value="SUBMITTED">Soumis par l&apos;étudiant (en revue)</option>
-              <option value="REVISION_REQUESTED">Révision demandée</option>
-              <option value="APPROVED">Validé (100%)</option>
-            </select>
-          </div>
-          <div>
-            <label className="label-field">Remarques / Corrections demandées</label>
-            <textarea
-              rows={3}
-              value={revisionFeedback}
-              onChange={(e) => setRevisionFeedback(e.target.value)}
-              placeholder="Ex. Compléter les diagrammes de séquence UML et préciser les métriques de test..."
-              className="input-field"
-            />
-          </div>
-          <div className="flex justify-end gap-2">
-            <Button
-              variant="secondary"
-              disabled={savingRevision}
-              onClick={() => {
-                setRevisionTarget(null);
-                setRevisionError(null);
-              }}
-            >
-              Annuler
-            </Button>
-            <Button disabled={savingRevision} onClick={handleRequestRevision}>
-              {savingRevision ? 'Enregistrement...' : "Enregistrer l'avancement"}
-            </Button>
-          </div>
-        </div>
-      </Modal>
-
-      {/* Jury Member Official Rubric Evaluation Modal */}
-      <Modal
-        open={Boolean(evalTarget)}
-        title={`Évaluation Jury (${evalTarget ? t.juryRole[evalTarget.jury_role] || evalTarget.jury_role : ''})`}
-        onClose={() => {
-          setEvalTarget(null);
-          setEvalError(null);
-        }}
-        maxWidth="max-w-2xl"
-      >
-        {evalTarget && (
-          <div className="space-y-4">
-            {evalError && (
-              <AlertBanner
-                type="error"
-                message={evalError}
-                onDismiss={() => setEvalError(null)}
-              />
-            )}
-            <div className="rounded border border-[#D8DEE6] border-l-4 border-l-[#2BA6E0] bg-[#F8FAFC] p-3 text-xs">
-              <div className="font-bold text-[#2C4B7C]">{evalTarget.project_title}</div>
-              <div className="mt-0.5 text-slate-600">
-                Étudiant : <strong>{evalTarget.student_name}</strong> · Soutenance : {evalTarget.date}{' '}
-                {evalTarget.start_time} ({evalTarget.room_name})
-              </div>
-            </div>
-
-            <div className="space-y-3">
-              {activeEvalRubric.map((c) => (
-                <div
-                  key={c.key}
-                  className="grid grid-cols-1 sm:grid-cols-12 items-center gap-2 sm:gap-3 rounded border border-[#D8DEE6] bg-white px-3 py-2.5 text-xs"
-                >
-                  <div className="sm:col-span-7">
-                    <div className="font-semibold text-[#223247]">{c.label}</div>
-                    <div className="text-[11px] text-slate-500">Poids : {c.weight}%</div>
-                  </div>
-                  <div className="sm:col-span-5 flex items-center gap-2">
-                    <input
-                      type="number"
-                      min={0}
-                      max={20}
-                      step={0.5}
-                      value={evalScores[c.key] ?? 0}
-                      onChange={(e) => {
-                        const raw = Number(e.target.value);
-                        const clamped = Number.isNaN(raw) ? 0 : Math.max(0, Math.min(20, raw));
-                        setEvalScores({ ...evalScores, [c.key]: clamped });
-                      }}
-                      className="input-field text-right font-bold"
-                    />
-                    <span className="text-slate-500 shrink-0">/ 20</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <div className="flex items-center justify-between rounded border border-emerald-300 bg-emerald-50 px-4 py-3">
-              <span className="text-xs font-bold uppercase text-emerald-900">
-                Note pondérée ({evalTarget.academic_level === 'L3' ? 'Grille L3' : 'Grille M2'})
-              </span>
-              <span className="text-xl font-extrabold text-[#223247]">
-                {computedPreviewScore.toFixed(2)} / 20
-              </span>
-            </div>
-
-            {evalTarget.my_evaluation && (
-              <div>
-                <label className="label-field">Motif de modification de la note *</label>
-                <input
-                  required
-                  minLength={3}
-                  value={evalRevisionReason}
-                  onChange={(e) => setEvalRevisionReason(e.target.value)}
-                  placeholder="Ex. Ajustement suite à la délibération du jury..."
-                  className="input-field"
-                />
-              </div>
-            )}
-
-            <div>
-              <label className="label-field">Observations &amp; remarques du membre de jury</label>
-              <textarea
-                rows={3}
-                value={evalComments}
-                onChange={(e) => setEvalComments(e.target.value)}
-                placeholder="Points forts, points à améliorer, qualité de la présentation..."
-                className="input-field"
-              />
-            </div>
-
-            <div className="flex justify-end gap-2">
-              <Button
-                variant="secondary"
-                disabled={savingEval}
-                onClick={() => {
-                  setEvalTarget(null);
-                  setEvalError(null);
-                }}
-              >
-                Annuler
-              </Button>
-              <Button disabled={savingEval} onClick={handleSaveEvaluation}>
-                {savingEval ? 'Enregistrement...' : 'Enregistrer mon évaluation'}
-              </Button>
-            </div>
-          </div>
-        )}
-      </Modal>
-
-      {/* Edit Published Topic Modal */}
-      <Modal
-        open={Boolean(editTopicTarget)}
-        title="Modifier le sujet PFE"
-        onClose={() => {
-          setEditTopicTarget(null);
-          setEditTopicError(null);
-        }}
-        maxWidth="max-w-xl"
-      >
-        <form onSubmit={handleSaveEditTopic} className="space-y-3.5">
-          {editTopicError && (
-            <AlertBanner
-              type="error"
-              message={editTopicError}
-              onDismiss={() => setEditTopicError(null)}
-            />
-          )}
-          <div>
-            <label className="label-field">Titre du sujet *</label>
-            <input
-              required
-              minLength={5}
-              value={editTopicTitle}
-              onChange={(e) => setEditTopicTitle(e.target.value)}
-              className="input-field"
-            />
-          </div>
-          <div>
-            <label className="label-field">Description *</label>
-            <textarea
-              required
-              minLength={15}
-              rows={3}
-              value={editTopicDesc}
-              onChange={(e) => setEditTopicDesc(e.target.value)}
-              className="input-field"
-            />
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <label className="label-field">Domaine principal *</label>
-              <input
-                required
-                value={editTopicDomain}
-                onChange={(e) => setEditTopicDomain(e.target.value)}
-                className="input-field"
-              />
-            </div>
-            <div>
-              <label className="label-field">Statut</label>
-              <select
-                value={editTopicStatus}
-                onChange={(e) => setEditTopicStatus(e.target.value)}
-                className="input-field"
-              >
-                <option value="OPEN">Ouvert (OPEN)</option>
-                <option value="FILLED">Pourvu (FILLED)</option>
-                <option value="CLOSED">Clôturé (CLOSED)</option>
-              </select>
-            </div>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <label className="label-field">Compétences requises (virgules)</label>
-              <input
-                value={editTopicSkills}
-                onChange={(e) => setEditTopicSkills(e.target.value)}
-                className="input-field"
-              />
-            </div>
-            <div>
-              <label className="label-field">Technologies requises (virgules)</label>
-              <input
-                value={editTopicTech}
-                onChange={(e) => setEditTopicTech(e.target.value)}
-                className="input-field"
-              />
-            </div>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <label className="label-field">Niveau de difficulté</label>
-              <select
-                value={editTopicDifficulty}
-                onChange={(e) => setEditTopicDifficulty(e.target.value)}
-                className="input-field"
-              >
-                <option value="Intermédiaire">Intermédiaire</option>
-                <option value="Master 2">Master 2</option>
-                <option value="Avancé">Avancé</option>
-                <option value="Recherche">Recherche</option>
-              </select>
-            </div>
-            <div>
-              <label className="label-field">Capacité disponible</label>
-              <input
-                type="number"
-                min={0}
-                max={6}
-                value={editTopicCapacity}
-                onChange={(e) => setEditTopicCapacity(Number(e.target.value))}
-                className="input-field"
-              />
-            </div>
-          </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={savingEditTopic}
-              onClick={() => {
-                setEditTopicTarget(null);
-                setEditTopicError(null);
-              }}
-            >
-              Annuler
-            </Button>
-            <Button type="submit" disabled={savingEditTopic}>
-              {savingEditTopic ? 'Enregistrement...' : 'Enregistrer les modifications'}
-            </Button>
-          </div>
-        </form>
-      </Modal>
-
-      {/* Add / Edit Custom Stage Modal */}
-      <Modal
-        open={Boolean(stageModal)}
-        title={stageModal?.milestone ? "Modifier l'étape du suivi" : 'Ajouter une étape au suivi'}
-        onClose={() => {
-          setStageModal(null);
-          setStageError(null);
-        }}
-      >
-        <form onSubmit={handleSaveStage} className="space-y-3.5">
-          {stageError && (
-            <AlertBanner type="error" message={stageError} onDismiss={() => setStageError(null)} />
-          )}
-          <p className="text-xs text-slate-500">
-            Les modifications apportées aux étapes de ce projet sont automatiquement visibles par l&apos;administration et les étudiants.
-          </p>
-          <div>
-            <label className="label-field">Titre de l&apos;étape *</label>
-            <input
-              required
-              minLength={2}
-              maxLength={160}
-              value={stageTitle}
-              onChange={(e) => setStageTitle(e.target.value)}
-              placeholder="Ex. 4. Prototype & Expérimentations"
-              className="input-field text-xs"
-            />
-          </div>
-          <div>
-            <label className="label-field">Description (optionnelle)</label>
-            <textarea
-              rows={2}
-              maxLength={600}
-              value={stageDesc}
-              onChange={(e) => setStageDesc(e.target.value)}
-              placeholder="Objectifs ou livrables attendus pour cette étape..."
-              className="input-field text-xs"
-            />
-          </div>
-          <div>
-            <label className="label-field">Échéance souhaitée (optionnelle)</label>
-            <input
-              type="date"
-              value={stageDueDate}
-              onChange={(e) => setStageDueDate(e.target.value)}
-              className="input-field text-xs"
-            />
-          </div>
-          <div className="flex justify-end gap-2 pt-1">
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={savingStage}
-              onClick={() => {
-                setStageModal(null);
-                setStageError(null);
-              }}
-            >
-              Annuler
-            </Button>
-            <Button type="submit" disabled={savingStage}>
-              {savingStage
-                ? 'Enregistrement...'
-                : stageModal?.milestone
-                ? 'Enregistrer'
-                : "Ajouter l'étape"}
-            </Button>
-          </div>
-        </form>
-      </Modal>
-
-      <ConfirmModal
-        open={Boolean(confirmAction)}
-        title={confirmAction?.title || ''}
-        message={confirmAction?.message || ''}
-        confirmLabel={confirmAction?.confirmLabel}
-        variant={confirmAction?.variant}
-        loading={confirmBusy}
-        onCancel={() => {
-          if (!confirmBusy) setConfirmAction(null);
-        }}
-        onConfirm={async () => {
+      {/* Modals (extracted to ProfessorModals.tsx) */}
+      <ProfessorModals
+        decisionTarget={decisionTarget}
+        decisionNote={decisionNote}
+        decisionError={decisionError}
+        processingDecision={processingDecision}
+        onCloseDecision={() => { setDecisionTarget(null); setDecisionError(null); }}
+        onDismissDecisionError={() => setDecisionError(null)}
+        onChangeDecisionNote={setDecisionNote}
+        onConfirmDecision={handleDecision}
+        revisionTarget={revisionTarget}
+        revisionProgress={revisionProgress}
+        revisionStatus={revisionStatus}
+        revisionFeedback={revisionFeedback}
+        revisionError={revisionError}
+        savingRevision={savingRevision}
+        onCloseRevision={() => { setRevisionTarget(null); setRevisionError(null); }}
+        onChangeRevisionProgress={setRevisionProgress}
+        onChangeRevisionStatus={setRevisionStatus}
+        onChangeRevisionFeedback={setRevisionFeedback}
+        onSaveRevision={handleRequestRevision}
+        evalTarget={evalTarget}
+        evalError={evalError}
+        activeEvalRubric={activeEvalRubric}
+        evalScores={evalScores}
+        computedPreviewScore={computedPreviewScore}
+        evalRevisionReason={evalRevisionReason}
+        evalComments={evalComments}
+        savingEval={savingEval}
+        onCloseEval={() => { setEvalTarget(null); setEvalError(null); }}
+        onDismissEvalError={() => setEvalError(null)}
+        onChangeEvalScores={setEvalScores}
+        onChangeEvalRevisionReason={setEvalRevisionReason}
+        onChangeEvalComments={setEvalComments}
+        onSaveEvaluation={handleSaveEvaluation}
+        editTopicTarget={editTopicTarget}
+        editTopicError={editTopicError}
+        editTopicTitle={editTopicTitle}
+        editTopicDesc={editTopicDesc}
+        editTopicDomain={editTopicDomain}
+        editTopicStatus={editTopicStatus}
+        editTopicSkills={editTopicSkills}
+        editTopicTech={editTopicTech}
+        editTopicDifficulty={editTopicDifficulty}
+        editTopicCapacity={editTopicCapacity}
+        savingEditTopic={savingEditTopic}
+        onCloseEditTopic={() => { setEditTopicTarget(null); setEditTopicError(null); }}
+        onDismissEditTopicError={() => setEditTopicError(null)}
+        onChangeEditTopicTitle={setEditTopicTitle}
+        onChangeEditTopicDesc={setEditTopicDesc}
+        onChangeEditTopicDomain={setEditTopicDomain}
+        onChangeEditTopicStatus={setEditTopicStatus}
+        onChangeEditTopicSkills={setEditTopicSkills}
+        onChangeEditTopicTech={setEditTopicTech}
+        onChangeEditTopicDifficulty={setEditTopicDifficulty}
+        onChangeEditTopicCapacity={setEditTopicCapacity}
+        onSaveEditTopic={handleSaveEditTopic}
+        stageModal={stageModal}
+        stageError={stageError}
+        stageTitle={stageTitle}
+        stageDesc={stageDesc}
+        stageDueDate={stageDueDate}
+        savingStage={savingStage}
+        onCloseStage={() => { setStageModal(null); setStageError(null); }}
+        onDismissStageError={() => setStageError(null)}
+        onChangeStageTitle={setStageTitle}
+        onChangeStageDesc={setStageDesc}
+        onChangeStageDueDate={setStageDueDate}
+        onSaveStage={handleSaveStage}
+        confirmAction={confirmAction}
+        confirmBusy={confirmBusy}
+        onCancelConfirm={() => { if (!confirmBusy) setConfirmAction(null); }}
+        onExecuteConfirm={async () => {
           if (!confirmAction) return;
           setConfirmBusy(true);
           try {

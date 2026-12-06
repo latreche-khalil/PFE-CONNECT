@@ -202,7 +202,7 @@ describe('PFE CONNECT UI Design System', () => {
     expect(screen.getAllByRole('link', { name: /Explorer les sujets/i })[0]).toHaveAttribute('href', '/catalog');
     expect(screen.getAllByRole('link', { name: /Matching IA/i })[0]).toHaveAttribute('href', '/matching');
     expect(screen.getAllByRole('link', { name: /Se connecter/i })[0]).toHaveAttribute('href', '/login');
-    expect(screen.getByText(/Découverte & Matching Intelligent/i)).toBeInTheDocument();
+    expect(screen.getByText(/Découverte & Matching IA/i)).toBeInTheDocument();
   });
 
   it('keeps RegisterPage lightweight while carrying over selected topic and guiding users to Profil', () => {
