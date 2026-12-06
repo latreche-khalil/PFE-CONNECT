@@ -3,8 +3,8 @@ import React, { useEffect } from 'react';
 type BadgeVariant = 'teal' | 'navy' | 'green' | 'amber' | 'red' | 'neutral';
 
 const VARIANT_CLASSES: Record<BadgeVariant, string> = {
-  teal: 'bg-[#EFF6FF] text-[#0B5ED7] border-[#BFDBFE]',
-  navy: 'bg-[#374A67] text-white border-[#374A67]',
+  teal: 'bg-[#EBF6FC] text-[#23527C] border-[#BFE4F7]',
+  navy: 'bg-[#3D4D6B] text-white border-[#3D4D6B]',
   green: 'bg-emerald-50 text-emerald-800 border-emerald-200',
   amber: 'bg-amber-50 text-amber-800 border-amber-200',
   red: 'bg-red-50 text-red-800 border-red-200',
@@ -34,23 +34,23 @@ export const Card: React.FC<{
   headerVariant?: 'light' | 'dark';
 }> = ({ children, className = '', title, subtitle, actions, headerVariant = 'light' }) => (
   <div
-    className={`overflow-hidden rounded-[6px] border border-[#D8DEE6] bg-white shadow-[0_1px_4px_rgba(34,50,71,0.05)] ${
-      !title && !actions ? 'border-t-2 border-t-[#2BA6E0]' : ''
+    className={`univ-card-hover overflow-hidden rounded-[6px] border border-[#DCE3EC] bg-white shadow-[0_1px_3px_rgba(60,78,107,0.05)] ${
+      !title && !actions ? 'border-t-2 border-t-[#34A4DF]' : ''
     } ${className}`}
   >
     {(title || actions) && (
       <div
         className={`flex flex-wrap items-center justify-between gap-2.5 border-b px-3.5 py-3 sm:px-5 sm:py-3.5 ${
           headerVariant === 'dark'
-            ? 'border-[#3B4C66] bg-[#3B4C66] text-white'
-            : 'border-[#E2E8F0] border-t-2 border-t-[#2BA6E0] bg-[#F8FAFC] text-[#223247]'
+            ? 'border-[#3D4D6B] bg-[#3D4D6B] text-white'
+            : 'border-[#E2E8F0] border-t-2 border-t-[#34A4DF] bg-[#F8FAFC] text-[#2C3E57]'
         }`}
       >
         <div className="min-w-0">
           {title && (
             <h3
               className={`text-sm font-bold tracking-tight ${
-                headerVariant === 'dark' ? 'text-white' : 'text-[#1E3350]'
+                headerVariant === 'dark' ? 'text-white' : 'text-[#21385C]'
               }`}
             >
               {title}
@@ -59,7 +59,7 @@ export const Card: React.FC<{
           {subtitle && (
             <p
               className={`mt-0.5 text-xs font-medium ${
-                headerVariant === 'dark' ? 'text-slate-200' : 'text-slate-700'
+                headerVariant === 'dark' ? 'text-slate-200' : 'text-[#2E415B]'
               }`}
             >
               {subtitle}
@@ -76,10 +76,10 @@ export const Card: React.FC<{
 type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost';
 
 const BTN_CLASSES: Record<ButtonVariant, string> = {
-  primary: 'bg-[#0D6EFD] text-white hover:bg-[#0B5ED7] border-[#0D6EFD] shadow-sm',
-  secondary: 'bg-white text-[#374A67] border-[#B8C4D4] hover:bg-[#F0F4F8]',
+  primary: 'bg-[#3D4D6B] text-white hover:bg-[#2F3F57] border-[#3D4D6B] shadow-sm',
+  secondary: 'bg-white text-[#33537D] border-[#C5D0DF] hover:bg-[#F1F5F9]',
   danger: 'bg-[#C92A2A] text-white hover:bg-[#A61E1E] border-[#C92A2A]',
-  ghost: 'bg-transparent text-[#374A67] border-transparent hover:bg-slate-100',
+  ghost: 'bg-transparent text-[#33537D] border-transparent hover:bg-slate-100',
 };
 
 export const Button: React.FC<
@@ -90,7 +90,7 @@ export const Button: React.FC<
 > = ({ variant = 'primary', size = 'md', className = '', ...props }) => (
   <button
     {...props}
-    className={`inline-flex items-center justify-center gap-1.5 rounded-[5px] border font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-[#0D6EFD]/30 disabled:cursor-not-allowed disabled:opacity-50 ${
+    className={`inline-flex items-center justify-center gap-1.5 rounded-[5px] border font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-[#34A4DF]/30 disabled:cursor-not-allowed disabled:opacity-50 ${
       size === 'sm' ? 'px-3 py-1.5 text-xs' : 'px-4 py-2 text-sm'
     } ${BTN_CLASSES[variant]} ${className}`}
   />

@@ -9,7 +9,6 @@ import {
   LogIn,
   RotateCcw,
   Search,
-  Sparkles,
   UserPlus,
 } from 'lucide-react';
 import { api, extractErrorMessage } from '../api/client';
@@ -148,46 +147,9 @@ export const PublicExplorePage: React.FC = () => {
   })();
 
   return (
-    <div className="min-h-screen bg-[#F4F7FA] text-[#223247] flex flex-col">
+    <div className="min-h-screen bg-[#F3F5FA] text-[#1E2D44] flex flex-col">
       {/* Unified Official University Portal Top Navbar */}
       <PublicHeader active="catalog" />
-
-      {/* Public Hero Banner */}
-      <section className="border-b border-[#D8DEE6] bg-white">
-        <div className="mx-auto max-w-6xl px-4 py-8 lg:px-6">
-          <div className="flex flex-col items-start justify-between gap-4 md:flex-row md:items-center">
-            <div>
-              <span className="univ-pill">Accès Public Libre · Catalogue Officiel du Département</span>
-              <h1 className="mt-2 text-2xl font-bold tracking-tight text-[#374A67]">
-                Sujets PFE Proposés ({catalog?.total ?? '...'})
-              </h1>
-              <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-600 sm:text-sm">
-                Consultez librement l&apos;ensemble des sujets de fin d&apos;études ouverts et testez le
-                Matching IA sans inscription. La connexion est requise uniquement pour postuler à un
-                sujet, former un groupe ou suivre votre projet.
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2.5">
-              <Link
-                to="/matching"
-                className="inline-flex items-center gap-2 rounded-[4px] bg-[#1E6E43] px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-[#165533]"
-              >
-                <Sparkles className="h-4 w-4" />
-                Lancer le Matching IA
-              </Link>
-              {!user && (
-                <Link
-                  to="/login"
-                  className="inline-flex items-center gap-1.5 rounded-[4px] border border-[#374A67]/40 bg-white px-4 py-2 text-xs font-semibold text-[#374A67] hover:bg-[#F0F4F8]"
-                >
-                  <LogIn className="h-3.5 w-3.5" />
-                  Se connecter pour postuler
-                </Link>
-              )}
-            </div>
-          </div>
-        </div>
-      </section>
 
       {/* Main Public Catalog */}
       <main className="mx-auto w-full max-w-6xl flex-1 space-y-5 px-4 py-6 lg:px-6">
@@ -196,7 +158,7 @@ export const PublicExplorePage: React.FC = () => {
         )}
 
         {/* Filter Bar */}
-        <Card title="Rechercher et filtrer les sujets">
+        <Card title={`Sujets PFE Proposés (${catalog?.total ?? '...'}) — Rechercher et filtrer`}>
           <form onSubmit={handleSearchSubmit} className="grid gap-3 md:grid-cols-12">
             <div className="md:col-span-5">
               <label htmlFor="catalog-search" className="label-field">
@@ -314,11 +276,11 @@ export const PublicExplorePage: React.FC = () => {
                           {tp.code || `projet-${(page - 1) * PAGE_SIZE + idx + 1}`}
                         </td>
                         <td className="px-5 py-4 align-top">
-                          <h2 className="text-[15px] font-semibold leading-snug text-[#2C4B7C]">
+                          <h2 className="text-[15px] font-semibold leading-snug text-[#21385C]">
                             {tp.title}
                           </h2>
                           <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs italic text-slate-600">
-                            <GraduationCap className="h-3.5 w-3.5 text-[#374A67]" />
+                            <GraduationCap className="h-3.5 w-3.5 text-[#3D4D6B]" />
                             <span>proposé par :</span>
                             <strong className="not-italic text-[#223247]">
                               {tp.supervisor_name || 'Enseignant du département'}
@@ -504,7 +466,7 @@ export const PublicExplorePage: React.FC = () => {
                     </span>
                   ))}
                 </div>
-                <h3 className="text-base font-bold text-[#2C4B7C]">{detailTopic.title}</h3>
+                <h3 className="text-base font-bold text-[#21385C]">{detailTopic.title}</h3>
                 <div className="mt-1.5 text-slate-600">
                   Encadrant : <strong>{detailTopic.supervisor_name}</strong>
                   {detailTopic.supervisor_specialization && (
@@ -515,7 +477,7 @@ export const PublicExplorePage: React.FC = () => {
 
               {showProblem && (
                 <div className="rounded border border-[#BFDBFE] bg-[#EFF6FF]/60 p-3.5">
-                  <div className="mb-1 font-bold text-[#2C4B7C]">Problématique scientifique</div>
+                  <div className="mb-1 font-bold text-[#21385C]">Problématique scientifique</div>
                   <p className="text-[13px] leading-relaxed text-slate-700">
                     {detailTopic.problem_statement}
                   </p>
@@ -523,13 +485,13 @@ export const PublicExplorePage: React.FC = () => {
               )}
 
               <div className="rounded border border-[#D8DEE6] bg-white p-3.5">
-                <div className="mb-1 font-bold text-[#374A67]">Description du PFE</div>
+                <div className="mb-1 font-bold text-[#3D4D6B]">Description du PFE</div>
                 <p className="text-[13px] leading-relaxed text-slate-700">{detailTopic.description}</p>
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="rounded border border-[#D8DEE6] bg-white p-3">
-                  <div className="mb-1.5 font-bold text-[#374A67]">Compétences requises</div>
+                  <div className="mb-1.5 font-bold text-[#3D4D6B]">Compétences requises</div>
                   <div className="flex flex-wrap gap-1">
                     {detailTopic.required_skills.map((sk) => (
                       <Badge key={sk} variant="neutral">
@@ -539,7 +501,7 @@ export const PublicExplorePage: React.FC = () => {
                   </div>
                 </div>
                 <div className="rounded border border-[#D8DEE6] bg-white p-3">
-                  <div className="mb-1.5 font-bold text-[#374A67]">Technologies &amp; Outils</div>
+                  <div className="mb-1.5 font-bold text-[#3D4D6B]">Technologies &amp; Outils</div>
                   <div className="flex flex-wrap gap-1">
                     {detailTopic.required_technologies.length > 0 ? (
                       detailTopic.required_technologies.map((tech) => (
@@ -558,7 +520,7 @@ export const PublicExplorePage: React.FC = () => {
                 <div className="grid gap-3 sm:grid-cols-2">
                   {prefSkills.length > 0 && (
                     <div className="rounded border border-[#D8DEE6] bg-white p-3">
-                      <div className="mb-1.5 font-bold text-[#374A67]">
+                      <div className="mb-1.5 font-bold text-[#3D4D6B]">
                         Compétences appréciées (bonus)
                       </div>
                       <div className="flex flex-wrap gap-1">
@@ -572,7 +534,7 @@ export const PublicExplorePage: React.FC = () => {
                   )}
                   {keywords.length > 0 && (
                     <div className="rounded border border-[#D8DEE6] bg-white p-3">
-                      <div className="mb-1.5 font-bold text-[#374A67]">Mots-clés</div>
+                      <div className="mb-1.5 font-bold text-[#3D4D6B]">Mots-clés</div>
                       <div className="flex flex-wrap gap-1">
                         {keywords.map((kw) => (
                           <span
@@ -590,7 +552,7 @@ export const PublicExplorePage: React.FC = () => {
 
               {deliverables.length > 0 && (
                 <div className="rounded border border-[#D8DEE6] bg-white p-3">
-                  <div className="mb-1.5 font-bold text-[#374A67]">Livrables attendus</div>
+                  <div className="mb-1.5 font-bold text-[#3D4D6B]">Livrables attendus</div>
                   <ul className="grid gap-1 sm:grid-cols-2 text-slate-700">
                     {deliverables.map((deliv) => (
                       <li key={deliv} className="flex items-center gap-1.5">
@@ -619,7 +581,7 @@ export const PublicExplorePage: React.FC = () => {
                         pendingTopicTitle: detailTopic.title,
                       })
                     }
-                    className="inline-flex items-center gap-1.5 rounded-[5px] bg-[#0D6EFD] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0B5ED7]"
+                    className="inline-flex items-center gap-1.5 rounded-[5px] bg-[#3D4D6B] px-4 py-2 text-xs font-semibold text-white hover:bg-[#24344D]"
                   >
                     Ouvrir dans mon espace
                     <ArrowRight className="h-3.5 w-3.5" />
@@ -657,7 +619,7 @@ export const PublicExplorePage: React.FC = () => {
         {authGateTopic && (
           <div className="space-y-4 text-xs text-slate-700">
             <div className="rounded border border-[#BFDBFE] bg-[#EFF6FF] p-3.5">
-              <div className="mb-1 flex items-center gap-2 font-bold text-[#2C4B7C]">
+              <div className="mb-1 flex items-center gap-2 font-bold text-[#21385C]">
                 <Lock className="h-4 w-4 text-[#0D6EFD]" />
                 Action réservée aux utilisateurs connectés
               </div>
@@ -678,14 +640,14 @@ export const PublicExplorePage: React.FC = () => {
               </Button>
               <Link
                 to={`/login${buildTopicAuthQuery(authGateTopic.code)}`}
-                className="inline-flex items-center gap-1.5 rounded-[5px] border border-[#374A67]/40 bg-white px-4 py-2 text-xs font-semibold text-[#374A67] hover:bg-[#F0F4F8]"
+                className="inline-flex items-center gap-1.5 rounded-[5px] border border-[#3D4D6B]/40 bg-white px-4 py-2 text-xs font-semibold text-[#3D4D6B] hover:bg-[#F0F4F8]"
               >
                 <LogIn className="h-3.5 w-3.5" />
                 Se connecter
               </Link>
               <Link
                 to={`/register${buildTopicAuthQuery(authGateTopic.code)}`}
-                className="inline-flex items-center gap-1.5 rounded-[5px] bg-[#0D6EFD] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0B5ED7]"
+                className="inline-flex items-center gap-1.5 rounded-[5px] bg-[#3D4D6B] px-4 py-2 text-xs font-semibold text-white hover:bg-[#24344D]"
               >
                 <UserPlus className="h-3.5 w-3.5" />
                 Créer un compte

@@ -97,7 +97,7 @@ export const AnalyticsTab: React.FC<Props> = ({
             key={qa.label}
             type="button"
             onClick={() => onNavigate(qa.target)}
-            className={`group flex flex-col justify-between rounded-[6px] border border-[#D8DEE6] border-l-4 ${qa.accent} bg-white p-3.5 text-left transition-all hover:border-[#0D6EFD]/50 hover:shadow-md`}
+            className={`univ-card-hover group flex flex-col justify-between rounded-[6px] border border-[#D8DEE6] border-l-4 ${qa.accent} bg-white p-3.5 text-left`}
           >
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-[#2C4B7C]">
@@ -145,7 +145,7 @@ export const AnalyticsTab: React.FC<Props> = ({
             key={k.label}
             type="button"
             onClick={() => onNavigate(k.target)}
-            className={`min-w-0 rounded-[6px] border border-[#D8DEE6] border-t-[3px] ${k.border} bg-white px-3 py-3 sm:px-4 sm:py-3.5 text-left shadow-[0_1px_3px_rgba(34,50,71,0.04)] transition-all hover:shadow-md hover:-translate-y-0.5 cursor-pointer`}
+            className={`univ-card-hover min-w-0 rounded-[6px] border border-[#D8DEE6] border-t-[3px] ${k.border} bg-white px-3 py-3 sm:px-4 sm:py-3.5 text-left shadow-[0_1px_3px_rgba(34,50,71,0.04)] cursor-pointer`}
           >
             <div className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wide text-slate-500 leading-tight">{k.label}</div>
             <div className={`mt-1.5 text-xl sm:text-2xl font-extrabold tracking-tight ${k.color}`}>{k.value}</div>

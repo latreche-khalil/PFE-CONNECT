@@ -241,7 +241,7 @@ export const ReportsTab: React.FC<Props> = ({
           {/* Secondary Official Exports Grid (6 Cards in 2 balanced rows of 3) */}
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {/* Students Export */}
-            <div className="flex flex-col justify-between rounded-[6px] border border-[#D8DEE6] border-t-[3px] border-t-[#0D6EFD] bg-white p-4 shadow-[0_1px_3px_rgba(34,50,71,0.04)]">
+            <div className="univ-card-hover flex flex-col justify-between rounded-[6px] border border-[#D8DEE6] border-t-[3px] border-t-[#0D6EFD] bg-white p-4 shadow-[0_1px_3px_rgba(34,50,71,0.04)]">
               <div className="flex items-start gap-3">
                 <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[5px] bg-[#EFF6FF] text-[#0D6EFD]">
                   <GraduationCap className="h-4 w-4" />
@@ -297,7 +297,7 @@ export const ReportsTab: React.FC<Props> = ({
             </div>
 
             {/* Professors Export */}
-            <div className="flex flex-col justify-between rounded-[6px] border border-[#D8DEE6] border-t-[3px] border-t-[#2C4B7C] bg-white p-4 shadow-[0_1px_3px_rgba(34,50,71,0.04)]">
+            <div className="univ-card-hover flex flex-col justify-between rounded-[6px] border border-[#D8DEE6] border-t-[3px] border-t-[#2C4B7C] bg-white p-4 shadow-[0_1px_3px_rgba(34,50,71,0.04)]">
               <div className="flex items-start gap-3">
                 <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[5px] bg-[#F1F5F9] text-[#2C4B7C]">
                   <Users className="h-4 w-4" />
@@ -320,7 +320,7 @@ export const ReportsTab: React.FC<Props> = ({
             </div>
 
             {/* Proposed Topics Export */}
-            <div className="flex flex-col justify-between rounded-[6px] border border-[#D8DEE6] border-t-[3px] border-t-amber-500 bg-white p-4 shadow-[0_1px_3px_rgba(34,50,71,0.04)]">
+            <div className="univ-card-hover flex flex-col justify-between rounded-[6px] border border-[#D8DEE6] border-t-[3px] border-t-amber-500 bg-white p-4 shadow-[0_1px_3px_rgba(34,50,71,0.04)]">
               <div className="flex items-start gap-3">
                 <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[5px] bg-amber-50 text-amber-700">
                   <BookOpen className="h-4 w-4" />
@@ -363,7 +363,7 @@ export const ReportsTab: React.FC<Props> = ({
             </div>
 
             {/* Planning Export */}
-            <div className="flex flex-col justify-between rounded-[6px] border border-[#D8DEE6] border-t-[3px] border-t-[#374A67] bg-white p-4 shadow-[0_1px_3px_rgba(34,50,71,0.04)]">
+            <div className="univ-card-hover flex flex-col justify-between rounded-[6px] border border-[#D8DEE6] border-t-[3px] border-t-[#374A67] bg-white p-4 shadow-[0_1px_3px_rgba(34,50,71,0.04)]">
               <div className="flex items-start gap-3">
                 <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[5px] bg-[#F1F5F9] text-[#2C4B7C]">
                   <Calendar className="h-4 w-4" />
@@ -386,7 +386,7 @@ export const ReportsTab: React.FC<Props> = ({
             </div>
 
             {/* PV Grades Export */}
-            <div className="flex flex-col justify-between rounded-[6px] border border-[#D8DEE6] border-t-[3px] border-t-emerald-600 bg-white p-4 shadow-[0_1px_3px_rgba(34,50,71,0.04)]">
+            <div className="univ-card-hover flex flex-col justify-between rounded-[6px] border border-[#D8DEE6] border-t-[3px] border-t-emerald-600 bg-white p-4 shadow-[0_1px_3px_rgba(34,50,71,0.04)]">
               <div className="flex items-start gap-3">
                 <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[5px] bg-emerald-50 text-emerald-700">
                   <Award className="h-4 w-4" />
@@ -409,7 +409,7 @@ export const ReportsTab: React.FC<Props> = ({
             </div>
 
             {/* Scope & Import Shortcut */}
-            <div className="flex flex-col justify-between rounded-[6px] border border-[#D8DEE6] border-t-[3px] border-t-slate-500 bg-white p-4 shadow-[0_1px_3px_rgba(34,50,71,0.04)]">
+            <div className="univ-card-hover flex flex-col justify-between rounded-[6px] border border-[#D8DEE6] border-t-[3px] border-t-slate-500 bg-white p-4 shadow-[0_1px_3px_rgba(34,50,71,0.04)]">
               <div className="flex items-start gap-3">
                 <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[5px] bg-slate-100 text-[#374A67]">
                   <Info className="h-4 w-4" />

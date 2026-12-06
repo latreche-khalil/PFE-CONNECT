@@ -26,16 +26,20 @@ const FAQS = [
 ];
 
 export const HelpFaqPage: React.FC = () => (
-  <div className="min-h-screen bg-[#F4F7FA] text-[#223247] flex flex-col">
+  <div className="min-h-screen bg-[#F3F5FA] text-[#1E2D44] flex flex-col">
     <PublicHeader active="faq" />
 
     <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-10 lg:px-6 space-y-8">
       <div className="text-center">
-        <h1 className="text-2xl font-bold uppercase tracking-wide text-[#374A67]">
+        <h1 className="font-heading text-2xl font-bold uppercase tracking-wide text-[#21385C]">
           À PROPOS DE PFE CONNECT — AIDE &amp; FAQ
         </h1>
-        <div className="mx-auto mt-2.5 h-[3px] w-14 rounded-full bg-[#2BA6E0]" />
-        <p className="mx-auto mt-3 max-w-2xl text-sm text-slate-600">
+        <div className="mx-auto my-3 flex w-32 items-center justify-center">
+          <span className="h-px flex-1 bg-[#B8C6D9]" />
+          <span className="h-[3px] w-10 bg-[#34A4DF]" />
+          <span className="h-px flex-1 bg-[#B8C6D9]" />
+        </div>
+        <p className="mx-auto mt-2 max-w-2xl text-sm font-medium text-[#2E415B]">
           Architecture académique transparente combinant Matching IA explicable, optimisation
           Google OR-Tools CP-SAT et gouvernance universitaire stricte.
         </p>
@@ -45,31 +49,31 @@ export const HelpFaqPage: React.FC = () => (
       <div className="grid gap-4 md:grid-cols-3">
         {[
           {
-            icon: <Sparkles className="h-5 w-5 text-[#0D6EFD]" />,
+            icon: <Sparkles className="h-5 w-5 text-[#2896D3]" />,
             title: 'IA Explicable & Transparente',
             desc: 'Scores décomposés en 4 axes vérifiables sans jamais inventer de compétences ni attribuer de notes.',
           },
           {
-            icon: <Cpu className="h-5 w-5 text-[#0D6EFD]" />,
+            icon: <Cpu className="h-5 w-5 text-[#2896D3]" />,
             title: 'OR-Tools CP-SAT Certifié',
             desc: 'Planification des soutenances et jurys vérifiée par un validateur indépendant à 8 contraintes dures.',
           },
           {
-            icon: <ShieldCheck className="h-5 w-5 text-[#0D6EFD]" />,
+            icon: <ShieldCheck className="h-5 w-5 text-[#2896D3]" />,
             title: 'Gouvernance & Séparation des Rôles',
             desc: 'Séparation stricte Encadrant vs Membre du Jury, verrouillage de groupe et audit complet.',
           },
         ].map((p) => (
-          <div key={p.title} className="rounded-[4px] border border-[#D8DEE6] bg-white p-5 shadow-sm">
+          <div key={p.title} className="univ-card-hover rounded-[6px] border border-[#D8DEE6] bg-white p-5 shadow-sm">
             <div className="mb-2.5 inline-flex rounded bg-[#EFF6FF] p-2">{p.icon}</div>
-            <h3 className="text-sm font-bold text-[#2C4B7C]">{p.title}</h3>
+            <h3 className="text-sm font-bold text-[#21385C]">{p.title}</h3>
             <p className="mt-1.5 text-xs leading-relaxed text-slate-600">{p.desc}</p>
           </div>
         ))}
       </div>
 
       {/* FAQ Table/Cards */}
-      <div className="overflow-hidden rounded-[4px] border border-slate-300 bg-white shadow-sm">
+      <div className="univ-card-hover overflow-hidden rounded-[6px] border border-slate-300 bg-white shadow-sm">
         <div className="univ-table-head flex items-center gap-2 px-5 py-3 text-sm font-bold text-white">
           <HelpCircle className="h-4 w-4 text-[#F5C518]" />
           Questions Fréquentes (FAQ)
@@ -77,7 +81,7 @@ export const HelpFaqPage: React.FC = () => (
         <div className="divide-y divide-slate-200">
           {FAQS.map((item, idx) => (
             <div key={idx} className={`p-5 ${idx % 2 === 0 ? 'bg-[#EFEFEF]/60' : 'bg-white'}`}>
-              <h4 className="text-sm font-bold text-[#2C4B7C]">{item.q}</h4>
+              <h4 className="text-sm font-bold text-[#21385C]">{item.q}</h4>
               <p className="mt-1.5 text-xs leading-relaxed text-slate-700">{item.a}</p>
             </div>
           ))}
@@ -86,13 +90,13 @@ export const HelpFaqPage: React.FC = () => (
 
       <div className="flex flex-wrap items-center justify-center gap-4 text-xs text-slate-500">
         <span className="inline-flex items-center gap-1">
-          <Users className="h-3.5 w-3.5 text-[#0D6EFD]" /> 5 rôles supportés
+          <Users className="h-3.5 w-3.5 text-[#2896D3]" /> 5 rôles supportés
         </span>
         <span className="inline-flex items-center gap-1">
-          <Lock className="h-3.5 w-3.5 text-[#0D6EFD]" /> 1 groupe &amp; 1 projet par étudiant
+          <Lock className="h-3.5 w-3.5 text-[#2896D3]" /> 1 groupe &amp; 1 projet par étudiant
         </span>
         <span className="inline-flex items-center gap-1">
-          <Scale className="h-3.5 w-3.5 text-[#0D6EFD]" /> Grille d&apos;évaluation configurable (100%)
+          <Scale className="h-3.5 w-3.5 text-[#2896D3]" /> Grille d&apos;évaluation configurable (100%)
         </span>
       </div>
     </main>

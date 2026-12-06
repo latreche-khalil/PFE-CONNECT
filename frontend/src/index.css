@@ -114,7 +114,7 @@ button:not(:disabled):active::after {
 
 /* Focus visible for accessibility */
 *:focus-visible {
-  outline: 2px solid #0D6EFD;
+  outline: 2px solid #34A4DF;
   outline-offset: 2px;
   transition: outline-offset 0.2s ease-in-out;
 }
@@ -157,11 +157,26 @@ img:not([src]) {
   }
 
   body {
-    background-color: #F4F7FA;
-    color: #223247;
-    font-family: 'Segoe UI', Inter, system-ui, -apple-system, sans-serif;
+    background-color: #F3F5FA;
+    color: #1E2D44;
+    font-family: 'Open Sans', 'Amiri', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    font-weight: 500;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: 'Jost', 'Amiri', 'Open Sans', sans-serif;
+    color: #21385C;
+  }
+
+  [dir='rtl'] {
+    font-family: 'Amiri', serif;
   }
   
   /* Custom scrollbar */
@@ -197,15 +212,15 @@ img:not([src]) {
 }
 
 .input-field {
-  @apply w-full rounded-[4px] border border-[#CBD5E1] bg-white px-3.5 py-2 text-sm text-[#223247] shadow-[inset_0_1px_2px_rgba(15,23,42,0.03)] placeholder:text-slate-400 transition-all duration-200 focus:border-[#0D6EFD] focus:outline-none focus:ring-2 focus:ring-[#0D6EFD]/20 focus:shadow-[0_0_0_3px_rgba(13,110,253,0.1)];
+  @apply w-full rounded-[4px] border border-[#CBD5E1] bg-white px-3.5 py-2 text-sm font-medium text-[#1E2D44] shadow-[inset_0_1px_2px_rgba(15,23,42,0.03)] placeholder:text-slate-500 transition-all duration-200 focus:border-[#34A4DF] focus:outline-none focus:ring-2 focus:ring-[#34A4DF]/20 focus:shadow-[0_0_0_3px_rgba(52,164,223,0.12)];
 }
 
 .label-field {
-  @apply mb-1.5 block text-xs font-semibold text-[#374A67] transition-colors duration-200;
+  @apply mb-1.5 block text-xs font-bold text-[#21385C] transition-colors duration-200;
 }
 
 .univ-header {
-  background-color: #374A67;
+  background-color: #3D4D6B;
   transition: box-shadow 0.3s ease-in-out;
 }
 
@@ -214,8 +229,19 @@ img:not([src]) {
 }
 
 .univ-table-head {
-  background-color: #3B4C66;
+  background-color: #3D4D6B;
   transition: background-color 0.2s ease-in-out;
+}
+
+/* Light institutional neobrutalism hover across cards */
+.univ-card-hover {
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.univ-card-hover:hover {
+  transform: translate(-2px, -2px);
+  border-color: #3D4D6B;
+  box-shadow: 4px 4px 0 0 #3D4D6B;
 }
 
 /* Subtle light vertical column dividers across data tables */
@@ -236,7 +262,7 @@ table tbody td:not(:last-child) {
 }
 
 .univ-pill {
-  @apply inline-flex items-center rounded-full bg-[#EFF6FF] border border-[#BFDBFE] px-2.5 py-0.5 text-[11px] font-semibold text-[#1D4ED8] transition-all duration-200 hover:bg-[#DBEAFE] hover:border-[#93C5FD] hover:scale-105;
+  @apply inline-flex items-center rounded-full bg-[#EBF6FC] border border-[#BFE4F7] px-2.5 py-0.5 text-[11px] font-semibold text-[#23527C] transition-all duration-200 hover:bg-[#DCF0FA] hover:border-[#34A4DF];
 }
 
 .univ-notice-box {

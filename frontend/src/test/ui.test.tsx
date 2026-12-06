@@ -40,7 +40,7 @@ describe('PFE CONNECT UI Design System', () => {
     expect(screen.getByText('Aucun élément')).toBeInTheDocument();
   });
 
-  it('renders PublicMatchingPage with 1-click guest presets and prompts login for personalized matching', async () => {
+  it('renders PublicMatchingPage 4-step guest wizard and prompts account creation after results', async () => {
     mockAuthUser = null;
     const getSpy = vi.spyOn(api, 'get').mockResolvedValueOnce({
       data: {
@@ -77,6 +77,12 @@ describe('PFE CONNECT UI Design System', () => {
             supervisor_specialization: 'Vision par Ordinateur',
             accepting_applications: true,
             match_score: 91.5,
+            score_breakdown: {
+              domain: 95,
+              skills: 88,
+              semantic: 90,
+              research_and_fit: 100,
+            },
             matched_skills: ['Python', 'CNN'],
             missing_skills: ['PyTorch'],
             skill_coverage_pct: 67,
@@ -92,13 +98,24 @@ describe('PFE CONNECT UI Design System', () => {
       </MemoryRouter>
     );
 
-    expect(screen.getByText(/Tester en 1 clic selon un profil étudiant type/i)).toBeInTheDocument();
-    expect(
-      screen.getByText(/Prêt pour votre matching personnalisé avec vos propres compétences/i)
-    ).toBeInTheDocument();
+    expect(screen.getByText(/En quelle année étudiez-vous/i)).toBeInTheDocument();
     await waitFor(() => expect(getSpy).toHaveBeenCalledWith('/public/matching/options'));
 
-    fireEvent.click(screen.getByRole('button', { name: /IA & Deep Learning/i }));
+    // Step 1 -> Step 2
+    fireEvent.click(screen.getByRole('button', { name: /Master 2 \(M2\)/i }));
+    expect(screen.getByText(/Quel type de projet souhaitez-vous créer/i)).toBeInTheDocument();
+
+    // Step 2 -> Step 3
+    fireEvent.click(screen.getByRole('button', { name: /Système IA & Data/i }));
+    expect(screen.getByText(/Sur quel domaine souhaitez-vous vous concentrer/i)).toBeInTheDocument();
+
+    // Step 3 -> Step 4
+    fireEvent.click(screen.getByRole('button', { name: /Intelligence Artificielle/i }));
+    expect(screen.getByText(/Quels langages ou technologies préférez-vous/i)).toBeInTheDocument();
+
+    // Step 4: select Python & submit
+    fireEvent.click(screen.getByRole('button', { name: /^Python$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Afficher mes sujets PFE recommandés/i }));
 
     await waitFor(() =>
       expect(postSpy).toHaveBeenCalledWith(
@@ -106,7 +123,7 @@ describe('PFE CONNECT UI Design System', () => {
         expect.objectContaining({
           academic_domain: 'Intelligence Artificielle',
           academic_level: 'Master 2',
-          skills: ['Python', 'Deep Learning', 'Machine Learning', 'Computer Vision', 'RAG & LLM', 'Medical AI'],
+          skills: ['Python'],
         })
       )
     );
@@ -115,12 +132,8 @@ describe('PFE CONNECT UI Design System', () => {
       await screen.findByText('Détection des anomalies médicales par CNN explicable')
     ).toBeInTheDocument();
     expect(screen.getByText('projet-111')).toBeInTheDocument();
-    expect(screen.getByText('Santé Numérique')).toBeInTheDocument();
-    expect(screen.getByText('Équipe : 1–2 étudiants')).toBeInTheDocument();
-    expect(screen.getByText(/Compétences appréciées \(bonus\)/)).toBeInTheDocument();
-    expect(screen.getAllByText('+ Explainable AI').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText('Prototype expérimental')).toBeInTheDocument();
     expect(screen.getAllByText('92%').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/Vous souhaitez personnaliser librement vos choix/i)).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: /Créer un compte/i }).length).toBeGreaterThanOrEqual(1);
 
     getSpy.mockRestore();
@@ -198,11 +211,11 @@ describe('PFE CONNECT UI Design System', () => {
       </MemoryRouter>
     );
 
-    expect(screen.getByText(/Gérez vos projets de fin d'études/i)).toBeInTheDocument();
+    expect(screen.getByText(/BIENVENUE SUR PFE CONNECT/i)).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: /Explorer les sujets/i })[0]).toHaveAttribute('href', '/catalog');
     expect(screen.getAllByRole('link', { name: /Matching IA/i })[0]).toHaveAttribute('href', '/matching');
     expect(screen.getAllByRole('link', { name: /Se connecter/i })[0]).toHaveAttribute('href', '/login');
-    expect(screen.getByText(/Découverte & Matching IA/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Université 20 Août 1955 Skikda/i)[0]).toBeInTheDocument();
   });
 
   it('keeps RegisterPage lightweight while carrying over selected topic and guiding users to Profil', () => {

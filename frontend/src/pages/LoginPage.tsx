@@ -176,17 +176,17 @@ export const LoginPage: React.FC = () => {
             </Card>
 
             <div className="grid grid-cols-3 gap-3 text-center">
-              <div className="rounded-[4px] border border-[#D8DEE6] border-t-2 border-t-[#2BA6E0] bg-white p-3 shadow-[0_2px_6px_rgba(34,50,71,0.05)]">
+              <div className="univ-card-hover rounded-[6px] border border-[#D8DEE6] border-t-2 border-t-[#2BA6E0] bg-white p-3 shadow-[0_2px_6px_rgba(34,50,71,0.05)]">
                 <GraduationCap className="mx-auto h-5 w-5 text-[#374A67]" />
                 <div className="mt-1.5 text-xs font-bold text-[#2C4B7C]">Étudiants</div>
                 <div className="text-[11px] text-slate-500">Projets &amp; Suivi</div>
               </div>
-              <div className="rounded-[4px] border border-[#D8DEE6] border-t-2 border-t-[#2BA6E0] bg-white p-3 shadow-[0_2px_6px_rgba(34,50,71,0.05)]">
+              <div className="univ-card-hover rounded-[6px] border border-[#D8DEE6] border-t-2 border-t-[#2BA6E0] bg-white p-3 shadow-[0_2px_6px_rgba(34,50,71,0.05)]">
                 <Users className="mx-auto h-5 w-5 text-[#374A67]" />
                 <div className="mt-1.5 text-xs font-bold text-[#2C4B7C]">Enseignants</div>
                 <div className="text-[11px] text-slate-500">Encadrement &amp; Jury</div>
               </div>
-              <div className="rounded-[4px] border border-[#D8DEE6] border-t-2 border-t-[#2BA6E0] bg-white p-3 shadow-[0_2px_6px_rgba(34,50,71,0.05)]">
+              <div className="univ-card-hover rounded-[6px] border border-[#D8DEE6] border-t-2 border-t-[#2BA6E0] bg-white p-3 shadow-[0_2px_6px_rgba(34,50,71,0.05)]">
                 <Shield className="mx-auto h-5 w-5 text-[#374A67]" />
                 <div className="mt-1.5 text-xs font-bold text-[#2C4B7C]">Département</div>
                 <div className="text-[11px] text-slate-500">Jurys &amp; Rapports</div>

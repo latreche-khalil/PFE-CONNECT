@@ -33,7 +33,7 @@ export const ProfessorOverviewTab: React.FC<ProfessorOverviewTabProps> = ({
       <button
         type="button"
         onClick={() => onSelectTab('supervised')}
-        className="rounded-[6px] border border-[#D8DEE6] border-t-[3px] border-t-[#374A67] bg-white p-3.5 sm:p-4 text-left shadow-[0_1px_3px_rgba(34,50,71,0.04)] transition-all hover:shadow-md hover:-translate-y-0.5 cursor-pointer"
+        className="univ-card-hover rounded-[6px] border border-[#D8DEE6] border-t-[3px] border-t-[#374A67] bg-white p-3.5 sm:p-4 text-left shadow-[0_1px_3px_rgba(34,50,71,0.04)] cursor-pointer"
       >
         <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
           Charge d&apos;encadrement
@@ -55,7 +55,7 @@ export const ProfessorOverviewTab: React.FC<ProfessorOverviewTabProps> = ({
       <button
         type="button"
         onClick={() => onSelectTab('requests')}
-        className="rounded-[6px] border border-[#D8DEE6] border-t-[3px] border-t-amber-500 bg-white p-3.5 sm:p-4 text-left shadow-[0_1px_3px_rgba(34,50,71,0.04)] transition-all hover:shadow-md hover:-translate-y-0.5 cursor-pointer"
+        className="univ-card-hover rounded-[6px] border border-[#D8DEE6] border-t-[3px] border-t-amber-500 bg-white p-3.5 sm:p-4 text-left shadow-[0_1px_3px_rgba(34,50,71,0.04)] cursor-pointer"
       >
         <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
           Demandes en attente
@@ -67,7 +67,7 @@ export const ProfessorOverviewTab: React.FC<ProfessorOverviewTabProps> = ({
       <button
         type="button"
         onClick={() => onSelectTab(topicSelectionClosed ? 'juries' : 'topics')}
-        className="rounded-[6px] border border-[#D8DEE6] border-t-[3px] border-t-[#0D6EFD] bg-white p-3.5 sm:p-4 text-left shadow-[0_1px_3px_rgba(34,50,71,0.04)] transition-all hover:shadow-md hover:-translate-y-0.5 cursor-pointer"
+        className="univ-card-hover rounded-[6px] border border-[#D8DEE6] border-t-[3px] border-t-[#0D6EFD] bg-white p-3.5 sm:p-4 text-left shadow-[0_1px_3px_rgba(34,50,71,0.04)] cursor-pointer"
       >
         <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
           {topicSelectionClosed ? 'Soutenances / Jurys' : 'Sujets publiés'}
@@ -83,7 +83,7 @@ export const ProfessorOverviewTab: React.FC<ProfessorOverviewTabProps> = ({
       <button
         type="button"
         onClick={() => onSelectTab('profile')}
-        className="rounded-[6px] border border-[#D8DEE6] border-t-[3px] border-t-emerald-600 bg-white p-3.5 sm:p-4 text-left shadow-[0_1px_3px_rgba(34,50,71,0.04)] transition-all hover:shadow-md hover:-translate-y-0.5 cursor-pointer"
+        className="univ-card-hover rounded-[6px] border border-[#D8DEE6] border-t-[3px] border-t-emerald-600 bg-white p-3.5 sm:p-4 text-left shadow-[0_1px_3px_rgba(34,50,71,0.04)] cursor-pointer"
       >
         <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
           Éligibilité Jurys
