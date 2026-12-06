@@ -252,8 +252,8 @@ export const SettingsTab: React.FC<Props> = ({
                 onClick={() => setActiveSection(tab.id)}
                 className={`admin-subtab-btn ${
                   isActive
-                    ? 'bg-[#2C4B7C] text-white shadow-sm'
-                    : 'bg-[#F1F5F9] text-[#374A67] hover:bg-[#E2E8F0]'
+                    ? 'bg-[#3D4D6B] text-white shadow-sm'
+                    : 'bg-[#F1F5F9] text-[#3D4D6B] hover:bg-[#E2E8F0]'
                 }`}
               >
                 <span className="inline-flex items-center gap-2 min-w-0">
@@ -262,7 +262,7 @@ export const SettingsTab: React.FC<Props> = ({
                 </span>
                 <span
                   className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                    isActive ? 'bg-white/20 text-white' : 'bg-white text-[#2C4B7C]'
+                    isActive ? 'bg-white/20 text-white' : 'bg-white text-[#21385C]'
                   }`}
                 >
                   {tab.badge}
@@ -287,12 +287,12 @@ export const SettingsTab: React.FC<Props> = ({
               <form onSubmit={onSaveSettings} className="space-y-5">
                 {/* Subsection 1: Identité & Parcours */}
                 <div className="space-y-3 rounded-[6px] border border-[#D8DEE6] bg-[#F8FAFC] p-4">
-                  <div className="text-xs font-bold uppercase tracking-wide text-[#2C4B7C]">
+                  <div className="text-xs font-bold uppercase tracking-wide text-[#21385C]">
                     1. Identité &amp; Parcours ouverts
                   </div>
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div>
-                      <label className="label-field">Année universitaire *</label>
+                      <label className="label-field">Année universitaire <span className="text-red-600">*</span></label>
                       <input
                         required
                         value={acadYear}
@@ -302,7 +302,7 @@ export const SettingsTab: React.FC<Props> = ({
                       />
                     </div>
                     <div>
-                      <label className="label-field">Nom du département *</label>
+                      <label className="label-field">Nom du département <span className="text-red-600">*</span></label>
                       <input
                         required
                         value={deptName}
@@ -315,7 +315,7 @@ export const SettingsTab: React.FC<Props> = ({
 
                   <div>
                     <label className="label-field">
-                      Spécialités / Parcours actifs ({parsedSpecs.length}) *
+                      Spécialités / Parcours actifs ({parsedSpecs.length}) <span className="text-red-600">*</span>
                     </label>
                     <div className="mb-2 flex flex-wrap gap-1.5 rounded-[5px] border border-[#D8DEE6] bg-white p-2.5 min-h-[46px]">
                       {parsedSpecs.length === 0 ? (
@@ -326,14 +326,14 @@ export const SettingsTab: React.FC<Props> = ({
                         parsedSpecs.map((sp) => (
                           <span
                             key={sp}
-                            className="inline-flex items-center gap-1 rounded-full border border-[#B6D4FE] bg-[#EFF6FF] px-2.5 py-1 text-[11px] font-semibold text-[#1E3A5F]"
+                            className="inline-flex items-center gap-1 rounded-full border border-[#BFE4F7] bg-[#EBF6FC] px-2.5 py-1 text-[11px] font-semibold text-[#1E3A5F]"
                           >
                             {sp}
                             <button
                               type="button"
                               onClick={() => handleRemoveSpec(sp)}
                               title={`Retirer ${sp}`}
-                              className="rounded-full p-0.5 text-[#2C4B7C] hover:bg-[#DBEAFE] hover:text-red-700"
+                              className="rounded-full p-0.5 text-[#21385C] hover:bg-[#DBEAFE] hover:text-red-700"
                             >
                               <X className="h-3 w-3" />
                             </button>
@@ -364,7 +364,7 @@ export const SettingsTab: React.FC<Props> = ({
 
                 {/* Subsection 2: Quotas, Groupes & Soutenances */}
                 <div className="space-y-3 rounded-[6px] border border-[#D8DEE6] bg-[#F8FAFC] p-4">
-                  <div className="text-xs font-bold uppercase tracking-wide text-[#2C4B7C]">
+                  <div className="text-xs font-bold uppercase tracking-wide text-[#21385C]">
                     2. Quotas, Groupes &amp; Soutenances
                   </div>
                   <div className="grid gap-4 sm:grid-cols-3">
@@ -405,7 +405,7 @@ export const SettingsTab: React.FC<Props> = ({
 
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div>
-                      <label className="label-field">Composition officielle du jury *</label>
+                      <label className="label-field">Composition officielle du jury <span className="text-red-600">*</span></label>
                       <input
                         required
                         value={juryCompText}
@@ -424,7 +424,7 @@ export const SettingsTab: React.FC<Props> = ({
                             onClick={() => onJuryCompTextChange(preset)}
                             className={`rounded border px-2 py-0.5 text-[10px] font-semibold transition-colors ${
                               juryCompText.trim().toUpperCase() === preset
-                                ? 'border-[#0D6EFD] bg-[#EFF6FF] text-[#0D6EFD]'
+                                ? 'border-[#3D4D6B] bg-[#EBF6FC] text-[#1E75AD]'
                                 : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
                             }`}
                           >
@@ -453,7 +453,7 @@ export const SettingsTab: React.FC<Props> = ({
 
                 {/* Subsection 3: Politiques pédagogiques */}
                 <div className="space-y-2.5 rounded-[6px] border border-[#D8DEE6] bg-[#F8FAFC] p-4">
-                  <div className="text-xs font-bold uppercase tracking-wide text-[#2C4B7C]">
+                  <div className="text-xs font-bold uppercase tracking-wide text-[#21385C]">
                     3. Politiques pédagogiques et d&apos;intégrité
                   </div>
                   <div className="grid gap-2.5 sm:grid-cols-2">
@@ -497,7 +497,7 @@ export const SettingsTab: React.FC<Props> = ({
                           type="checkbox"
                           checked={state}
                           onChange={(e) => setter(e.target.checked)}
-                          className="mt-0.5 h-4 w-4 shrink-0 accent-[#0D6EFD]"
+                          className="mt-0.5 h-4 w-4 shrink-0 accent-[#3D4D6B]"
                         />
                       </label>
                     ))}
@@ -530,7 +530,7 @@ export const SettingsTab: React.FC<Props> = ({
                 ].map(({ label, value }) => (
                   <div key={label} className="flex justify-between gap-2 border-b border-slate-100 pb-2">
                     <dt className="text-slate-500">{label}</dt>
-                    <dd className="font-semibold text-[#223247] text-right">{value}</dd>
+                    <dd className="font-semibold text-[#1E2D44] text-right">{value}</dd>
                   </div>
                 ))}
               </dl>
@@ -573,7 +573,7 @@ export const SettingsTab: React.FC<Props> = ({
                     type="button"
                     onClick={() => onCalendarLevelChange(lvl)}
                     className={`rounded px-2.5 py-1 font-semibold transition-colors ${
-                      calendarLevel === lvl ? 'bg-[#374A67] text-white' : 'text-[#374A67] hover:bg-white'
+                      calendarLevel === lvl ? 'bg-[#3D4D6B] text-white' : 'text-[#3D4D6B] hover:bg-white'
                     }`}
                   >
                     {lvl === 'L3' ? 'Licence 3' : 'Master 2'}
@@ -592,10 +592,10 @@ export const SettingsTab: React.FC<Props> = ({
                 return (
                   <div
                     key={ph.key}
-                    className="rounded-[6px] border border-[#D8DEE6] bg-white p-3.5 text-xs space-y-2.5"
+                    className="univ-card-hover rounded-[6px] border border-[#CFD9E6] bg-white p-3.5 text-xs space-y-2.5"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-bold text-[#2C4B7C]">Étape {idx + 1}</span>
+                      <span className="font-bold text-[#21385C]">Étape {idx + 1}</span>
                       <div className="flex items-center gap-1.5">
                         <Badge variant={badge.variant}>{badge.label}</Badge>
                         {isCore ? (
@@ -629,7 +629,7 @@ export const SettingsTab: React.FC<Props> = ({
                         next[idx] = { ...next[idx], label: e.target.value };
                         onCalendarPhaseChange(next);
                       }}
-                      className="input-field text-xs font-semibold text-[#2C4B7C]"
+                      className="input-field text-xs font-semibold text-[#21385C]"
                       placeholder="Titre de la phase"
                     />
                     <input
@@ -675,7 +675,7 @@ export const SettingsTab: React.FC<Props> = ({
                       </div>
                     </div>
                     <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#1E3A5F] bg-[#F8FAFC] rounded px-2.5 py-1.5">
-                      <Calendar className="h-3.5 w-3.5 text-[#0D6EFD] shrink-0" />
+                      <Calendar className="h-3.5 w-3.5 text-[#1E75AD] shrink-0" />
                       <span>{formatDateRangeFr(ph.start_date, ph.end_date)}</span>
                     </div>
                   </div>
@@ -703,7 +703,7 @@ export const SettingsTab: React.FC<Props> = ({
                       <tr key={ph.key} className={idx % 2 === 0 ? 'bg-[#EFEFEF]/50' : 'bg-white'}>
                         <td className="p-3 align-top space-y-1.5">
                           <div className="flex items-center gap-1.5">
-                            <span className="font-bold text-[#2C4B7C] shrink-0">{idx + 1}.</span>
+                            <span className="font-bold text-[#21385C] shrink-0">{idx + 1}.</span>
                             <input
                               type="text"
                               required
@@ -715,7 +715,7 @@ export const SettingsTab: React.FC<Props> = ({
                                 next[idx] = { ...next[idx], label: e.target.value };
                                 onCalendarPhaseChange(next);
                               }}
-                              className="input-field text-xs font-semibold text-[#2C4B7C]"
+                              className="input-field text-xs font-semibold text-[#21385C]"
                               placeholder="Titre de la phase"
                             />
                           </div>
@@ -761,7 +761,7 @@ export const SettingsTab: React.FC<Props> = ({
                         <td className="p-3 align-top">
                           <div className="space-y-1.5">
                             <div className="flex items-center gap-1.5 font-medium text-[#1E3A5F]">
-                              <Calendar className="h-3.5 w-3.5 text-[#0D6EFD] shrink-0" />
+                              <Calendar className="h-3.5 w-3.5 text-[#1E75AD] shrink-0" />
                               <span>{formatDateRangeFr(ph.start_date, ph.end_date)}</span>
                             </div>
                             <Badge variant={badge.variant}>{badge.label}</Badge>
@@ -797,12 +797,12 @@ export const SettingsTab: React.FC<Props> = ({
             </div>
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-[5px] border border-[#D8DEE6] bg-[#F8FAFC] p-3.5">
               <div className="flex flex-wrap items-center gap-4">
-                <label className="flex items-center gap-2.5 text-xs font-medium text-[#223247] cursor-pointer">
+                <label className="flex items-center gap-2.5 text-xs font-medium text-[#1E2D44] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={enforceDeadlines}
                     onChange={(e) => onEnforceDeadlinesChange(e.target.checked)}
-                    className="h-4 w-4 accent-[#0D6EFD]"
+                    className="h-4 w-4 accent-[#3D4D6B]"
                   />
                   <span>
                     <strong>Mode strict :</strong> bloquer les actions hors période
@@ -864,7 +864,7 @@ export const SettingsTab: React.FC<Props> = ({
                   className="rounded-[6px] border border-[#D8DEE6] bg-[#F8FAFC] p-3 text-xs space-y-2"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-[#2C4B7C]">Étape {idx + 1}</span>
+                    <span className="font-bold text-[#21385C]">Étape {idx + 1}</span>
                     <div className="flex items-center gap-1">
                       <button
                         type="button"
@@ -1035,7 +1035,7 @@ export const SettingsTab: React.FC<Props> = ({
                 >
                   <div className="space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-bold text-[#2C4B7C]">{item.label}</span>
+                      <span className="font-bold text-[#21385C]">{item.label}</span>
                       <Badge variant={checked ? 'green' : 'amber'}>
                         {checked ? 'Ouverte' : 'Verrouillée'}
                       </Badge>
@@ -1049,7 +1049,7 @@ export const SettingsTab: React.FC<Props> = ({
                     onChange={(e) =>
                       onSavePhases({ ...campaignPhases, [item.key]: e.target.checked })
                     }
-                    className="mt-0.5 h-4 w-4 shrink-0 accent-[#0D6EFD]"
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-[#3D4D6B]"
                   />
                 </label>
               );

@@ -2,9 +2,11 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Smooth placeholder transitions */
+/* Smooth placeholder transitions & refined subtle size */
 input::placeholder,
 textarea::placeholder {
+  font-size: 11px;
+  font-weight: 400;
   transition: opacity 0.3s ease-in-out;
 }
 
@@ -212,7 +214,7 @@ img:not([src]) {
 }
 
 .input-field {
-  @apply w-full rounded-[4px] border border-[#CBD5E1] bg-white px-3.5 py-2 text-sm font-medium text-[#1E2D44] shadow-[inset_0_1px_2px_rgba(15,23,42,0.03)] placeholder:text-slate-500 transition-all duration-200 focus:border-[#34A4DF] focus:outline-none focus:ring-2 focus:ring-[#34A4DF]/20 focus:shadow-[0_0_0_3px_rgba(52,164,223,0.12)];
+  @apply w-full rounded-[4px] border border-[#CBD5E1] bg-white px-3.5 py-2 text-sm font-medium text-[#1E2D44] shadow-[inset_0_1px_2px_rgba(15,23,42,0.03)] placeholder:text-[11px] placeholder:font-normal placeholder:text-slate-400 transition-all duration-200 focus:border-[#34A4DF] focus:outline-none focus:ring-2 focus:ring-[#34A4DF]/20 focus:shadow-[0_0_0_3px_rgba(52,164,223,0.12)];
 }
 
 .label-field {

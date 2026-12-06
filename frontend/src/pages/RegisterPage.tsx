@@ -4,7 +4,7 @@ import { ArrowLeft, Eye, EyeOff, GraduationCap, UserPlus, Users } from 'lucide-r
 import { useAuth } from '../context/AuthContext';
 import { extractErrorMessage } from '../api/client';
 import { t } from '../i18n/fr';
-import { AlertBanner, Badge, Button, Card, UniversityLogo } from '../components/ui';
+import { AlertBanner, Button, Card, UniversityLogo } from '../components/ui';
 import { mergePublicContext, readPublicContext } from '../utils/publicContext';
 
 const LMD_TRACKS = [
@@ -23,8 +23,6 @@ export const RegisterPage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const initialGuestCtx = readPublicContext();
   const urlTopicCode = (searchParams.get('topic') || '').trim();
-  const pendingTopicCode = urlTopicCode || initialGuestCtx.pendingTopicCode || '';
-  const pendingTopicTitle = initialGuestCtx.pendingTopicTitle || '';
 
   const resolveInitialTrack = (): string => {
     const lvl = (initialGuestCtx.academicLevel || '').toLowerCase();
@@ -63,7 +61,6 @@ export const RegisterPage: React.FC = () => {
   // Student basic fields (skills & research interests are completed inside Mon Profil after signup)
   const [studentNumber, setStudentNumber] = useState('');
   const [specialization, setSpecialization] = useState(resolveInitialTrack);
-  const hasCarriedContext = Boolean(pendingTopicCode);
 
   // Professor basic fields (domains, skills & research interests are completed inside Profil after signup)
   const [academicGrade, setAcademicGrade] = useState('Maître de Conférences A');
@@ -125,83 +122,63 @@ export const RegisterPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#F4F7FA] flex flex-col">
+    <div className="min-h-screen bg-[#F3F5FA] text-[#1E2D44] flex flex-col">
       <header className="univ-header text-white shadow-sm px-6 py-3">
         <div className="mx-auto flex max-w-6xl items-center justify-between">
           <Link to="/" className="flex items-center gap-3">
             <UniversityLogo size="md" variant="circle" />
             <div>
-              <div className="text-base font-bold text-white">{t.appName}</div>
+              <div className="font-heading text-base font-bold text-white">{t.appName}</div>
               <div className="text-xs text-slate-300">{t.appSubtitle}</div>
             </div>
           </Link>
           <Link
             to="/login"
-            className="inline-flex items-center gap-1.5 rounded border border-white/30 bg-white/10 px-3 py-1.5 text-xs font-medium text-white hover:bg-white/20"
+            className="inline-flex items-center gap-1.5 rounded-[5px] border border-white/30 bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-white/20"
           >
-            <ArrowLeft className="h-3.5 w-3.5" /> Retour à la connexion
+            <ArrowLeft className="h-3.5 w-3.5" /> Connexion
           </Link>
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-8">
-        <div className="mb-6 text-center">
-          <h1 className="text-2xl font-bold uppercase tracking-wide text-[#374A67]">
-            CRÉATION DE COMPTE UNIVERSITAIRE
+      <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center px-4 py-6 sm:px-6">
+        <div className="mb-5 text-center">
+          <h1 className="font-heading text-2xl font-bold uppercase tracking-[0.03em] text-[#21385C]">
+            CRÉATION DE COMPTE
           </h1>
-          <p className="mt-1 text-xs text-slate-500">
-            Inscrivez-vous en tant qu&apos;étudiant (L3 SI/ISIL ou Master 2) ou enseignant-chercheur.
-          </p>
-          <div className="mx-auto mt-2.5 h-[2.5px] w-12 rounded-full bg-[#2BA6E0]" />
+          <div className="mx-auto my-2.5 flex w-32 items-center justify-center">
+            <span className="h-px flex-1 bg-[#B8C6D9]" />
+            <span className="h-[3px] w-10 bg-[#34A4DF]" />
+            <span className="h-px flex-1 bg-[#B8C6D9]" />
+          </div>
         </div>
-        <Card
-          title="Formulaire d'inscription"
-          actions={<Badge variant="teal">Département d&apos;Informatique</Badge>}
-        >
+
+        <Card>
           {/* Role Selector */}
           <div className="mb-5 grid grid-cols-2 gap-3">
             <button
               type="button"
               onClick={() => setRole('STUDENT')}
-              className={`flex items-center justify-center gap-2 rounded border px-4 py-3 text-sm font-semibold transition-colors ${
+              className={`flex items-center justify-center gap-2 rounded-[5px] border px-4 py-2.5 text-sm font-semibold transition-all ${
                 role === 'STUDENT'
-                  ? 'border-[#0D6EFD] bg-[#EFF6FF] text-[#0D6EFD]'
-                  : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                  ? 'border-[#3D4D6B] bg-[#3D4D6B] text-white shadow-[2px_2px_0px_0px_#21385C]'
+                  : 'border-[#CFD9E6] bg-[#F8FAFC] text-[#21385C] hover:border-[#3D4D6B] hover:bg-white'
               }`}
             >
-              <GraduationCap className="h-4 w-4" /> Compte Étudiant
+              <GraduationCap className="h-4 w-4" /> Étudiant
             </button>
             <button
               type="button"
               onClick={() => setRole('PROFESSOR')}
-              className={`flex items-center justify-center gap-2 rounded border px-4 py-3 text-sm font-semibold transition-colors ${
+              className={`flex items-center justify-center gap-2 rounded-[5px] border px-4 py-2.5 text-sm font-semibold transition-all ${
                 role === 'PROFESSOR'
-                  ? 'border-[#0D6EFD] bg-[#EFF6FF] text-[#0D6EFD]'
-                  : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                  ? 'border-[#3D4D6B] bg-[#3D4D6B] text-white shadow-[2px_2px_0px_0px_#21385C]'
+                  : 'border-[#CFD9E6] bg-[#F8FAFC] text-[#21385C] hover:border-[#3D4D6B] hover:bg-white'
               }`}
             >
-              <Users className="h-4 w-4" /> Compte Enseignant
+              <Users className="h-4 w-4" /> Enseignant
             </button>
           </div>
-
-          {hasCarriedContext && role === 'STUDENT' && (
-            <div className="mb-4 rounded border border-blue-200 bg-blue-50/70 px-3.5 py-2.5 text-xs text-slate-700">
-              <div className="font-semibold text-[#1E3A5F]">
-                Continuité depuis votre exploration PFE
-              </div>
-              <p className="mt-0.5 text-[11px] text-slate-600">
-                {pendingTopicCode ? (
-                  <>
-                    Sujet sélectionné : <strong>{pendingTopicCode}</strong>
-                    {pendingTopicTitle ? ` — ${pendingTopicTitle}` : ''}. Il s&apos;ouvrira
-                    automatiquement dans votre espace étudiant dès l&apos;inscription.
-                  </>
-                ) : (
-                  <>Vos compétences et préférences de matching ont été pré-remplies automatiquement.</>
-                )}
-              </p>
-            </div>
-          )}
 
           {error && (
             <div className="mb-4">
@@ -212,7 +189,7 @@ export const RegisterPage: React.FC = () => {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <label className="label-field">Nom complet *</label>
+                <label className="label-field">Nom complet <span className="text-red-600">*</span></label>
                 <input
                   required
                   minLength={3}
@@ -223,7 +200,7 @@ export const RegisterPage: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="label-field">Adresse e-mail universitaire *</label>
+                <label className="label-field">Adresse e-mail universitaire <span className="text-red-600">*</span></label>
                 <input
                   type="email"
                   required
@@ -237,7 +214,7 @@ export const RegisterPage: React.FC = () => {
 
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <label className="label-field">Mot de passe * (6 caractères min.)</label>
+                <label className="label-field">Mot de passe <span className="text-red-600">*</span> (6 caractères min.)</label>
                 <div className="relative">
                   <input
                     ref={passwordInputRef}
@@ -258,14 +235,14 @@ export const RegisterPage: React.FC = () => {
                     type="button"
                     onClick={() => setShowPassword((v) => !v)}
                     aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
-                    className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 transition-colors hover:text-[#374A67]"
+                    className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 transition-colors hover:text-[#3D4D6B]"
                   >
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
               </div>
               <div>
-                <label className="label-field">Confirmer le mot de passe *</label>
+                <label className="label-field">Confirmer le mot de passe <span className="text-red-600">*</span></label>
                 <div className="relative">
                   <input
                     ref={confirmPasswordInputRef}
@@ -290,7 +267,7 @@ export const RegisterPage: React.FC = () => {
                         ? 'Masquer la confirmation du mot de passe'
                         : 'Afficher la confirmation du mot de passe'
                     }
-                    className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 transition-colors hover:text-[#374A67]"
+                    className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 transition-colors hover:text-[#3D4D6B]"
                   >
                     {showConfirmPassword ? (
                       <EyeOff className="h-4 w-4" />
@@ -318,7 +295,7 @@ export const RegisterPage: React.FC = () => {
             {role === 'STUDENT' ? (
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="label-field">Matricule étudiant *</label>
+                  <label className="label-field">Matricule étudiant <span className="text-red-600">*</span></label>
                   <input
                     required
                     minLength={4}
@@ -329,7 +306,7 @@ export const RegisterPage: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="label-field">Parcours / Spécialité LMD *</label>
+                  <label className="label-field">Parcours / Spécialité LMD <span className="text-red-600">*</span></label>
                   <select
                     value={specialization}
                     onChange={(e) => setSpecialization(e.target.value)}
@@ -346,7 +323,7 @@ export const RegisterPage: React.FC = () => {
             ) : (
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="label-field">Grade académique *</label>
+                  <label className="label-field">Grade académique <span className="text-red-600">*</span></label>
                   <select
                     value={academicGrade}
                     onChange={(e) => setAcademicGrade(e.target.value)}
@@ -359,40 +336,38 @@ export const RegisterPage: React.FC = () => {
                   </select>
                 </div>
                 <div>
-                  <label className="label-field">Spécialisation principale *</label>
+                  <label className="label-field">Spécialisation principale <span className="text-red-600">*</span></label>
                   <input
                     required
                     minLength={3}
                     value={profSpec}
                     onChange={(e) => setProfSpec(e.target.value)}
-                    placeholder="Ex. Trustworthy AI, Sécurité Réseaux, Génie Logiciel..."
+                    placeholder="Ex. IA, Sécurité Réseaux, Génie Logiciel..."
                     className="input-field"
                   />
                 </div>
               </div>
             )}
 
-            <div className="rounded-[5px] border border-[#BFDBFE] bg-[#EFF6FF]/70 px-3.5 py-2.5 text-xs text-[#1E3A5F]">
-              <strong>Inscription rapide :</strong> après la création de votre compte, vous serez
-              redirigé vers votre page <strong>Profil</strong> pour renseigner vos compétences et
-              centres d&apos;intérêt et activer le Matching IA.
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
-              <div className="text-xs text-slate-600">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#DCE3EC] pt-4">
+              <div className="text-xs font-medium text-[#2E415B]">
                 Vous avez déjà un compte ?{' '}
-                <Link to="/login" className="font-semibold text-[#0D6EFD] hover:underline">
+                <Link to="/login" className="font-semibold text-[#1E75AD] hover:text-[#21385C] hover:underline">
                   Se connecter
                 </Link>
               </div>
               <Button type="submit" disabled={submitting}>
                 <UserPlus className="h-4 w-4" />
-                {submitting ? 'Création du compte...' : 'Créer mon compte'}
+                {submitting ? 'Création...' : 'Créer mon compte'}
               </Button>
             </div>
           </form>
         </Card>
       </main>
+
+      <footer className="bg-[#3D4D6B] py-3.5 text-center text-xs text-slate-100">
+        {t.appName} — {t.departmentDefault} · Université 20 Août 1955 Skikda
+      </footer>
     </div>
   );
 };

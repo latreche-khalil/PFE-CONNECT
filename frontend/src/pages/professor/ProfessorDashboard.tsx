@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
   BookPlus,
-  Calendar,
   Check,
   FolderCheck,
   Inbox,
@@ -12,10 +11,8 @@ import {
 } from 'lucide-react';
 import { api, extractErrorMessage } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
-import { AppShell, NavItem } from '../../components/layout/AppShell';
+import { AppShell, NavGroup, NavItem } from '../../components/layout/AppShell';
 import {
-  Badge,
-  Button,
   DashboardSkeleton,
   ToastNotification,
 } from '../../components/ui';
@@ -699,16 +696,46 @@ export const ProfessorDashboard: React.FC = () => {
         (profile.research_interests || []).length === 0)
   );
 
-  const navItems: NavItem[] = [
-    { id: 'overview', label: 'Accueil', icon: <LayoutDashboard className="h-4 w-4" /> },
+  const navGroups: NavGroup[] = [
+    {
+      section: 'ACCUEIL',
+      items: [{ id: 'overview', label: 'Accueil', icon: <LayoutDashboard className="h-4 w-4" /> }],
+    },
     ...(!topicSelectionClosed
-      ? [{ id: 'topics', label: 'Mes sujets', icon: <BookPlus className="h-4 w-4" />, badge: topics.length }]
+      ? [
+          {
+            section: 'SUJETS',
+            items: [{ id: 'topics', label: 'Mes Sujets', icon: <BookPlus className="h-4 w-4" />, badge: topics.length }],
+          },
+        ]
       : []),
-    { id: 'requests', label: 'Demandes', icon: <Inbox className="h-4 w-4" />, badge: pendingRequests.length },
-    { id: 'supervised', label: 'Mes Encadrements', icon: <FolderCheck className="h-4 w-4" />, badge: supervised.length },
-    { id: 'juries', label: 'Mes Jurys & Notes', icon: <Check className="h-4 w-4" />, badge: juryAssignments.length },
-    { id: 'profile', label: 'Profil', icon: <SlidersHorizontal className="h-4 w-4" /> },
+    {
+      section: 'ENCADREMENT',
+      label: 'Encadrement',
+      items: [
+        { id: 'requests', label: 'Demandes', icon: <Inbox className="h-4 w-4" />, badge: pendingRequests.length },
+        { id: 'supervised', label: 'Mes Encadrements', icon: <FolderCheck className="h-4 w-4" />, badge: supervised.length },
+      ],
+    },
+    {
+      section: 'JURYS',
+      items: [{ id: 'juries', label: 'Jurys & Notes', icon: <Check className="h-4 w-4" />, badge: juryAssignments.length }],
+    },
+    {
+      section: 'PROFIL',
+      items: [{ id: 'profile', label: 'Mon Profil', icon: <SlidersHorizontal className="h-4 w-4" /> }],
+    },
   ];
+  const navItems: NavItem[] = navGroups.flatMap((g) => g.items);
+
+  const dynamicTitle: Record<string, string> = {
+    overview: 'Espace Enseignant',
+    topics: 'Mes Sujets PFE',
+    requests: `Demandes d'Encadrement (${requests.length})`,
+    supervised: 'Mes Encadrements',
+    juries: 'Mes Jurys & Notes',
+    profile: 'Mon Profil Enseignant',
+  };
 
   const capPct =
     profile && profile.maximum_supervision_capacity > 0
@@ -718,10 +745,40 @@ export const ProfessorDashboard: React.FC = () => {
   return (
     <AppShell
       navItems={navItems}
+      navGroups={navGroups}
       activeTab={activeTab}
       onSelectTab={setActiveTab}
-      pageTitle="Espace Enseignant — PFE CONNECT"
-      pageSubtitle={`${cleanDisplayName(user?.full_name || '')} · ${profile?.academic_specialization || ''}`}
+      pageTitle={dynamicTitle[activeTab] || 'Espace Enseignant'}
+      pageSubtitle={
+        activeTab === 'overview'
+          ? `${cleanDisplayName(user?.full_name || '')}${profile?.academic_specialization ? ` · ${profile.academic_specialization}` : ''}`
+          : undefined
+      }
+      topNotice={
+        !loading && profile && isProfileIncomplete && activeTab !== 'profile' ? (
+          <div
+            role="alert"
+            className="border-t border-amber-300/70 bg-amber-50 text-amber-950"
+          >
+            <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-3 py-1.5 text-xs sm:px-4 lg:px-6">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-700" />
+                <span>
+                  <strong>Profil incomplet :</strong> renseignez vos domaines, compétences et axes de recherche dans{' '}
+                  <strong>Mon Profil</strong> pour activer le Matching IA.
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab('profile')}
+                className="rounded-[4px] bg-[#3D4D6B] px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-[#24344D]"
+              >
+                Compléter mon profil
+              </button>
+            </div>
+          </div>
+        ) : undefined
+      }
     >
       {banner && (
         <ToastNotification
@@ -729,34 +786,6 @@ export const ProfessorDashboard: React.FC = () => {
           message={banner.message}
           onDismiss={() => setBanner(null)}
         />
-      )}
-
-      {!loading && profile && isProfileIncomplete && (
-        <div
-          role="alert"
-          className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-red-300 border-l-4 border-l-red-600 bg-red-50 px-4 py-3 text-xs text-red-950 shadow-sm"
-        >
-          <div className="flex items-start gap-2.5">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
-            <div>
-              <div className="font-bold text-red-900">
-                Profil incomplet — Remplissez vos informations pour activer le Matching IA
-              </div>
-              <p className="mt-0.5 text-red-800">
-                Renseignez vos domaines académiques, compétences techniques et axes de recherche
-                dans <strong>Profil</strong> pour recevoir des recommandations d&apos;encadrement et
-                d&apos;affectation de jurys adaptées.
-              </p>
-            </div>
-          </div>
-          {activeTab !== 'profile' ? (
-            <Button size="sm" variant="danger" onClick={() => setActiveTab('profile')}>
-              Compléter mon profil
-            </Button>
-          ) : (
-            <Badge variant="red">À compléter ci-dessous</Badge>
-          )}
-        </div>
       )}
 
       {loading || !profile ? (

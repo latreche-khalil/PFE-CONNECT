@@ -128,7 +128,7 @@ export const WorkspaceModals: React.FC<WorkspaceModalsProps> = ({
           {editingMsError && (
             <AlertBanner type="error" message={editingMsError} onDismiss={onDismissEditingMsError} />
           )}
-          <div className="rounded border border-[#B6D4FE] bg-[#EFF6FF] px-3.5 py-2.5 text-xs text-[#1E3A5F]">
+          <div className="rounded border border-[#BFE4F7] bg-[#EBF6FC] px-3.5 py-2.5 text-xs text-[#1E3A5F]">
             <strong>Avancement défini par l&apos;encadrant : {editingMs.progress}%</strong>
             <div className="mt-0.5 text-[11px] text-slate-600">
               Seul l&apos;encadrant peut modifier le pourcentage d&apos;avancement officiel du mémoire.
@@ -195,7 +195,7 @@ export const WorkspaceModals: React.FC<WorkspaceModalsProps> = ({
         <div>
           <label className="label-field">
             Pourcentage d&apos;avancement du mémoire :{' '}
-            <strong className="text-[#0D6EFD]">
+            <strong className="text-[#1E75AD]">
               {revisionStatus === 'APPROVED' ? 100 : revisionProgress}%
             </strong>
           </label>
@@ -207,7 +207,7 @@ export const WorkspaceModals: React.FC<WorkspaceModalsProps> = ({
             disabled={revisionStatus === 'APPROVED'}
             value={revisionStatus === 'APPROVED' ? 100 : revisionProgress}
             onChange={(e) => onChangeRevisionProgress(Number(e.target.value))}
-            className="w-full accent-[#0D6EFD]"
+            className="w-full accent-[#3D4D6B]"
           />
         </div>
         <div>
@@ -290,9 +290,9 @@ export const WorkspaceModals: React.FC<WorkspaceModalsProps> = ({
           if (e.target === e.currentTarget) onClosePvModal();
         }}
       >
-        <div className="print-pv-sheet w-full max-w-3xl rounded-[4px] border border-[#D8DEE6] bg-white p-8 shadow-2xl text-[#223247]">
+        <div className="print-pv-sheet w-full max-w-3xl rounded-[4px] border border-[#D8DEE6] bg-white p-8 shadow-2xl text-[#1E2D44]">
           <div className="no-print mb-4 flex items-center justify-between border-b border-slate-200 pb-3">
-            <span className="text-xs font-bold uppercase text-[#374A67]">
+            <span className="text-xs font-bold uppercase text-[#3D4D6B]">
               Aperçu officiel — Procès-Verbal de Soutenance PFE
             </span>
             <div className="flex gap-2">
@@ -305,29 +305,29 @@ export const WorkspaceModals: React.FC<WorkspaceModalsProps> = ({
             </div>
           </div>
 
-          <div className="border-b-2 border-[#374A67] pb-4 text-center">
+          <div className="border-b-2 border-[#3D4D6B] pb-4 text-center">
             <div className="text-xs font-semibold uppercase tracking-wider text-slate-600">
               République Algérienne Démocratique et Populaire · Ministère de l&apos;Enseignement Supérieur
             </div>
-            <div className="mt-1 text-sm font-bold text-[#374A67]">
+            <div className="mt-1 text-sm font-bold text-[#3D4D6B]">
               Faculté d&apos;Informatique et des Mathématiques — {t.departmentDefault}
             </div>
-            <h2 className="mt-2 text-lg font-extrabold uppercase tracking-wide text-[#2C4B7C]">
+            <h2 className="mt-2 text-lg font-extrabold uppercase tracking-wide text-[#21385C]">
               PROCÈS-VERBAL DE SOUTENANCE DE FIN D&apos;ÉTUDES (PFE)
             </h2>
           </div>
 
           <div className="mt-5 grid gap-3 sm:grid-cols-2 text-xs">
             <div className="rounded border border-slate-300 p-3">
-              <div className="font-bold uppercase text-[11px] text-[#374A67]">Projet PFE</div>
-              <div className="mt-1 font-bold text-sm text-[#2C4B7C]">{proj.title}</div>
+              <div className="font-bold uppercase text-[11px] text-[#3D4D6B]">Projet PFE</div>
+              <div className="mt-1 font-bold text-sm text-[#21385C]">{proj.title}</div>
               <div className="mt-1 text-slate-600">
                 Domaine : <strong>{proj.domain}</strong> · Statut :{' '}
                 <strong>{t.projectStatus[proj.status] || proj.status}</strong>
               </div>
             </div>
             <div className="rounded border border-slate-300 p-3">
-              <div className="font-bold uppercase text-[11px] text-[#374A67]">
+              <div className="font-bold uppercase text-[11px] text-[#3D4D6B]">
                 Candidat(s) &amp; Encadrant
               </div>
               <div className="mt-1">
@@ -351,7 +351,7 @@ export const WorkspaceModals: React.FC<WorkspaceModalsProps> = ({
 
           {data.defense_schedule && (
             <div className="mt-5">
-              <div className="mb-2 text-xs font-bold uppercase text-[#374A67]">
+              <div className="mb-2 text-xs font-bold uppercase text-[#3D4D6B]">
                 Commission du Jury &amp; Émargement
               </div>
               <table className="w-full border-collapse border border-slate-400 text-xs">
@@ -381,12 +381,12 @@ export const WorkspaceModals: React.FC<WorkspaceModalsProps> = ({
             </div>
           )}
 
-          <div className="mt-5 rounded border-2 border-[#374A67] bg-[#F8FAFC] p-4 flex items-center justify-between">
+          <div className="mt-5 rounded border-2 border-[#3D4D6B] bg-[#F8FAFC] p-4 flex items-center justify-between">
             <div>
-              <div className="text-[11px] font-bold uppercase text-[#374A67]">
+              <div className="text-[11px] font-bold uppercase text-[#3D4D6B]">
                 Décision Officielle du Jury
               </div>
-              <div className="mt-1 text-2xl font-extrabold text-[#2C4B7C]">
+              <div className="mt-1 text-2xl font-extrabold text-[#21385C]">
                 {data.evaluation_summary?.final_score !== null &&
                 data.evaluation_summary?.final_score !== undefined
                   ? `${data.evaluation_summary.final_score.toFixed(2)} / 20`
@@ -394,7 +394,7 @@ export const WorkspaceModals: React.FC<WorkspaceModalsProps> = ({
               </div>
             </div>
             <div className="text-right text-xs">
-              <div className="font-bold text-sm text-[#2C4B7C]">
+              <div className="font-bold text-sm text-[#21385C]">
                 Mention : {data.evaluation_summary?.mention || '—'}
               </div>
               <div className="text-slate-500 mt-0.5">
@@ -423,7 +423,7 @@ export const WorkspaceModals: React.FC<WorkspaceModalsProps> = ({
           Toute modification des étapes est enregistrée et visible par l&apos;administration.
         </p>
         <div>
-          <label className="label-field">Titre de l&apos;étape *</label>
+          <label className="label-field">Titre de l&apos;étape <span className="text-red-600">*</span></label>
           <input
             required
             minLength={2}

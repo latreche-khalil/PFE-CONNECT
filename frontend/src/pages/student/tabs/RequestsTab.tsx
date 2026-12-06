@@ -25,11 +25,11 @@ export const RequestsTab: React.FC<Props> = ({
         ) : (
           <div className="space-y-3">
             {requests.map((r) => (
-              <div key={r.id} className="rounded border border-slate-200 bg-[#F8FAFC] p-4">
+              <div key={r.id} className="univ-card-hover rounded-[6px] border border-[#CFD9E6] bg-[#F8FAFC] p-4 hover:bg-white">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <div className="flex items-center gap-2">
-                      <h4 className="text-sm font-bold text-[#2C4B7C]">{r.professor_name}</h4>
+                      <h4 className="text-sm font-bold text-[#21385C]">{r.professor_name}</h4>
                       <Badge variant={statusBadgeVariant(r.status)}>
                         {t.requestStatus[r.status] || r.status}
                       </Badge>
@@ -60,7 +60,7 @@ export const RequestsTab: React.FC<Props> = ({
                   </p>
                 )}
                 {r.professor_response_note && (
-                  <p className="mt-1.5 rounded bg-white p-2 text-xs text-[#2C4B7C] border border-slate-200">
+                  <p className="mt-1.5 rounded bg-white p-2 text-xs text-[#21385C] border border-slate-200">
                     <strong>Réponse enseignant :</strong> {r.professor_response_note}
                   </p>
                 )}

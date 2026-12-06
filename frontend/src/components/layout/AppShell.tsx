@@ -16,6 +16,7 @@ export interface NavItem {
 
 export interface NavGroup {
   section: string;
+  label?: string;
   items: NavItem[];
 }
 
@@ -27,6 +28,7 @@ export const AppShell: React.FC<{
   onSelectTab: (id: string) => void;
   pageTitle: string;
   pageSubtitle?: string;
+  topNotice?: React.ReactNode;
   children: React.ReactNode;
 }> = ({
   navItems,
@@ -36,6 +38,7 @@ export const AppShell: React.FC<{
   onSelectTab,
   pageTitle,
   pageSubtitle,
+  topNotice,
   children,
 }) => {
   const {
@@ -196,14 +199,14 @@ export const AppShell: React.FC<{
               {notifOpen && (
                 <div className="animate-modal-in absolute right-0 mt-2 w-[min(22rem,calc(100vw-2rem))] rounded-[6px] border border-slate-200 bg-white text-slate-800 shadow-xl z-40">
                   <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2.5">
-                    <span className="text-xs font-bold text-[#2C4B7C]">
+                    <span className="text-xs font-bold text-[#21385C]">
                       Notifications ({unreadCount} non lues)
                     </span>
                     {unreadCount > 0 && (
                       <button
                         type="button"
                         onClick={markAllRead}
-                        className="text-[11px] font-semibold text-[#0D6EFD] hover:underline"
+                        className="text-[11px] font-semibold text-[#1E75AD] hover:underline"
                       >
                         Tout marquer lu
                       </button>
@@ -220,13 +223,13 @@ export const AppShell: React.FC<{
                           key={n.id}
                           onClick={() => !n.is_read && markNotificationRead(n.id)}
                           className={`cursor-pointer px-4 py-2.5 text-xs transition-colors hover:bg-slate-50 ${
-                            n.is_read ? 'bg-white text-slate-500' : 'bg-[#EFF6FF]/70 text-[#223247]'
+                            n.is_read ? 'bg-white text-slate-500' : 'bg-[#EBF6FC]/70 text-[#1E2D44]'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-semibold text-[#2C4B7C]">{n.title}</span>
+                            <span className="font-semibold text-[#21385C]">{n.title}</span>
                             {!n.is_read && (
-                              <span className="h-2 w-2 shrink-0 rounded-full bg-[#0D6EFD]" />
+                              <span className="h-2 w-2 shrink-0 rounded-full bg-[#34A4DF]" />
                             )}
                           </div>
                           <div className="mt-0.5 text-[11px] leading-relaxed">{n.message}</div>
@@ -330,8 +333,8 @@ export const AppShell: React.FC<{
                           <span
                             className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold ${
                               isGroupActive
-                                ? 'bg-[#F5C518] text-[#223247]'
-                                : 'bg-[#0D6EFD] text-white'
+                                ? 'bg-[#F5C518] text-[#1E2D44]'
+                                : 'bg-[#34A4DF] text-white'
                             }`}
                           >
                             {item.badge}
@@ -343,13 +346,21 @@ export const AppShell: React.FC<{
 
                   const isOpen = openGroup === group.section;
                   const groupLabel =
+                    group.label ||
                     group.section.charAt(0) + group.section.slice(1).toLowerCase();
 
                   return (
-                    <div key={group.section} className="relative">
+                    <div
+                      key={group.section}
+                      className="relative"
+                      onMouseEnter={() => setOpenGroup(group.section)}
+                      onMouseLeave={() =>
+                        setOpenGroup((cur) => (cur === group.section ? null : cur))
+                      }
+                    >
                       <button
                         type="button"
-                        onClick={() => setOpenGroup(isOpen ? null : group.section)}
+                        onClick={() => setOpenGroup(group.section)}
                         className={`flex shrink-0 items-center gap-1.5 border-b-2 px-2.5 xl:px-3 py-2.5 text-xs font-medium transition-colors whitespace-nowrap ${
                           isGroupActive
                             ? 'border-[#F5C518] bg-white/10 text-[#F5C518] font-semibold'
@@ -364,8 +375,8 @@ export const AppShell: React.FC<{
                           <span
                             className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold ${
                               isGroupActive
-                                ? 'bg-[#F5C518] text-[#223247]'
-                                : 'bg-[#0D6EFD] text-white'
+                                ? 'bg-[#F5C518] text-[#1E2D44]'
+                                : 'bg-[#34A4DF] text-white'
                             }`}
                           >
                             {groupBadge}
@@ -380,43 +391,45 @@ export const AppShell: React.FC<{
 
                       {isOpen && (
                         <div
-                          className={`animate-modal-in absolute ${
+                          className={`absolute ${
                             alignRight ? 'right-0' : 'left-0'
-                          } top-full mt-1 w-60 rounded-[6px] border border-[#D8DEE6] bg-white py-1.5 text-[#223247] shadow-xl z-40`}
+                          } top-full pt-1 z-40`}
                         >
-                          <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                            {group.section}
+                          <div className="animate-modal-in w-60 rounded-[6px] border border-[#D8DEE6] bg-white py-1.5 text-[#1E2D44] shadow-xl">
+                            <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                              {group.section}
+                            </div>
+                            {group.items.map((item) => {
+                              const active = item.id === activeTab;
+                              return (
+                                <button
+                                  key={item.id}
+                                  type="button"
+                                  onClick={() => {
+                                    onSelectTab(item.id);
+                                    setOpenGroup(null);
+                                  }}
+                                  className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs transition-colors ${
+                                    active
+                                      ? 'bg-[#EBF6FC] font-semibold text-[#1E75AD]'
+                                      : 'text-[#1E2D44] hover:bg-slate-50'
+                                  }`}
+                                >
+                                  <span className="flex items-center gap-2">
+                                    <span className={active ? 'text-[#1E75AD]' : 'text-slate-400'}>
+                                      {item.icon}
+                                    </span>
+                                    <span>{item.label}</span>
+                                  </span>
+                                  {item.badge !== undefined && item.badge > 0 && (
+                                    <span className="rounded-full bg-[#EBF6FC] px-1.5 py-0.5 text-[10px] font-bold text-[#1E75AD]">
+                                      {item.badge}
+                                    </span>
+                                  )}
+                                </button>
+                              );
+                            })}
                           </div>
-                          {group.items.map((item) => {
-                            const active = item.id === activeTab;
-                            return (
-                              <button
-                                key={item.id}
-                                type="button"
-                                onClick={() => {
-                                  onSelectTab(item.id);
-                                  setOpenGroup(null);
-                                }}
-                                className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs transition-colors ${
-                                  active
-                                    ? 'bg-[#EFF6FF] font-semibold text-[#0D6EFD]'
-                                    : 'text-[#223247] hover:bg-slate-50'
-                                }`}
-                              >
-                                <span className="flex items-center gap-2">
-                                  <span className={active ? 'text-[#0D6EFD]' : 'text-slate-400'}>
-                                    {item.icon}
-                                  </span>
-                                  <span>{item.label}</span>
-                                </span>
-                                {item.badge !== undefined && item.badge > 0 && (
-                                  <span className="rounded-full bg-[#EFF6FF] px-1.5 py-0.5 text-[10px] font-bold text-[#0D6EFD]">
-                                    {item.badge}
-                                  </span>
-                                )}
-                              </button>
-                            );
-                          })}
                         </div>
                       )}
                     </div>
@@ -442,7 +455,7 @@ export const AppShell: React.FC<{
                       {item.badge !== undefined && item.badge > 0 && (
                         <span
                           className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold ${
-                            active ? 'bg-[#F5C518] text-[#223247]' : 'bg-[#0D6EFD] text-white'
+                            active ? 'bg-[#F5C518] text-[#1E2D44]' : 'bg-[#34A4DF] text-white'
                           }`}
                         >
                           {item.badge}
@@ -493,7 +506,7 @@ export const AppShell: React.FC<{
                             <span>{item.label}</span>
                           </span>
                           {item.badge !== undefined && item.badge > 0 && (
-                            <span className="rounded-full bg-[#0D6EFD] px-2 py-0.5 text-[10px] font-bold text-white">
+                            <span className="rounded-full bg-[#34A4DF] px-2 py-0.5 text-[10px] font-bold text-white">
                               {item.badge}
                             </span>
                           )}
@@ -520,7 +533,7 @@ export const AppShell: React.FC<{
                         <span>{item.label}</span>
                       </span>
                       {item.badge !== undefined && item.badge > 0 && (
-                        <span className="rounded-full bg-[#0D6EFD] px-2 py-0.5 text-[10px] font-bold text-white">
+                        <span className="rounded-full bg-[#34A4DF] px-2 py-0.5 text-[10px] font-bold text-white">
                           {item.badge}
                         </span>
                       )}
@@ -571,17 +584,18 @@ export const AppShell: React.FC<{
             </div>
           </div>
         )}
+        {topNotice}
       </header>
 
       {/* Compact Centered Official Page Title */}
       <div className="mx-auto w-full max-w-7xl px-3 pt-2.5 pb-1 text-center sm:px-4 sm:pt-3.5 lg:px-6">
         <div className="flex flex-wrap items-baseline justify-center gap-x-2.5 gap-y-0.5">
-          <h1 className="text-sm font-bold uppercase tracking-wide text-[#374A67] sm:text-base">
+          <h1 className="font-heading text-sm font-bold uppercase tracking-wide text-[#21385C] sm:text-base">
             {pageTitle}
           </h1>
           {pageSubtitle && <p className="text-[11px] text-slate-500">· {pageSubtitle}</p>}
         </div>
-        <div className="mx-auto mt-1.5 h-[2px] w-10 rounded-full bg-[#2BA6E0]" />
+        <div className="mx-auto mt-1.5 h-[2px] w-10 rounded-full bg-[#34A4DF]" />
       </div>
 
       {/* Main Content */}
@@ -596,7 +610,7 @@ export const AppShell: React.FC<{
             {t.appName} — {roleSubtitle || t.departmentDefault} · Plateforme Universitaire PFE
           </span>
           <span className="text-slate-300">·</span>
-          <Link to="/faq" className="inline-flex items-center gap-1 font-medium text-[#0D6EFD] hover:underline">
+          <Link to="/faq" className="inline-flex items-center gap-1 font-medium text-[#1E75AD] hover:underline">
             <HelpCircle className="h-3 w-3" /> Aide &amp; FAQ
           </Link>
           {demoMode && (
@@ -626,7 +640,7 @@ export const AppShell: React.FC<{
             />
           )}
           <div>
-            <label className="label-field">Mot de passe actuel *</label>
+            <label className="label-field">Mot de passe actuel <span className="text-red-600">*</span></label>
             <input
               type="password"
               required
@@ -637,7 +651,7 @@ export const AppShell: React.FC<{
             />
           </div>
           <div>
-            <label className="label-field">Nouveau mot de passe (min. 6 caractères) *</label>
+            <label className="label-field">Nouveau mot de passe (min. 6 caractères) <span className="text-red-600">*</span></label>
             <input
               type="password"
               required
@@ -650,7 +664,7 @@ export const AppShell: React.FC<{
             />
           </div>
           <div>
-            <label className="label-field">Confirmer le nouveau mot de passe *</label>
+            <label className="label-field">Confirmer le nouveau mot de passe <span className="text-red-600">*</span></label>
             <input
               type="password"
               required

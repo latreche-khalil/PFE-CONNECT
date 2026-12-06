@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { ArrowRight, Eye, EyeOff, GraduationCap, Shield, Users } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { extractErrorMessage } from '../api/client';
 import { t } from '../i18n/fr';
@@ -24,7 +24,6 @@ export const LoginPage: React.FC = () => {
   const urlTopicCode = (searchParams.get('topic') || '').trim();
   const guestCtx = readPublicContext();
   const pendingTopicCode = urlTopicCode || guestCtx.pendingTopicCode || '';
-  const pendingTopicTitle = guestCtx.pendingTopicTitle || '';
 
   useEffect(() => {
     if (urlTopicCode) {
@@ -68,24 +67,26 @@ export const LoginPage: React.FC = () => {
     }
   };
 
+  const hasDemoPanel = demoMode && demoAccounts.length > 0;
+
   return (
-    <div className="min-h-screen bg-[#F4F7FA] flex flex-col">
+    <div className="min-h-screen bg-[#F3F5FA] text-[#1E2D44] flex flex-col">
       <header className="univ-header text-white shadow-sm px-6 py-3">
         <div className="mx-auto flex max-w-6xl items-center justify-between">
           <Link to="/" className="flex items-center gap-3">
             <UniversityLogo size="md" variant="circle" />
             <div>
-              <div className="text-base font-bold text-white">{t.appName}</div>
+              <div className="font-heading text-base font-bold text-white">{t.appName}</div>
               <div className="text-xs text-slate-300">{t.appSubtitle}</div>
             </div>
           </Link>
           <div className="flex items-center gap-4 text-xs">
             <span className="hidden text-[#F5C518] font-semibold sm:inline">
-              Département d&apos;Informatique — 2026/2027
+              Département d&apos;Informatique — 2025/2026
             </span>
             <Link
               to={`/register${buildTopicAuthQuery(pendingTopicCode)}`}
-              className="rounded border border-white/30 bg-white/10 px-3 py-1.5 font-medium text-white hover:bg-white/20"
+              className="rounded-[5px] border border-white/30 bg-white/10 px-3.5 py-1.5 font-semibold text-white hover:bg-white/20"
             >
               Créer un compte
             </Link>
@@ -93,23 +94,27 @@ export const LoginPage: React.FC = () => {
         </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-6 py-8">
-        <div className="mb-8 text-center">
-          <h1 className="text-2xl font-bold uppercase tracking-wide text-[#374A67]">
+      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col items-center justify-center px-4 py-8 sm:px-6">
+        <div className="mb-6 text-center">
+          <h1 className="font-heading text-2xl font-bold uppercase tracking-[0.03em] text-[#21385C]">
             CONNEXION — PFE CONNECT
           </h1>
-          <div className="mx-auto mt-2.5 h-[2.5px] w-12 rounded-full bg-[#2BA6E0]" />
-          {pendingTopicCode && (
-            <div className="mx-auto mt-4 max-w-xl rounded border border-blue-200 bg-blue-50/80 px-4 py-2 text-xs text-[#1E3A5F]">
-              Connexion pour accéder au sujet <strong>{pendingTopicCode}</strong>
-              {pendingTopicTitle ? ` — ${pendingTopicTitle}` : ''}. Il s&apos;ouvrira
-              automatiquement après connexion.
-            </div>
-          )}
+          <div className="mx-auto my-2.5 flex w-32 items-center justify-center">
+            <span className="h-px flex-1 bg-[#B8C6D9]" />
+            <span className="h-[3px] w-10 bg-[#34A4DF]" />
+            <span className="h-px flex-1 bg-[#B8C6D9]" />
+          </div>
         </div>
-        <div className="grid w-full gap-8 lg:grid-cols-12 items-start">
-          {/* Left Login Form + Institutional Pillars */}
-          <div className="space-y-5 lg:col-span-5">
+
+        <div
+          className={
+            hasDemoPanel
+              ? 'grid w-full gap-8 lg:grid-cols-12 items-start'
+              : 'mx-auto w-full max-w-md'
+          }
+        >
+          {/* Login Form Card */}
+          <div className={hasDemoPanel ? 'lg:col-span-5' : 'w-full'}>
             <Card title="Connexion">
               {error && (
                 <div className="mb-4">
@@ -151,7 +156,7 @@ export const LoginPage: React.FC = () => {
                       onClick={() => setShowPassword((v) => !v)}
                       aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
                       title={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
-                      className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 transition-colors hover:text-[#374A67]"
+                      className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 transition-colors hover:text-[#3D4D6B]"
                     >
                       {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </button>
@@ -166,37 +171,22 @@ export const LoginPage: React.FC = () => {
                   <ArrowRight className="h-4 w-4" />
                 </Button>
 
-                <div className="border-t border-[#D8DEE6] pt-3 text-center text-xs text-slate-600">
+                <div className="border-t border-[#DCE3EC] pt-3 text-center text-xs font-medium text-[#2E415B]">
                   Nouveau sur la plateforme ?{' '}
-                  <Link to="/register" className="font-semibold text-[#0D6EFD] hover:underline">
+                  <Link
+                    to={`/register${buildTopicAuthQuery(pendingTopicCode)}`}
+                    className="font-semibold text-[#1E75AD] hover:text-[#21385C] hover:underline"
+                  >
                     Créer un compte (Étudiant ou Enseignant)
                   </Link>
                 </div>
               </form>
             </Card>
-
-            <div className="grid grid-cols-3 gap-3 text-center">
-              <div className="univ-card-hover rounded-[6px] border border-[#D8DEE6] border-t-2 border-t-[#2BA6E0] bg-white p-3 shadow-[0_2px_6px_rgba(34,50,71,0.05)]">
-                <GraduationCap className="mx-auto h-5 w-5 text-[#374A67]" />
-                <div className="mt-1.5 text-xs font-bold text-[#2C4B7C]">Étudiants</div>
-                <div className="text-[11px] text-slate-500">Projets &amp; Suivi</div>
-              </div>
-              <div className="univ-card-hover rounded-[6px] border border-[#D8DEE6] border-t-2 border-t-[#2BA6E0] bg-white p-3 shadow-[0_2px_6px_rgba(34,50,71,0.05)]">
-                <Users className="mx-auto h-5 w-5 text-[#374A67]" />
-                <div className="mt-1.5 text-xs font-bold text-[#2C4B7C]">Enseignants</div>
-                <div className="text-[11px] text-slate-500">Encadrement &amp; Jury</div>
-              </div>
-              <div className="univ-card-hover rounded-[6px] border border-[#D8DEE6] border-t-2 border-t-[#2BA6E0] bg-white p-3 shadow-[0_2px_6px_rgba(34,50,71,0.05)]">
-                <Shield className="mx-auto h-5 w-5 text-[#374A67]" />
-                <div className="mt-1.5 text-xs font-bold text-[#2C4B7C]">Département</div>
-                <div className="text-[11px] text-slate-500">Jurys &amp; Rapports</div>
-              </div>
-            </div>
           </div>
 
-          {/* Right Demo Quick Access Panel — Official University Portal Table Style */}
-          <div className="lg:col-span-7">
-            {demoMode && demoAccounts.length > 0 ? (
+          {/* Demo Quick Access Panel (only when demoMode is explicitly enabled) */}
+          {hasDemoPanel && (
+            <div className="lg:col-span-7">
               <Card title="Accès rapide — Comptes de démonstration">
                 <div className="overflow-hidden rounded-[4px] border border-[#D8DEE6]">
                   <table className="w-full border-collapse text-left">
@@ -220,9 +210,9 @@ export const LoginPage: React.FC = () => {
                             <span
                               className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold text-white ${
                                 acc.role === 'ADMIN'
-                                  ? 'bg-[#374A67]'
+                                  ? 'bg-[#3D4D6B]'
                                   : acc.role === 'PROFESSOR'
-                                  ? 'bg-[#0D6EFD]'
+                                  ? 'bg-[#2896D3]'
                                   : 'bg-[#198754]'
                               }`}
                             >
@@ -232,7 +222,7 @@ export const LoginPage: React.FC = () => {
                           <td className="px-4 py-3.5 align-middle">
                             <div className="flex flex-wrap items-center justify-between gap-3">
                               <div className="min-w-0">
-                                <div className="text-sm font-semibold text-[#2C4B7C] truncate">
+                                <div className="text-sm font-semibold text-[#21385C] truncate">
                                   {cleanDisplayName(acc.full_name)}
                                 </div>
                                 <div className="mt-0.5 text-xs italic text-slate-600">
@@ -257,24 +247,21 @@ export const LoginPage: React.FC = () => {
                   </table>
                 </div>
 
-                <div className="mt-4 rounded-[4px] border border-[#D8DEE6] border-l-4 border-l-[#2BA6E0] bg-[#F8FAFC] px-4 py-3 text-xs text-[#223247]">
+                <div className="mt-4 rounded-[4px] border border-[#D8DEE6] border-l-4 border-l-[#34A4DF] bg-[#F8FAFC] px-4 py-3 text-xs text-[#1E2D44]">
                   <strong>Identifiants manuels de démonstration :</strong> Étudiants :{' '}
                   <code className="rounded bg-white px-1.5 py-0.5 border border-slate-200">Student123!</code> · Enseignants :{' '}
                   <code className="rounded bg-white px-1.5 py-0.5 border border-slate-200">Prof123!</code> · Administrateur :{' '}
                   <code className="rounded bg-white px-1.5 py-0.5 border border-slate-200">Admin123!</code>
                 </div>
               </Card>
-            ) : (
-              <Card title="Accès sécurisé">
-                <p className="text-sm text-slate-600">
-                  Veuillez utiliser vos identifiants institutionnels délivrés par le département
-                  d&apos;informatique pour accéder à votre espace PFE CONNECT.
-                </p>
-              </Card>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       </main>
+
+      <footer className="bg-[#3D4D6B] py-3.5 text-center text-xs text-slate-100">
+        {t.appName} — {t.departmentDefault} · Université 20 Août 1955 Skikda
+      </footer>
     </div>
   );
 };

@@ -416,7 +416,7 @@ export const ProjectWorkspacePage: React.FC = () => {
   const proj = data?.project;
 
   return (
-    <div className="min-h-screen bg-[#F4F7FA] text-[#223247] flex flex-col">
+    <div className="min-h-screen bg-[#F3F5FA] text-[#1E2D44] flex flex-col">
       {/* Official University Portal Top Bar */}
       <header className="univ-header sticky top-0 z-30 text-white shadow-sm">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 lg:px-6">
@@ -437,7 +437,7 @@ export const ProjectWorkspacePage: React.FC = () => {
 
           <div className="flex items-center gap-2">
             {roleBadge && (
-              <span className="rounded bg-[#F5C518] px-2.5 py-1 text-[11px] font-bold text-[#223247]">
+              <span className="rounded bg-[#F5C518] px-2.5 py-1 text-[11px] font-bold text-[#1E2D44]">
                 {roleBadge.label}
               </span>
             )}
@@ -475,11 +475,11 @@ export const ProjectWorkspacePage: React.FC = () => {
             {/* Centered Official Title + Breadcrumb */}
             <div className="text-center">
               <div className="mb-2 flex items-center justify-center gap-1.5 text-[11px] text-slate-500">
-                <Link to={backPath} className="hover:text-[#0D6EFD] hover:underline">
+                <Link to={backPath} className="hover:text-[#1E75AD] hover:underline">
                   Tableau de bord
                 </Link>
                 <span>/</span>
-                <span className="font-semibold text-[#374A67]">Projet PFE #{proj.id}</span>
+                <span className="font-semibold text-[#3D4D6B]">Projet PFE #{proj.id}</span>
               </div>
               <div className="flex flex-wrap items-center justify-center gap-2 mb-1.5">
                 <span className="univ-pill">{proj.domain}</span>
@@ -489,23 +489,23 @@ export const ProjectWorkspacePage: React.FC = () => {
                 </Badge>
                 {proj.defense_eligible && <Badge variant="green">Autorisé Soutenance</Badge>}
               </div>
-              <h1 className="text-xl font-bold uppercase tracking-wide text-[#374A67] sm:text-2xl">
+              <h1 className="text-xl font-bold uppercase tracking-wide text-[#3D4D6B] sm:text-2xl">
                 {proj.title}
               </h1>
-              <div className="mx-auto mt-2 h-[3px] w-14 rounded-full bg-[#2BA6E0]" />
+              <div className="mx-auto mt-2 h-[3px] w-14 rounded-full bg-[#34A4DF]" />
             </div>
 
             {/* Unified Lifecycle State Machine Stepper */}
             {data.viewer_role_in_project === 'ADMIN' && (
-              <div className="rounded-[4px] border border-[#B6D4FE] border-l-4 border-l-[#374A67] bg-[#EFF6FF] px-4 py-2 text-xs text-[#1E3A5F]">
+              <div className="rounded-[4px] border border-[#BFE4F7] border-l-4 border-l-[#3D4D6B] bg-[#EBF6FC] px-4 py-2 text-xs text-[#1E3A5F]">
                 Mode supervision (lecture seule sur le suivi pédagogique).
               </div>
             )}
             <div className="rounded-[4px] border border-[#D8DEE6] bg-white p-4 shadow-sm">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <div className="text-xs font-bold uppercase tracking-wide text-[#374A67]">
+                <div className="text-xs font-bold uppercase tracking-wide text-[#3D4D6B]">
                   Cycle de vie du projet — Étape actuelle :{' '}
-                  <span className="text-[#0D6EFD]">{data.lifecycle.current_label}</span>
+                  <span className="text-[#1E75AD]">{data.lifecycle.current_label}</span>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {perms.can_toggle_defense_eligible && proj.supervisor_id && proj.status !== 'ARCHIVED' && (
@@ -541,7 +541,7 @@ export const ProjectWorkspacePage: React.FC = () => {
                       s.state === 'completed'
                         ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
                         : s.state === 'current'
-                        ? 'border-[#0D6EFD] bg-[#EFF6FF] text-[#0D6EFD] ring-1 ring-[#0D6EFD]/30'
+                        ? 'border-[#3D4D6B] bg-[#EBF6FC] text-[#1E75AD] ring-1 ring-[#0D6EFD]/30'
                         : 'border-[#D8DEE6] bg-[#F8FAFC] text-slate-400'
                     }`}
                   >
@@ -572,8 +572,8 @@ export const ProjectWorkspacePage: React.FC = () => {
                   onClick={() => setSubTab(tab.id as any)}
                   className={`inline-flex items-center gap-1.5 rounded-[4px] px-3.5 py-2 text-xs font-semibold transition-colors ${
                     subTab === tab.id
-                      ? 'bg-[#374A67] text-white shadow-sm'
-                      : 'border border-[#D8DEE6] bg-white text-[#374A67] hover:bg-slate-50'
+                      ? 'bg-[#3D4D6B] text-white shadow-sm'
+                      : 'border border-[#D8DEE6] bg-white text-[#3D4D6B] hover:bg-slate-50'
                   }`}
                 >
                   {tab.icon}
@@ -602,10 +602,10 @@ export const ProjectWorkspacePage: React.FC = () => {
                   <Card title="Acteurs & Groupe PFE">
                     <div className="space-y-3 text-xs">
                       <div className="rounded border border-[#D8DEE6] bg-[#F8FAFC] p-3">
-                        <div className="text-[11px] font-bold uppercase text-[#374A67]">
+                        <div className="text-[11px] font-bold uppercase text-[#3D4D6B]">
                           Encadrant Académique
                         </div>
-                        <div className="mt-1 font-bold text-[#2C4B7C]">
+                        <div className="mt-1 font-bold text-[#21385C]">
                           {proj.supervisor_name || 'En attente de confirmation'}
                         </div>
                         {proj.supervisor_specialization && (
@@ -614,7 +614,7 @@ export const ProjectWorkspacePage: React.FC = () => {
                       </div>
 
                       <div className="rounded border border-[#D8DEE6] bg-[#F8FAFC] p-3">
-                        <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-[#374A67]">
+                        <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-[#3D4D6B]">
                           <Users className="h-3.5 w-3.5" />
                           {data.team ? `Groupe : ${data.team.name}` : 'Étudiant(s)'}
                         </div>
@@ -622,7 +622,7 @@ export const ProjectWorkspacePage: React.FC = () => {
                           <ul className="mt-1.5 space-y-1">
                             {data.team.members.map((m: any) => (
                               <li key={m.student_id} className="flex items-center justify-between">
-                                <span className="font-semibold text-[#223247]">{m.full_name}</span>
+                                <span className="font-semibold text-[#1E2D44]">{m.full_name}</span>
                                 <Badge variant={m.role === 'LEADER' ? 'navy' : 'green'}>
                                   {m.role === 'LEADER' ? 'Chef' : 'Membre'}
                                 </Badge>
@@ -631,7 +631,7 @@ export const ProjectWorkspacePage: React.FC = () => {
                           </ul>
                         ) : (
                           <div className="mt-1">
-                            <div className="font-semibold text-[#223247]">{proj.student_name}</div>
+                            <div className="font-semibold text-[#1E2D44]">{proj.student_name}</div>
                             {proj.team_member_names?.length > 0 && (
                               <div className="text-slate-600">
                                 Coéquipiers : {proj.team_member_names.join(', ')}
@@ -658,22 +658,22 @@ export const ProjectWorkspacePage: React.FC = () => {
                   >
                     {/* Admin & Supervisor Visibility: History of Stage Customizations */}
                     {Array.isArray(data.milestone_modifications) && data.milestone_modifications.length > 0 && (
-                      <div className="mb-4 rounded-[5px] border border-[#B6D4FE] bg-[#EFF6FF]/60 p-3 text-xs">
+                      <div className="mb-4 rounded-[5px] border border-[#BFE4F7] bg-[#EBF6FC]/60 p-3 text-xs">
                         <button
                           type="button"
                           onClick={() => setShowStageAudit((v) => !v)}
                           className="flex w-full items-center justify-between gap-2 font-semibold text-[#1E3A5F]"
                         >
                           <span className="inline-flex items-center gap-1.5">
-                            <History className="h-3.5 w-3.5 text-[#0D6EFD]" />
+                            <History className="h-3.5 w-3.5 text-[#1E75AD]" />
                             Modifications des étapes par l&apos;encadrant ({data.milestone_modifications.length})
                           </span>
-                          <span className="text-[11px] text-[#0D6EFD]">
+                          <span className="text-[11px] text-[#1E75AD]">
                             {showStageAudit ? 'Masquer' : 'Afficher'}
                           </span>
                         </button>
                         {showStageAudit && (
-                          <ul className="mt-2 space-y-1.5 border-t border-[#B6D4FE]/60 pt-2 text-[11px] text-slate-700">
+                          <ul className="mt-2 space-y-1.5 border-t border-[#BFE4F7]/60 pt-2 text-[11px] text-slate-700">
                             {data.milestone_modifications.slice(0, 10).map((mod: any) => {
                               const actionLabel =
                                 mod.action === 'MILESTONE_ADDED'
@@ -686,7 +686,7 @@ export const ProjectWorkspacePage: React.FC = () => {
                               return (
                                 <li key={mod.id} className="flex flex-wrap items-baseline justify-between gap-2">
                                   <span>
-                                    <strong className="text-[#2C4B7C]">{cleanDisplayName(mod.actor_name)}</strong> — {actionLabel}
+                                    <strong className="text-[#21385C]">{cleanDisplayName(mod.actor_name)}</strong> — {actionLabel}
                                   </span>
                                   <span className="font-mono text-[10px] text-slate-500">
                                     {new Date(mod.created_at).toLocaleString('fr-FR')}
@@ -757,11 +757,11 @@ export const ProjectWorkspacePage: React.FC = () => {
                             <div className="flex flex-wrap items-start justify-between gap-2">
                               <div className="min-w-0 flex-1">
                                 <div className="flex flex-wrap items-center gap-2">
-                                  <span className="text-sm font-bold text-[#2C4B7C]">{m.title}</span>
+                                  <span className="text-sm font-bold text-[#21385C]">{m.title}</span>
                                   <Badge variant={statusBadgeVariant(m.status)}>
                                     {t.milestoneStatus[m.status] || m.status}
                                   </Badge>
-                                  <span className="text-xs font-bold text-[#223247]">{m.progress_pct}%</span>
+                                  <span className="text-xs font-bold text-[#1E2D44]">{m.progress_pct}%</span>
                                   {m.is_delayed && <Badge variant="red">En retard</Badge>}
                                 </div>
                                 <div className="mt-1.5 h-1.5 w-full max-w-md overflow-hidden rounded-full bg-slate-200">
@@ -780,14 +780,14 @@ export const ProjectWorkspacePage: React.FC = () => {
                                       href={m.deliverable_link}
                                       target="_blank"
                                       rel="noreferrer"
-                                      className="inline-flex items-center gap-1 text-[#0D6EFD] underline"
+                                      className="inline-flex items-center gap-1 text-[#1E75AD] underline"
                                     >
                                       {m.deliverable_link} <ExternalLink className="h-3 w-3" />
                                     </a>
                                   </div>
                                 )}
                                 {m.professor_feedback && (
-                                  <div className="mt-2 rounded border border-[#B6D4FE] bg-white px-3 py-1.5 text-xs text-[#223247]">
+                                  <div className="mt-2 rounded border border-[#BFE4F7] bg-white px-3 py-1.5 text-xs text-[#1E2D44]">
                                     <strong>Remarque encadrant :</strong> {m.professor_feedback}
                                   </div>
                                 )}
@@ -841,7 +841,7 @@ export const ProjectWorkspacePage: React.FC = () => {
                                     type="button"
                                     onClick={() => openStageModal(m)}
                                     title="Modifier cette étape"
-                                    className="rounded border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-100 hover:text-[#0D6EFD]"
+                                    className="rounded border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-100 hover:text-[#1E75AD]"
                                   >
                                     <Pencil className="h-3.5 w-3.5" />
                                   </button>
@@ -899,7 +899,7 @@ export const ProjectWorkspacePage: React.FC = () => {
                           type="button"
                           onClick={() => setUploadMode('file')}
                           className={`rounded px-2.5 py-1 font-semibold transition-colors ${
-                            uploadMode === 'file' ? 'bg-[#0D6EFD] text-white' : 'text-[#374A67] hover:bg-white'
+                            uploadMode === 'file' ? 'bg-[#3D4D6B] text-white' : 'text-[#3D4D6B] hover:bg-white'
                           }`}
                         >
                           Fichier
@@ -908,7 +908,7 @@ export const ProjectWorkspacePage: React.FC = () => {
                           type="button"
                           onClick={() => setUploadMode('url')}
                           className={`rounded px-2.5 py-1 font-semibold transition-colors ${
-                            uploadMode === 'url' ? 'bg-[#0D6EFD] text-white' : 'text-[#374A67] hover:bg-white'
+                            uploadMode === 'url' ? 'bg-[#3D4D6B] text-white' : 'text-[#3D4D6B] hover:bg-white'
                           }`}
                         >
                           Lien
@@ -918,7 +918,7 @@ export const ProjectWorkspacePage: React.FC = () => {
                   >
                     <form onSubmit={handleUploadDoc} className="grid gap-3 sm:grid-cols-12">
                       <div className="sm:col-span-4">
-                        <label className="label-field">Type de document *</label>
+                        <label className="label-field">Type de document <span className="text-red-600">*</span></label>
                         <select
                           value={docType}
                           onChange={(e) => setDocType(e.target.value)}
@@ -932,7 +932,7 @@ export const ProjectWorkspacePage: React.FC = () => {
                         </select>
                       </div>
                       <div className="sm:col-span-4">
-                        <label className="label-field">Titre du livrable *</label>
+                        <label className="label-field">Titre du livrable <span className="text-red-600">*</span></label>
                         <input
                           required
                           minLength={3}
@@ -945,19 +945,19 @@ export const ProjectWorkspacePage: React.FC = () => {
                       <div className="sm:col-span-4">
                         {uploadMode === 'file' ? (
                           <>
-                            <label className="label-field">Fichier local (.pdf, .docx, .zip — max 15 Mo) *</label>
+                            <label className="label-field">Fichier local (.pdf, .docx, .zip — max 15 Mo) <span className="text-red-600">*</span></label>
                             <input
                               key={fileInputKey}
                               type="file"
                               required
                               accept=".pdf,.docx,.doc,.pptx,.zip,.txt,.md"
                               onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
-                              className="input-field py-1.5 text-xs file:mr-2 file:rounded file:border-0 file:bg-[#EFF6FF] file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-[#0D6EFD]"
+                              className="input-field py-1.5 text-xs file:mr-2 file:rounded file:border-0 file:bg-[#EBF6FC] file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-[#1E75AD]"
                             />
                           </>
                         ) : (
                           <>
-                            <label className="label-field">Lien (PDF Drive, Overleaf, GitHub...) *</label>
+                            <label className="label-field">Lien (PDF Drive, Overleaf, GitHub...) <span className="text-red-600">*</span></label>
                             <input
                               required
                               minLength={4}
@@ -1008,7 +1008,7 @@ export const ProjectWorkspacePage: React.FC = () => {
                         data.documents.map((doc: any, idx: number) => (
                           <tr key={doc.id} className={idx % 2 === 0 ? 'bg-[#EFEFEF]' : 'bg-white'}>
                             <td className="p-3 whitespace-nowrap align-top">
-                              <div className="font-bold text-[#2C4B7C]">
+                              <div className="font-bold text-[#21385C]">
                                 {DOC_TYPE_LABELS[doc.doc_type] || doc.doc_type}
                               </div>
                               <Badge variant="navy" className="mt-1">
@@ -1016,7 +1016,7 @@ export const ProjectWorkspacePage: React.FC = () => {
                               </Badge>
                             </td>
                             <td className="p-3 align-top">
-                              <div className="font-semibold text-[#223247]">{doc.title}</div>
+                              <div className="font-semibold text-[#1E2D44]">{doc.title}</div>
                               <div className="mt-0.5 text-[11px] text-slate-500">
                                 Déposé par {doc.uploaded_by_name}
                               </div>
@@ -1031,7 +1031,7 @@ export const ProjectWorkspacePage: React.FC = () => {
                                 </Badge>
                               </div>
                               {doc.supervisor_feedback && (
-                                <div className="mt-1.5 rounded border border-[#B6D4FE] bg-white px-2.5 py-1.5 text-[11px] text-[#223247]">
+                                <div className="mt-1.5 rounded border border-[#BFE4F7] bg-white px-2.5 py-1.5 text-[11px] text-[#1E2D44]">
                                   <strong>Encadrant :</strong> {doc.supervisor_feedback}
                                 </div>
                               )}
@@ -1051,7 +1051,7 @@ export const ProjectWorkspacePage: React.FC = () => {
                                     href={doc.file_url}
                                     target="_blank"
                                     rel="noreferrer"
-                                    className="inline-flex items-center gap-1 rounded-[4px] border border-[#CBD5E1] bg-white px-2.5 py-1 text-xs font-medium text-[#0D6EFD] hover:bg-blue-50"
+                                    className="inline-flex items-center gap-1 rounded-[4px] border border-[#CBD5E1] bg-white px-2.5 py-1 text-xs font-medium text-[#1E75AD] hover:bg-blue-50"
                                   >
                                     Ouvrir <ExternalLink className="h-3 w-3" />
                                   </a>
@@ -1102,10 +1102,10 @@ export const ProjectWorkspacePage: React.FC = () => {
                     <div className="space-y-4">
                       <div className="grid gap-3 sm:grid-cols-3">
                         <div className="rounded border border-[#D8DEE6] bg-[#F8FAFC] p-3.5 text-xs">
-                          <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-[#374A67]">
-                            <Calendar className="h-3.5 w-3.5 text-[#0D6EFD]" /> Date &amp; Horaire
+                          <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-[#3D4D6B]">
+                            <Calendar className="h-3.5 w-3.5 text-[#1E75AD]" /> Date &amp; Horaire
                           </div>
-                          <div className="mt-1.5 text-sm font-bold text-[#2C4B7C]">
+                          <div className="mt-1.5 text-sm font-bold text-[#21385C]">
                             {data.defense_schedule.date}
                           </div>
                           <div className="text-slate-600">
@@ -1113,16 +1113,16 @@ export const ProjectWorkspacePage: React.FC = () => {
                           </div>
                         </div>
                         <div className="rounded border border-[#D8DEE6] bg-[#F8FAFC] p-3.5 text-xs">
-                          <div className="text-[11px] font-bold uppercase text-[#374A67]">
+                          <div className="text-[11px] font-bold uppercase text-[#3D4D6B]">
                             Salle de soutenance
                           </div>
-                          <div className="mt-1.5 text-sm font-bold text-[#2C4B7C]">
+                          <div className="mt-1.5 text-sm font-bold text-[#21385C]">
                             {data.defense_schedule.room_name}
                           </div>
                           <div className="text-slate-600">{data.defense_schedule.room_building}</div>
                         </div>
                         <div className="rounded border border-[#D8DEE6] bg-[#F8FAFC] p-3.5 text-xs">
-                          <div className="text-[11px] font-bold uppercase text-[#374A67]">
+                          <div className="text-[11px] font-bold uppercase text-[#3D4D6B]">
                             Composition du Jury
                           </div>
                           <div className="mt-1.5 text-sm font-bold text-emerald-700">
@@ -1149,7 +1149,7 @@ export const ProjectWorkspacePage: React.FC = () => {
                                     {t.juryRole[jm.role] || jm.role}
                                   </Badge>
                                 </td>
-                                <td className="p-2.5 font-bold text-[#2C4B7C]">{jm.professor_name}</td>
+                                <td className="p-2.5 font-bold text-[#21385C]">{jm.professor_name}</td>
                                 <td className="p-2.5 text-slate-600">{jm.academic_grade}</td>
                               </tr>
                             ))}
@@ -1174,7 +1174,7 @@ export const ProjectWorkspacePage: React.FC = () => {
                               ? 'Note finale officielle validée'
                               : 'Moyenne provisoire (en attente validation département)'}
                           </div>
-                          <div className="mt-1 text-3xl font-extrabold text-[#223247]">
+                          <div className="mt-1 text-3xl font-extrabold text-[#1E2D44]">
                             {data.evaluation_summary.final_score.toFixed(2)} / 20
                           </div>
                         </div>
@@ -1191,7 +1191,7 @@ export const ProjectWorkspacePage: React.FC = () => {
                               className="rounded border border-[#D8DEE6] bg-[#F8FAFC] p-3 text-xs"
                             >
                               <div className="flex items-center justify-between">
-                                <span className="font-bold text-[#2C4B7C]">
+                                <span className="font-bold text-[#21385C]">
                                   {t.juryRole[fb.role] || fb.role} — {fb.professor_name}
                                 </span>
                                 <Badge variant="navy">{fb.score}/20</Badge>

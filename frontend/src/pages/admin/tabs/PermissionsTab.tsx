@@ -33,9 +33,9 @@ export const PermissionsTab: React.FC<Props> = ({
           ].map(([op, st, pr, ad]) => (
             <div
               key={op}
-              className="rounded-[6px] border border-[#D8DEE6] bg-white p-3.5 text-xs space-y-2"
+              className="univ-card-hover rounded-[6px] border border-[#CFD9E6] bg-white p-3.5 text-xs space-y-2"
             >
-              <div className="font-bold text-[#2C4B7C] border-b border-slate-100 pb-1.5">{op}</div>
+              <div className="font-bold text-[#21385C] border-b border-slate-100 pb-1.5">{op}</div>
               <div className="space-y-1 text-[11px]">
                 <div className="flex justify-between gap-2">
                   <span className="text-slate-400 shrink-0">Étudiant :</span>
@@ -47,7 +47,7 @@ export const PermissionsTab: React.FC<Props> = ({
                 </div>
                 <div className="flex justify-between gap-2">
                   <span className="text-slate-400 shrink-0">Responsable :</span>
-                  <span className="text-right font-medium text-[#223247]">{ad}</span>
+                  <span className="text-right font-medium text-[#1E2D44]">{ad}</span>
                 </div>
               </div>
             </div>
@@ -76,10 +76,10 @@ export const PermissionsTab: React.FC<Props> = ({
                 ['Publication des résultats', 'Consultation après publication', 'Consultation selon rôle', 'Approbation & publication officielle'],
               ].map(([op, st, pr, ad], idx) => (
                 <tr key={op} className={idx % 2 === 0 ? 'bg-[#EFEFEF]/60' : 'bg-white'}>
-                  <td className="p-3 font-bold text-[#2C4B7C]">{op}</td>
+                  <td className="p-3 font-bold text-[#21385C]">{op}</td>
                   <td className="p-3 text-slate-700">{st}</td>
                   <td className="p-3 text-slate-700">{pr}</td>
-                  <td className="p-3 font-medium text-[#223247]">{ad}</td>
+                  <td className="p-3 font-medium text-[#1E2D44]">{ad}</td>
                 </tr>
               ))}
             </tbody>
@@ -127,7 +127,7 @@ export const PermissionsTab: React.FC<Props> = ({
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-2 text-[11px]">
-                    <span className="font-semibold text-[#2C4B7C]">{cleanDisplayName(log.user_name)}</span>
+                    <span className="font-semibold text-[#21385C]">{cleanDisplayName(log.user_name)}</span>
                     <span className="text-slate-500">
                       {log.entity_type}{log.entity_id ? ` #${log.entity_id}` : ''}
                     </span>
@@ -165,7 +165,7 @@ export const PermissionsTab: React.FC<Props> = ({
                       <td className="p-2.5 whitespace-nowrap font-mono text-[11px] text-slate-600">
                         {new Date(log.created_at).toLocaleString('fr-FR')}
                       </td>
-                      <td className="p-2.5 font-semibold text-[#2C4B7C]">
+                      <td className="p-2.5 font-semibold text-[#21385C]">
                         {cleanDisplayName(log.user_name)}
                       </td>
                       <td className="p-2.5">

@@ -253,7 +253,7 @@ export const PublicMatchingPage: React.FC = () => {
 
                       <div>
                         <label htmlFor="discovery-interest-text" className="label-field">
-                          Vos intérêts de recherche ou thèmes qui vous attirent *
+                          Vos intérêts de recherche ou thèmes qui vous attirent <span className="text-red-600">*</span>
                         </label>
                         <textarea
                           id="discovery-interest-text"

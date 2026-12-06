@@ -84,14 +84,14 @@ export const TeamTab: React.FC<Props> = ({
                 key={inv.id}
                 className={`rounded-[4px] border p-4 ${
                   inv.status === 'PENDING'
-                    ? 'border-[#B6D4FE] border-l-4 border-l-[#0D6EFD] bg-[#EFF6FF]/60'
+                    ? 'border-[#BFE4F7] border-l-4 border-l-[#3D4D6B] bg-[#EBF6FC]/70'
                     : 'border-[#D8DEE6] bg-[#F8FAFC]'
                 }`}
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-bold text-[#2C4B7C]">Groupe « {inv.team_name} »</span>
+                      <span className="text-sm font-bold text-[#21385C]">Groupe « {inv.team_name} »</span>
                       <Badge variant="navy">
                         {inv.team_max_size === 1 ? 'Monôme (1)' : inv.team_max_size === 2 ? 'Binôme (max 2)' : inv.team_max_size === 3 ? 'Trinôme (max 3)' : `Quadrinôme (max ${inv.team_max_size})`}
                       </Badge>
@@ -113,8 +113,8 @@ export const TeamTab: React.FC<Props> = ({
                       </p>
                     )}
                     {inv.status === 'PENDING' && (
-                      <div className="mt-2 flex items-center gap-1.5 text-[11px] text-[#374A67]">
-                        <Lock className="h-3.5 w-3.5 text-[#0D6EFD]" />
+                      <div className="mt-2 flex items-center gap-1.5 text-[11px] text-[#3D4D6B]">
+                        <Lock className="h-3.5 w-3.5 text-[#2896D3]" />
                         Une fois acceptée, vous ne pourrez plus rejoindre un autre groupe ni créer un second projet PFE.
                       </div>
                     )}
@@ -156,13 +156,13 @@ export const TeamTab: React.FC<Props> = ({
               ) : (
                 <form onSubmit={onCreateTeam} className="space-y-4">
                   <div>
-                    <label className="label-field">Nom du groupe *</label>
+                    <label className="label-field">Nom du groupe <span className="text-red-600">*</span></label>
                     <input required minLength={3} maxLength={140} value={teamName}
                       onChange={(e) => onTeamNameChange(e.target.value)}
                       placeholder="Ex. Groupe IA Médicale 2026" className="input-field" />
                   </div>
                   <div>
-                    <label className="label-field">Nombre d&apos;étudiants (1 à 4) *</label>
+                    <label className="label-field">Nombre d&apos;étudiants (1 à 4) <span className="text-red-600">*</span></label>
                     <select value={teamMaxSize} onChange={(e) => onTeamMaxSizeChange(Number(e.target.value))} className="input-field">
                       <option value={1}>Monôme — 1 étudiant (Individuel)</option>
                       <option value={2}>Binôme — 2 étudiants maximum</option>
@@ -182,11 +182,11 @@ export const TeamTab: React.FC<Props> = ({
             <Card title="Règles des groupes">
               <ul className="space-y-2 text-xs text-slate-700">
                 <li className="flex items-start gap-2">
-                  <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#0D6EFD]" />
+                  <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#2896D3]" />
                   <span>1 seul groupe et 1 seul projet PFE par étudiant.</span>
                 </li>
                 <li className="flex items-start gap-2">
-                  <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[#0D6EFD]" />
+                  <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[#2896D3]" />
                   <span>Tous les membres partagent le même projet, encadrant et suivi.</span>
                 </li>
                 <li className="flex items-start gap-2">
@@ -204,14 +204,14 @@ export const TeamTab: React.FC<Props> = ({
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="text-base font-bold text-[#2C4B7C]">Groupe : {teamState.team.name}</h3>
+                  <h3 className="text-base font-bold text-[#21385C]">Groupe : {teamState.team.name}</h3>
                   <Badge variant={teamState.team.is_full ? 'green' : 'teal'}>
                     {teamState.team.current_size} / {teamState.team.max_size} membre(s){' '}
                     {teamState.team.is_full ? '· Complet' : '· Place(s) disponible(s)'}
                   </Badge>
                 </div>
                 <p className="mt-1.5 flex items-center gap-1.5 text-xs text-[#1E3A5F]">
-                  <Lock className="h-3.5 w-3.5 shrink-0 text-[#0D6EFD]" />
+                  <Lock className="h-3.5 w-3.5 shrink-0 text-[#2896D3]" />
                   <span>
                     <strong>Verrouillage actif :</strong> les membres ne peuvent plus intégrer un autre groupe ni créer un second projet PFE.
                   </span>
@@ -255,7 +255,7 @@ export const TeamTab: React.FC<Props> = ({
                       </Badge>
                     </td>
                     <td className="border-r border-slate-300 px-4 py-3">
-                      <div className="font-bold text-[#2C4B7C]">{m.full_name}</div>
+                      <div className="font-bold text-[#21385C]">{m.full_name}</div>
                       <div className="text-[11px] text-slate-600">{m.student_number} · {m.specialization}</div>
                       <div className="font-mono text-[11px] text-slate-500">{m.email}</div>
                     </td>
@@ -321,7 +321,7 @@ export const TeamTab: React.FC<Props> = ({
                             <tr key={st.student_id} className={idx % 2 === 0 ? 'bg-[#EFEFEF]' : 'bg-white'}>
                               <td className="border-r border-slate-200 px-4 py-3">
                                 <div className="flex flex-wrap items-center gap-1.5">
-                                  <span className="font-bold text-[#2C4B7C]">{st.full_name}</span>
+                                  <span className="font-bold text-[#21385C]">{st.full_name}</span>
                                   {st.team_match_score !== undefined && (
                                     <Badge variant="green">Match Binôme IA : {Math.round(st.team_match_score)}%</Badge>
                                   )}
@@ -379,7 +379,7 @@ export const TeamTab: React.FC<Props> = ({
                   >
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="font-bold text-[#2C4B7C]">{inv.invited_student_name}</span>
+                        <span className="font-bold text-[#21385C]">{inv.invited_student_name}</span>
                         <span className="text-slate-500">({inv.invited_student_number})</span>
                         <Badge variant={statusBadgeVariant(inv.status)}>{inv.status}</Badge>
                       </div>

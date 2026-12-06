@@ -109,12 +109,12 @@ export const ExploreTab: React.FC<Props> = ({
         className="px-3 py-1.5 text-slate-600 hover:bg-slate-100 disabled:opacity-40">‹</button>
       {pageNumbers.map((num) => (
         <button key={num} onClick={() => onPageChange(num)}
-          className={`border-l border-slate-200 px-3.5 py-1.5 font-medium transition-colors ${num === safeTopicPage ? 'bg-[#0D6EFD] text-white' : 'text-[#0D6EFD] hover:bg-blue-50'}`}>
+          className={`border-l border-slate-200 px-3.5 py-1.5 font-medium transition-colors ${num === safeTopicPage ? 'bg-[#3D4D6B] text-white' : 'text-[#21385C] hover:bg-[#EBF6FC]'}`}>
           {num}
         </button>
       ))}
       <button disabled={safeTopicPage >= totalTopicPages} onClick={() => onPageChange(Math.min(totalTopicPages, safeTopicPage + 1))}
-        className="border-l border-slate-200 px-3 py-1.5 text-[#0D6EFD] hover:bg-slate-100 disabled:opacity-40">›</button>
+        className="border-l border-slate-200 px-3 py-1.5 text-[#21385C] hover:bg-[#EBF6FC] disabled:opacity-40">›</button>
     </div>
   );
 
@@ -149,24 +149,24 @@ export const ExploreTab: React.FC<Props> = ({
           </Button>
           <select aria-label="Filtrer par niveau" value={topicLevelFilter}
             onChange={(e) => { onLevelFilterChange(e.target.value); onPageChange(1); }}
-            className="w-full sm:w-auto rounded-[5px] border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 focus:border-[#0D6EFD] focus:outline-none min-w-[180px]">
+            className="w-full sm:w-auto rounded-[5px] border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 focus:border-[#34A4DF] focus:outline-none min-w-[180px]">
             <option value="">Tous les niveaux</option>
             <option value="L3">Licence 3 (SI / ISIL)</option>
             <option value="M2">Master 2 (toutes spécialités)</option>
           </select>
           <select aria-label="Filtrer par domaine" value={topicDomainFilter}
             onChange={(e) => { onDomainFilterChange(e.target.value); onPageChange(1); }}
-            className="w-full sm:w-auto rounded-[5px] border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 focus:border-[#0D6EFD] focus:outline-none min-w-[200px]">
+            className="w-full sm:w-auto rounded-[5px] border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 focus:border-[#34A4DF] focus:outline-none min-w-[200px]">
             <option value="">Tous les domaines ({topicDomains.length})</option>
             {topicDomains.map((dom) => <option key={dom} value={dom}>{dom}</option>)}
           </select>
           <input value={topicSkillFilter}
             onChange={(e) => { onSkillFilterChange(e.target.value); onPageChange(1); }}
             placeholder="Rechercher (mot-clé, compétence, enseignant)..."
-            className="w-full sm:w-auto sm:flex-1 rounded-[5px] border border-slate-300 bg-white px-3.5 py-2 text-xs text-slate-700 focus:border-[#0D6EFD] focus:outline-none min-w-[220px]" />
+            className="w-full sm:w-auto sm:flex-1 rounded-[5px] border border-slate-300 bg-white px-3.5 py-2 text-xs text-slate-700 focus:border-[#34A4DF] focus:outline-none min-w-[220px]" />
           {(topicDomainFilter || topicSkillFilter || topicLevelFilter) && (
             <button type="button" onClick={onResetFilters}
-              className="text-xs font-semibold text-[#0D6EFD] hover:underline px-2">
+              className="text-xs font-semibold text-[#1E75AD] hover:underline px-2">
               Réinitialiser
             </button>
           )}
@@ -187,18 +187,18 @@ export const ExploreTab: React.FC<Props> = ({
               const teamLabel = formatTopicTeamLabel(tp);
               const allTags = Array.from(new Set([...tp.required_skills, ...tp.required_technologies]));
               return (
-                <div key={tp.id} className="rounded-[6px] border border-[#D8DEE6] bg-white p-3.5 text-xs space-y-2">
+                <div key={tp.id} className="univ-card-hover rounded-[6px] border border-[#CFD9E6] bg-white p-3.5 text-xs space-y-2">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="inline-block rounded bg-[#EFF6FF] border border-[#B6D4FE] px-2 py-0.5 font-mono text-[11px] font-bold text-[#2C4B7C]">
+                    <span className="inline-block rounded bg-[#EBF6FC] border border-[#BFE4F7] px-2 py-0.5 font-mono text-[11px] font-bold text-[#21385C]">
                       {code}
                     </span>
                     {tp.match_score !== undefined ? (
                       <Badge variant="green">Match {tp.match_score.toFixed(0)}%</Badge>
                     ) : (
-                      <span className="text-[11px] font-medium text-[#2C4B7C]">{tp.domain}</span>
+                      <span className="text-[11px] font-medium text-[#21385C]">{tp.domain}</span>
                     )}
                   </div>
-                  <h4 className="text-sm font-semibold leading-snug text-[#223247]">{cleanTitle}</h4>
+                  <h4 className="text-sm font-semibold leading-snug text-[#1E2D44]">{cleanTitle}</h4>
                   <div className="text-[11px] text-slate-600">
                     Proposé par :{' '}
                     <button
@@ -207,7 +207,7 @@ export const ExploreTab: React.FC<Props> = ({
                         const found = professors.find((p) => p.id === tp.professor_id);
                         if (found) onSelectProfProfile(found);
                       }}
-                      className="font-semibold text-[#0D6EFD] hover:underline"
+                      className="font-semibold text-[#1E75AD] hover:underline"
                     >
                       {tp.professor_name}
                     </button>
@@ -259,26 +259,26 @@ export const ExploreTab: React.FC<Props> = ({
                   const teamLabel = formatTopicTeamLabel(tp);
                   return (
                     <tr key={tp.id} className={idx % 2 === 0 ? 'bg-[#EFEFEF]' : 'bg-white'}>
-                      <td className="border-r border-slate-300 px-3 py-4 align-top text-center text-sm font-bold text-[#223247] whitespace-nowrap">
+                      <td className="border-r border-slate-300 px-3 py-4 align-top text-center text-sm font-bold text-[#1E2D44] whitespace-nowrap">
                         {code}
                       </td>
                       <td className="px-5 py-4 align-top">
-                        <h4 className="text-[15px] font-semibold leading-snug text-[#2C4B7C]">{cleanTitle}</h4>
+                        <h4 className="text-[15px] font-semibold leading-snug text-[#21385C]">{cleanTitle}</h4>
                         <div className="mt-1 text-xs italic text-slate-600">
                           proposé par :{' '}
                           <button type="button"
                             onClick={() => { const found = professors.find((p) => p.id === tp.professor_id); if (found) onSelectProfProfile(found); }}
-                            className="font-semibold text-[#0D6EFD] hover:underline">
+                            className="font-semibold text-[#1E75AD] hover:underline">
                             {tp.professor_name}
                           </button>
                         </div>
                         <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600">
                           <span>
                             <span className="text-slate-400">Destiné à :</span>{' '}
-                            <strong className="font-medium text-[#223247]">{pills.join(', ')}</strong>
+                            <strong className="font-medium text-[#1E2D44]">{pills.join(', ')}</strong>
                           </span>
                           <span className="text-slate-300">·</span>
-                          <span className="font-semibold text-[#2C4B7C]">{tp.domain}</span>
+                          <span className="font-semibold text-[#21385C]">{tp.domain}</span>
                           {extraDomains.length > 0 && (
                             <span className="text-slate-500">({extraDomains.join(', ')})</span>
                           )}

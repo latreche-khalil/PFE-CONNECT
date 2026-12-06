@@ -77,33 +77,33 @@ export const ProjectsTab: React.FC<Props> = ({
               ) : (
               <form onSubmit={onCreateProject} className="space-y-4">
                 {teamState?.in_team && (
-                  <div className="rounded border border-[#B6D4FE] border-l-4 border-l-[#0D6EFD] bg-[#EFF6FF] px-3.5 py-2.5 text-xs text-[#1E3A5F]">
+                  <div className="rounded border border-[#BFE4F7] border-l-4 border-l-[#3D4D6B] bg-[#EBF6FC] px-3.5 py-2.5 text-xs text-[#1E2D44]">
                     <strong>Projet de groupe automatique :</strong> ce projet sera partagé avec tous les membres de votre groupe{' '}
                     <strong>« {teamState.team.name} »</strong> ({teamState.team.members.map((m: any) => m.full_name).join(', ')}).
                   </div>
                 )}
                 <div>
-                  <label className="label-field">Titre du projet *</label>
+                  <label className="label-field">Titre du projet <span className="text-red-600">*</span></label>
                   <input required minLength={5} value={title} onChange={(e) => onTitleChange(e.target.value)}
                     placeholder="Ex. Classification d'images médicales par réseaux CNN et IA explicable"
                     className="input-field" />
                 </div>
                 <div>
-                  <label className="label-field">Description détaillée (Français ou Anglais) *</label>
+                  <label className="label-field">Description détaillée (Français ou Anglais) <span className="text-red-600">*</span></label>
                   <textarea required minLength={15} rows={4} value={description}
                     onChange={(e) => onDescriptionChange(e.target.value)}
                     placeholder="Décrivez le contexte, les objectifs techniques, les méthodes ou technologies envisagées..."
                     className="input-field" />
                   <div className="mt-2 flex justify-end">
                     <Button type="button" size="sm" variant="secondary" disabled={analyzing} onClick={onAnalyze}>
-                      <Sparkles className="h-3.5 w-3.5 text-[#0D6EFD]" />
+                      <Sparkles className="h-3.5 w-3.5 text-[#2896D3]" />
                       {analyzing ? 'Analyse...' : 'Analyser avec l\u2019IA'}
                     </Button>
                   </div>
                 </div>
                 {analysis && (
-                  <div className="rounded border border-[#B6D4FE] bg-[#EFF6FF] p-3.5 text-xs space-y-2">
-                    <div className="flex items-center justify-between font-semibold text-[#2C4B7C]">
+                  <div className="rounded border border-[#BFE4F7] bg-[#EBF6FC] p-3.5 text-xs space-y-2">
+                    <div className="flex items-center justify-between font-semibold text-[#21385C]">
                       <span>Résultat de l&apos;analyse IA (modifiable ci-dessous avant enregistrement)</span>
                       <Badge variant="teal">{analysis.main_domain}</Badge>
                     </div>
@@ -164,17 +164,17 @@ export const ProjectsTab: React.FC<Props> = ({
                   </div>
                 </div>
                 {projectType === 'TEAM' && (
-                  <div className="rounded border border-[#D8DEE6] border-l-4 border-l-[#2BA6E0] bg-[#F8FAFC] p-3">
+                  <div className="rounded border border-[#D8DEE6] border-l-4 border-l-[#34A4DF] bg-[#F8FAFC] p-3">
                     <label className="label-field">Membres du groupe / Coéquipiers (noms séparés par des virgules)</label>
                     <input value={teamMembersText} onChange={(e) => onTeamMembersTextChange(e.target.value)}
                       placeholder="Ex. Yasmine Amrani, Rayan Saidi" className="input-field" />
                   </div>
                 )}
                 {baseTopic && (
-                  <div className="rounded border border-[#B6D4FE] bg-[#EFF6FF] p-3.5 text-xs space-y-2.5">
+                  <div className="rounded border border-[#BFE4F7] bg-[#EBF6FC] p-3.5 text-xs space-y-2.5">
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <div className="font-semibold text-[#2C4B7C]">
+                        <div className="font-semibold text-[#21385C]">
                           Basé sur le sujet proposé par {baseTopic.professor_name}
                         </div>
                         <div className="text-[11px] text-slate-600">
@@ -182,16 +182,16 @@ export const ProjectsTab: React.FC<Props> = ({
                         </div>
                       </div>
                       <button type="button" onClick={onDetachBaseTopic}
-                        className="text-[11px] font-medium text-slate-500 hover:text-[#2C4B7C]">
+                        className="text-[11px] font-medium text-slate-500 hover:text-[#21385C]">
                         Détacher
                       </button>
                     </div>
                     {baseTopic.professor_remaining_capacity > 0 ? (
                       <>
-                        <label className="flex items-center gap-2 font-medium text-[#2C4B7C] cursor-pointer">
+                        <label className="flex items-center gap-2 font-medium text-[#21385C] cursor-pointer">
                           <input type="checkbox" checked={requestBaseProfDirectly}
                             onChange={(e) => onRequestBaseProfChange(e.target.checked)}
-                            className="h-4 w-4 accent-[#0D6EFD]" />
+                            className="h-4 w-4 accent-[#3D4D6B]" />
                           Envoyer automatiquement la demande d&apos;encadrement à {baseTopic.professor_name}
                         </label>
                         {requestBaseProfDirectly && (
@@ -231,9 +231,9 @@ export const ProjectsTab: React.FC<Props> = ({
             ) : (
               <div className="space-y-3">
                 {projects.map((p) => (
-                  <div key={p.id} className="rounded border border-slate-200 bg-[#F8FAFC] p-3.5">
+                  <div key={p.id} className="univ-card-hover rounded-[6px] border border-[#CFD9E6] bg-[#F8FAFC] p-3.5 hover:bg-white">
                     <div className="flex items-start justify-between gap-2">
-                      <h4 className="text-sm font-semibold text-[#2C4B7C]">{p.title}</h4>
+                      <h4 className="text-sm font-semibold text-[#21385C]">{p.title}</h4>
                       <Badge variant={statusBadgeVariant(p.status)}>
                         {t.projectStatus[p.status] || p.status}
                       </Badge>

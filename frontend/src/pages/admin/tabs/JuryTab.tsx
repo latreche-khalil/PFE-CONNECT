@@ -265,8 +265,8 @@ export const JuryTab: React.FC<Props> = ({
                 onClick={() => setActiveSection(tab.id)}
                 className={`admin-subtab-btn ${
                   isActive
-                    ? 'bg-[#2C4B7C] text-white shadow-sm'
-                    : 'bg-[#F1F5F9] text-[#374A67] hover:bg-[#E2E8F0]'
+                    ? 'bg-[#3D4D6B] text-white shadow-sm'
+                    : 'bg-[#F1F5F9] text-[#3D4D6B] hover:bg-[#E2E8F0]'
                 }`}
               >
                 <span className="inline-flex items-center gap-2 min-w-0">
@@ -275,7 +275,7 @@ export const JuryTab: React.FC<Props> = ({
                 </span>
                 <span
                   className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                    isActive ? 'bg-white/20 text-white' : 'bg-white text-[#2C4B7C]'
+                    isActive ? 'bg-white/20 text-white' : 'bg-white text-[#21385C]'
                   }`}
                 >
                   {tab.badge}
@@ -317,7 +317,7 @@ export const JuryTab: React.FC<Props> = ({
           {/* Compact Readiness & Action Bar (calm typography, minimal color) */}
           <div className="rounded-[6px] border border-[#D8DEE6] bg-white px-3.5 sm:px-4 py-3.5 space-y-3">
             <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-              <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-x-4 gap-y-1.5 text-xs text-[#223247]">
+              <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-x-4 gap-y-1.5 text-xs text-[#1E2D44]">
                 <span>
                   <span className="text-slate-500">Projets éligibles :</span>{' '}
                   <strong>{eligibleCount} / {activeProjectsCount}</strong>
@@ -336,7 +336,7 @@ export const JuryTab: React.FC<Props> = ({
                 <button
                   type="button"
                   onClick={() => setActiveSection('rules')}
-                  className="text-left font-semibold text-[#2C4B7C] underline decoration-slate-300 underline-offset-2 hover:text-[#0D6EFD]"
+                  className="text-left font-semibold text-[#21385C] underline decoration-slate-300 underline-offset-2 hover:text-[#1E75AD]"
                 >
                   Règles ({maxPerRoom}/salle · L3:{licenceEvalCount} · M2:{masterEvalCount})
                 </button>
@@ -382,7 +382,7 @@ export const JuryTab: React.FC<Props> = ({
 
             {/* Preview Notice */}
             {isPreviewMode && (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-[5px] border border-slate-300 border-l-4 border-l-[#2C4B7C] bg-[#F8FAFC] px-4 py-2.5 text-xs text-[#223247]">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-[5px] border border-slate-300 border-l-4 border-l-[#3D4D6B] bg-[#F8FAFC] px-4 py-2.5 text-xs text-[#1E2D44]">
                 <div>
                   <strong>Aperçu de simulation (non publié)</strong> — {lastSolveResult.scheduled_count} soutenance(s) en {lastSolveResult.execution_time_seconds}s
                   {lastSolveResult.objective_breakdown?.average_jury_compatibility_pct !== undefined
@@ -436,7 +436,7 @@ export const JuryTab: React.FC<Props> = ({
                 {displayedSchedule.validation_report.checks.map((c) => (
                   <div
                     key={c.rule_code}
-                    className="rounded border border-[#D8DEE6] bg-white p-2.5 text-xs text-[#223247]"
+                    className="rounded border border-[#D8DEE6] bg-white p-2.5 text-xs text-[#1E2D44]"
                   >
                     <div className="flex items-center gap-1.5 font-semibold">
                       {c.passed ? (
@@ -470,20 +470,20 @@ export const JuryTab: React.FC<Props> = ({
                   {pagedDefenses.map((d) => (
                     <div
                       key={d.project_id}
-                      className="rounded-[6px] border border-[#D8DEE6] bg-white p-3.5 text-xs space-y-2.5"
+                      className="univ-card-hover rounded-[6px] border border-[#CFD9E6] bg-white p-3.5 text-xs space-y-2.5"
                     >
                       <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
                         <div>
-                          <span className="font-semibold text-[#223247]">{d.date}</span>
+                          <span className="font-semibold text-[#1E2D44]">{d.date}</span>
                           <span className="ml-1.5 font-mono text-[11px] text-slate-500">
                             {d.start_time} – {d.end_time}
                           </span>
                         </div>
-                        <span className="font-semibold text-[#2C4B7C]">{d.room_name}</span>
+                        <span className="font-semibold text-[#21385C]">{d.room_name}</span>
                       </div>
 
                       <div>
-                        <div className="font-semibold text-[#223247] leading-snug">{d.project_title}</div>
+                        <div className="font-semibold text-[#1E2D44] leading-snug">{d.project_title}</div>
                         <div className="mt-1 text-[11px] text-slate-600">
                           Étudiant : <strong>{d.student_name}</strong> · Encadrant :{' '}
                           <strong>{d.supervisor_name || '—'}</strong>
@@ -502,11 +502,11 @@ export const JuryTab: React.FC<Props> = ({
                             key={`${d.project_id}-${m.professor_id}`}
                             className="flex items-baseline justify-between gap-2 text-xs"
                           >
-                            <span className="text-[#223247]">
+                            <span className="text-[#1E2D44]">
                               <span className="text-[11px] text-slate-500">
                                 {t.juryRole[m.role] || m.role} :
                               </span>{' '}
-                              <strong className="font-semibold text-[#2C4B7C]">{m.professor_name}</strong>
+                              <strong className="font-semibold text-[#21385C]">{m.professor_name}</strong>
                             </span>
                             <span className="font-mono text-[11px] text-slate-500 shrink-0">
                               {m.compatibility_score.toFixed(0)}%
@@ -547,16 +547,16 @@ export const JuryTab: React.FC<Props> = ({
                           className={idx % 2 === 0 ? 'bg-white hover:bg-[#F8FAFC]' : 'bg-[#F8FAFC]/60 hover:bg-[#F1F5F9]/70'}
                         >
                           <td className="p-2.5 align-top whitespace-nowrap">
-                            <div className="font-semibold text-[#223247]">{d.date}</div>
+                            <div className="font-semibold text-[#1E2D44]">{d.date}</div>
                             <div className="text-[11px] font-mono text-slate-500">
                               {d.start_time} – {d.end_time}
                             </div>
                           </td>
-                          <td className="p-2.5 align-top font-medium text-[#2C4B7C] whitespace-nowrap">
+                          <td className="p-2.5 align-top font-medium text-[#21385C] whitespace-nowrap">
                             {d.room_name}
                           </td>
                           <td className="p-2.5 align-top">
-                            <div className="font-semibold text-[#223247] leading-snug">
+                            <div className="font-semibold text-[#1E2D44] leading-snug">
                               {d.project_title}
                             </div>
                             <div className="mt-1 text-[11px] text-slate-600">
@@ -575,11 +575,11 @@ export const JuryTab: React.FC<Props> = ({
                                   key={`${d.project_id}-${m.professor_id}`}
                                   className="flex items-baseline justify-between gap-2 text-xs"
                                 >
-                                  <span className="text-[#223247]">
+                                  <span className="text-[#1E2D44]">
                                     <span className="text-[11px] text-slate-500">
                                       {t.juryRole[m.role] || m.role} :
                                     </span>{' '}
-                                    <strong className="font-semibold text-[#2C4B7C]">{m.professor_name}</strong>
+                                    <strong className="font-semibold text-[#21385C]">{m.professor_name}</strong>
                                   </span>
                                   <span className="font-mono text-[11px] text-slate-500 shrink-0">
                                     {m.compatibility_score.toFixed(0)}%
@@ -617,7 +617,7 @@ export const JuryTab: React.FC<Props> = ({
                       >
                         <ChevronLeft className="h-3.5 w-3.5" /> Précédent
                       </Button>
-                      <span className="font-medium text-[#2C4B7C]">
+                      <span className="font-medium text-[#21385C]">
                         Page {safeDefensePage} / {totalDefensePages}
                       </span>
                       <Button
@@ -654,7 +654,7 @@ export const JuryTab: React.FC<Props> = ({
             <div className="space-y-3 rounded-[6px] border border-[#D8DEE6] bg-[#F8FAFC] p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <div className="text-xs font-bold uppercase tracking-wide text-[#2C4B7C]">
+                  <div className="text-xs font-bold uppercase tracking-wide text-[#21385C]">
                     1. Nombre de soutenances simultanées par salle (Min : 1 · Max : 3)
                   </div>
                   <p className="mt-0.5 text-xs text-slate-600">
@@ -695,15 +695,15 @@ export const JuryTab: React.FC<Props> = ({
                       onClick={() => onMaxDefensesPerRoomSlotChange(opt.val)}
                       className={`rounded-[6px] border p-4 text-left transition-all ${
                         selected
-                          ? 'border-[#2C4B7C] bg-[#2C4B7C] text-white shadow-sm'
-                          : 'border-[#D8DEE6] bg-white text-[#223247] hover:border-[#2C4B7C]/50'
+                          ? 'border-[#2C4B7C] bg-[#3D4D6B] text-white shadow-sm'
+                          : 'border-[#D8DEE6] bg-white text-[#1E2D44] hover:border-[#2C4B7C]/50'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-sm font-bold">{opt.title}</span>
                         <span
                           className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                            selected ? 'bg-white/20 text-white' : 'bg-[#EFF6FF] text-[#2C4B7C]'
+                            selected ? 'bg-white/20 text-white' : 'bg-[#EBF6FC] text-[#21385C]'
                           }`}
                         >
                           {opt.sub}
@@ -720,7 +720,7 @@ export const JuryTab: React.FC<Props> = ({
 
             {/* Block 2: Evaluators & Solver Rules */}
             <div className="space-y-3 rounded-[6px] border border-[#D8DEE6] bg-[#F8FAFC] p-4">
-              <div className="text-xs font-bold uppercase tracking-wide text-[#2C4B7C]">
+              <div className="text-xs font-bold uppercase tracking-wide text-[#21385C]">
                 2. Composition des commissions &amp; paramètres du solveur
               </div>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -752,12 +752,12 @@ export const JuryTab: React.FC<Props> = ({
                   />
                 </div>
                 <div className="flex items-end pb-2">
-                  <label className="flex items-center gap-2 text-xs font-semibold text-[#2C4B7C] cursor-pointer">
+                  <label className="flex items-center gap-2 text-xs font-semibold text-[#21385C] cursor-pointer">
                     <input
                       type="checkbox"
                       checked={excludeSup}
                       onChange={(e) => onExcludeSupChange(e.target.checked)}
-                      className="h-4 w-4 accent-[#0D6EFD]"
+                      className="h-4 w-4 accent-[#3D4D6B]"
                     />
                     Exclure l&apos;encadrant du jury
                   </label>
@@ -810,7 +810,7 @@ export const JuryTab: React.FC<Props> = ({
           >
             <div className="space-y-3">
               {showAddRoomForm && (
-                <form onSubmit={onAddRoom} className="space-y-2 rounded-[5px] border border-[#B6D4FE] bg-[#F8FAFC] p-3">
+                <form onSubmit={onAddRoom} className="space-y-2 rounded-[5px] border border-[#BFE4F7] bg-[#F8FAFC] p-3">
                   <input
                     required value={newRoomName}
                     onChange={(e) => onNewRoomNameChange(e.target.value)}
@@ -835,7 +835,7 @@ export const JuryTab: React.FC<Props> = ({
                 {rooms.map((r) => (
                   <div key={r.id} className="flex items-center justify-between gap-2 rounded border border-slate-200 px-3 py-2.5 text-xs">
                     <div className="min-w-0">
-                      <div className="font-semibold text-[#2C4B7C] truncate">{r.name}</div>
+                      <div className="font-semibold text-[#21385C] truncate">{r.name}</div>
                       <div className="text-[11px] text-slate-500">{r.location} · {r.capacity} places</div>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
@@ -886,8 +886,8 @@ export const JuryTab: React.FC<Props> = ({
           >
             <div className="space-y-3">
               {slotFormMode === 'single' && (
-                <form onSubmit={onAddSlot} className="space-y-2 rounded-[5px] border border-[#B6D4FE] bg-[#F8FAFC] p-3">
-                  <div className="text-[11px] font-bold text-[#2C4B7C]">Ajouter un créneau individuel</div>
+                <form onSubmit={onAddSlot} className="space-y-2 rounded-[5px] border border-[#BFE4F7] bg-[#F8FAFC] p-3">
+                  <div className="text-[11px] font-bold text-[#21385C]">Ajouter un créneau individuel</div>
                   <input type="date" required value={newSlotDate}
                     onChange={(e) => onNewSlotDateChange(e.target.value)} className="input-field bg-white text-xs" />
                   <div className="grid grid-cols-2 gap-2">
@@ -906,8 +906,8 @@ export const JuryTab: React.FC<Props> = ({
               )}
 
               {slotFormMode === 'batch' && (
-                <form onSubmit={onBatchGenerateSlots} className="space-y-2 rounded-[5px] border border-[#B6D4FE] bg-[#F8FAFC] p-3">
-                  <div className="text-[11px] font-bold text-[#2C4B7C]">Génération rapide de créneaux en lot</div>
+                <form onSubmit={onBatchGenerateSlots} className="space-y-2 rounded-[5px] border border-[#BFE4F7] bg-[#F8FAFC] p-3">
+                  <div className="text-[11px] font-bold text-[#21385C]">Génération rapide de créneaux en lot</div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <input type="date" required aria-label="Date début lot" value={batchStartDate}
                       onChange={(e) => onBatchStartDateChange(e.target.value)} className="input-field bg-white text-xs" />
@@ -939,7 +939,7 @@ export const JuryTab: React.FC<Props> = ({
                 {slots.map((s) => (
                   <div key={s.id} className="flex items-start justify-between gap-2 rounded border border-slate-200 px-3 py-2 text-xs">
                     <div className="min-w-0">
-                      <div className="font-semibold text-[#2C4B7C]">{s.date} · {s.start_time}–{s.end_time}</div>
+                      <div className="font-semibold text-[#21385C]">{s.date} · {s.start_time}–{s.end_time}</div>
                       <div className="text-[11px] text-slate-500 truncate">{s.label}</div>
                     </div>
                     <button
@@ -988,7 +988,7 @@ export const JuryTab: React.FC<Props> = ({
               >
                 <div className="space-y-3">
                   {showAddConflictForm && (
-                    <form onSubmit={onAddConflict} className="space-y-2 rounded-[5px] border border-[#B6D4FE] bg-[#F8FAFC] p-3">
+                    <form onSubmit={onAddConflict} className="space-y-2 rounded-[5px] border border-[#BFE4F7] bg-[#F8FAFC] p-3">
                       <select value={conflictProjId}
                         onChange={(e) => onConflictProjIdChange(Number(e.target.value))}
                         className="input-field bg-white text-xs">
@@ -1026,7 +1026,7 @@ export const JuryTab: React.FC<Props> = ({
                           className="flex items-start justify-between gap-2 rounded border border-red-200 bg-red-50/40 px-3 py-2 text-xs"
                         >
                           <div className="min-w-0">
-                            <div className="font-semibold text-[#2C4B7C] truncate">{c.professor_name}</div>
+                            <div className="font-semibold text-[#21385C] truncate">{c.professor_name}</div>
                             <div className="text-[11px] text-slate-600 truncate">{c.project_title}</div>
                             <div className="text-[11px] text-red-800">{c.reason}</div>
                           </div>
@@ -1095,7 +1095,7 @@ export const JuryTab: React.FC<Props> = ({
                     className="rounded-[6px] border border-[#D8DEE6] bg-white p-3 text-xs space-y-1.5"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono font-bold text-[#2C4B7C]">Job #{j.id} · {j.job_type}</span>
+                      <span className="font-mono font-bold text-[#21385C]">Job #{j.id} · {j.job_type}</span>
                       <Badge variant={statusBadgeVariant(j.status)}>{j.status}</Badge>
                     </div>
                     <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-600">

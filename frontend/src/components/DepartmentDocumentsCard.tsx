@@ -75,7 +75,7 @@ export const DepartmentDocumentsCard: React.FC<{ defaultExpanded?: boolean }> = 
         <button
           type="button"
           onClick={() => setExpanded((v) => !v)}
-          className="inline-flex items-center gap-1 rounded-[5px] border border-[#D8DEE6] bg-[#F8FAFC] px-2.5 py-1 text-xs font-semibold text-[#2C4B7C] hover:bg-slate-100 transition-colors"
+          className="inline-flex items-center gap-1 rounded-[5px] border border-[#D8DEE6] bg-[#F8FAFC] px-2.5 py-1 text-xs font-semibold text-[#21385C] hover:bg-slate-100 transition-colors"
         >
           {expanded ? (
             <>
@@ -104,7 +104,7 @@ export const DepartmentDocumentsCard: React.FC<{ defaultExpanded?: boolean }> = 
               <FileText className="mt-0.5 h-4 w-4 shrink-0 text-[#0D6EFD]" />
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="font-semibold text-[#2C4B7C]">{doc.title}</span>
+                  <span className="font-semibold text-[#21385C]">{doc.title}</span>
                   <span className="text-[11px] text-slate-500">
                     · {doc.category_label} · v{doc.version_number} ({doc.academic_year})
                   </span>

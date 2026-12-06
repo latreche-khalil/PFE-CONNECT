@@ -43,25 +43,25 @@ export const ProfessorJuriesTab: React.FC<ProfessorJuriesTabProps> = ({
           {juryAssignments.map((ja) => (
             <div
               key={ja.assignment_id}
-              className="rounded-[6px] border border-[#D8DEE6] bg-white p-3.5 text-xs space-y-2.5"
+              className="univ-card-hover rounded-[6px] border border-[#CFD9E6] bg-white p-3.5 text-xs space-y-2.5"
             >
               <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
                 <div>
-                  <span className="font-bold text-[#223247]">{ja.date}</span>
+                  <span className="font-bold text-[#1E2D44]">{ja.date}</span>
                   <span className="ml-1.5 font-mono text-[11px] text-slate-500">
                     {ja.start_time}–{ja.end_time}
                   </span>
                 </div>
-                <span className="font-semibold text-[#2C4B7C]">{ja.room_name}</span>
+                <span className="font-semibold text-[#21385C]">{ja.room_name}</span>
               </div>
 
               <div>
-                <div className="font-semibold text-[#223247] leading-snug">{ja.project_title}</div>
+                <div className="font-semibold text-[#1E2D44] leading-snug">{ja.project_title}</div>
                 <div className="mt-1 text-[11px] text-slate-600">
                   Étudiant : <strong>{ja.student_name}</strong> · Encadrant : {ja.supervisor_name}
                 </div>
                 <div className="mt-0.5 text-[11px] text-slate-500">
-                  Rôle : <strong className="text-[#2C4B7C]">{t.juryRole[ja.jury_role] || ja.jury_role}</strong>
+                  Rôle : <strong className="text-[#21385C]">{t.juryRole[ja.jury_role] || ja.jury_role}</strong>
                   {ja.academic_level ? ` · ${ja.academic_level}` : ''}
                 </div>
               </div>
@@ -70,7 +70,7 @@ export const ProfessorJuriesTab: React.FC<ProfessorJuriesTabProps> = ({
                 <span className="text-[11px] text-slate-500">Ma note</span>
                 {ja.my_evaluation ? (
                   <div className="text-right">
-                    <span className="text-sm font-extrabold text-[#0D6EFD]">
+                    <span className="text-sm font-extrabold text-[#1E75AD]">
                       {ja.my_evaluation.weighted_score.toFixed(2)} / 20
                     </span>
                     {ja.defense_result && (
@@ -131,25 +131,25 @@ export const ProfessorJuriesTab: React.FC<ProfessorJuriesTabProps> = ({
                   className={idx % 2 === 0 ? 'bg-white hover:bg-[#F8FAFC]' : 'bg-[#F8FAFC]/60 hover:bg-[#F1F5F9]/70'}
                 >
                   <td className="p-3 whitespace-nowrap">
-                    <div className="font-bold text-[#223247]">{ja.date}</div>
+                    <div className="font-bold text-[#1E2D44]">{ja.date}</div>
                     <div className="text-[11px] text-slate-600">
                       {ja.start_time}–{ja.end_time} · {ja.room_name}
                     </div>
                   </td>
                   <td className="p-3">
-                    <div className="font-semibold text-[#2C4B7C]">{ja.project_title}</div>
+                    <div className="font-semibold text-[#21385C]">{ja.project_title}</div>
                     <div className="text-[11px] text-slate-600">
                       Étudiant : {ja.student_name} · Encadrant : {ja.supervisor_name}
                       {ja.academic_level ? ` · ${ja.academic_level}` : ''}
                     </div>
                   </td>
-                  <td className="p-3 font-medium text-[#223247] whitespace-nowrap">
+                  <td className="p-3 font-medium text-[#1E2D44] whitespace-nowrap">
                     {t.juryRole[ja.jury_role] || ja.jury_role}
                   </td>
                   <td className="p-3">
                     {ja.my_evaluation ? (
                       <div>
-                        <span className="text-sm font-extrabold text-[#0D6EFD]">
+                        <span className="text-sm font-extrabold text-[#1E75AD]">
                           {ja.my_evaluation.weighted_score.toFixed(2)} / 20
                         </span>
                         {ja.defense_result && (

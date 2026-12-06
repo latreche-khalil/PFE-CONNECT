@@ -46,12 +46,12 @@ export const ProfileTab: React.FC<Props> = ({
           <form onSubmit={onSaveProfile} className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <label className="label-field">Nom complet *</label>
+                <label className="label-field">Nom complet <span className="text-red-600">*</span></label>
                 <input required minLength={3} value={editFullName}
                   onChange={(e) => onFullNameChange(e.target.value)} className="input-field" />
               </div>
               <div>
-                <label className="label-field">Parcours / Spécialité LMD *</label>
+                <label className="label-field">Parcours / Spécialité LMD <span className="text-red-600">*</span></label>
                 <select value={editSpec} disabled={Boolean(teamState?.in_team)}
                   onChange={(e) => onSpecChange(e.target.value)}
                   className="input-field disabled:bg-slate-100 disabled:text-slate-500">
@@ -117,8 +117,8 @@ export const ProfileTab: React.FC<Props> = ({
         <Card title="Carte Étudiant Universitaire">
           <div className="space-y-3 text-xs">
             <div className="rounded border border-[#D8DEE6] bg-[#F8FAFC] p-3">
-              <div className="text-[11px] uppercase font-bold text-[#374A67]">Identité</div>
-              <div className="mt-1 text-sm font-bold text-[#2C4B7C]">
+              <div className="text-[11px] uppercase font-bold text-[#3D4D6B]">Identité</div>
+              <div className="mt-1 text-sm font-bold text-[#21385C]">
                 {(studentProfile?.full_name || user?.full_name || '').replace(' [Fictif]', '')}
               </div>
               <div className="mt-0.5 font-mono text-[11px] text-slate-600">
@@ -128,16 +128,16 @@ export const ProfileTab: React.FC<Props> = ({
             <div className="grid grid-cols-2 gap-2">
               <div className="rounded border border-[#D8DEE6] bg-white p-2.5">
                 <div className="text-[10px] uppercase text-slate-500">Matricule</div>
-                <div className="mt-0.5 font-mono font-bold text-[#223247]">{studentProfile?.student_number || '—'}</div>
+                <div className="mt-0.5 font-mono font-bold text-[#1E2D44]">{studentProfile?.student_number || '—'}</div>
               </div>
               <div className="rounded border border-[#D8DEE6] bg-white p-2.5">
                 <div className="text-[10px] uppercase text-slate-500">Année</div>
-                <div className="mt-0.5 font-semibold text-[#223247]">{studentProfile?.academic_year || '—'}</div>
+                <div className="mt-0.5 font-semibold text-[#1E2D44]">{studentProfile?.academic_year || '—'}</div>
               </div>
             </div>
             <div className="rounded border border-[#D8DEE6] bg-white p-2.5">
               <div className="text-[10px] uppercase text-slate-500">Département</div>
-              <div className="mt-0.5 font-semibold text-[#223247]">
+              <div className="mt-0.5 font-semibold text-[#1E2D44]">
                 {studentProfile?.department_name || "Département d'Informatique"}
               </div>
             </div>

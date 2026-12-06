@@ -48,11 +48,11 @@ export const ProfessorSupervisedTab: React.FC<ProfessorSupervisedTabProps> = ({
     ) : (
       <div className="space-y-4">
         {supervised.map((p) => (
-          <div key={p.id} className="rounded-[4px] border border-[#D8DEE6] bg-[#F8FAFC] p-4">
+          <div key={p.id} className="univ-card-hover rounded-[6px] border border-[#CFD9E6] bg-[#F8FAFC] p-4 hover:bg-white">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0 flex-1 space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h4 className="text-sm font-bold text-[#2C4B7C] leading-snug">{p.title}</h4>
+                  <h4 className="text-sm font-bold text-[#21385C] leading-snug">{p.title}</h4>
                   <Badge variant={statusBadgeVariant(p.status)}>
                     {t.projectStatus[p.status] || p.status}
                   </Badge>
@@ -65,7 +65,7 @@ export const ProfessorSupervisedTab: React.FC<ProfessorSupervisedTabProps> = ({
                 </div>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-600">
                   <span>
-                    Avancement : <strong className="text-[#223247]">{p.overall_progress_pct ?? 0}%</strong>
+                    Avancement : <strong className="text-[#1E2D44]">{p.overall_progress_pct ?? 0}%</strong>
                     <span className="text-slate-400"> (attendu {p.expected_progress_pct ?? 0}%)</span>
                   </span>
                   {p.schedule_pace === 'BEHIND' && (
@@ -116,16 +116,16 @@ export const ProfessorSupervisedTab: React.FC<ProfessorSupervisedTabProps> = ({
                   >
                     <span className="flex items-center gap-2">
                       {isExpanded ? (
-                        <ChevronDown className="h-4 w-4 text-[#0D6EFD]" />
+                        <ChevronDown className="h-4 w-4 text-[#1E75AD]" />
                       ) : (
-                        <ChevronRight className="h-4 w-4 text-[#0D6EFD]" />
+                        <ChevronRight className="h-4 w-4 text-[#1E75AD]" />
                       )}
                       Suivi des étapes du mémoire
                       <span className="font-normal text-slate-500">
                         ({approvedCount}/{p.milestones.length} validées)
                       </span>
                     </span>
-                    <span className="text-[11px] font-semibold text-[#0D6EFD]">
+                    <span className="text-[11px] font-semibold text-[#1E75AD]">
                       {isExpanded ? 'Masquer les détails' : 'Afficher les détails'}
                     </span>
                   </button>
@@ -149,7 +149,7 @@ export const ProfessorSupervisedTab: React.FC<ProfessorSupervisedTabProps> = ({
                             }`}
                           >
                             <div className="flex items-start justify-between gap-2">
-                              <span className="font-bold text-[#223247] leading-snug">{m.title}</span>
+                              <span className="font-bold text-[#1E2D44] leading-snug">{m.title}</span>
                               <div className="flex items-center gap-1 shrink-0">
                                 <span
                                   className={`font-bold mr-1 ${
@@ -167,7 +167,7 @@ export const ProfessorSupervisedTab: React.FC<ProfessorSupervisedTabProps> = ({
                                   disabled={mIdx === 0 || busyReorderId !== null}
                                   onClick={() => onMoveMilestone(p.id, p.milestones, mIdx, -1)}
                                   title="Avancer cette étape"
-                                  className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-[#2C4B7C] disabled:opacity-30"
+                                  className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-[#21385C] disabled:opacity-30"
                                 >
                                   <ArrowUp className="h-3.5 w-3.5" />
                                 </button>
@@ -176,7 +176,7 @@ export const ProfessorSupervisedTab: React.FC<ProfessorSupervisedTabProps> = ({
                                   disabled={mIdx === p.milestones.length - 1 || busyReorderId !== null}
                                   onClick={() => onMoveMilestone(p.id, p.milestones, mIdx, 1)}
                                   title="Reculer cette étape"
-                                  className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-[#2C4B7C] disabled:opacity-30"
+                                  className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-[#21385C] disabled:opacity-30"
                                 >
                                   <ArrowDown className="h-3.5 w-3.5" />
                                 </button>
@@ -184,7 +184,7 @@ export const ProfessorSupervisedTab: React.FC<ProfessorSupervisedTabProps> = ({
                                   type="button"
                                   onClick={() => onOpenStageModal(p.id, m)}
                                   title="Modifier le titre / la date"
-                                  className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-[#0D6EFD]"
+                                  className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-[#1E75AD]"
                                 >
                                   <Pencil className="h-3.5 w-3.5" />
                                 </button>
@@ -237,7 +237,7 @@ export const ProfessorSupervisedTab: React.FC<ProfessorSupervisedTabProps> = ({
                                   href={m.deliverable_link}
                                   target="_blank"
                                   rel="noreferrer"
-                                  className="text-[#0D6EFD] underline"
+                                  className="text-[#1E75AD] underline"
                                 >
                                   {m.deliverable_link}
                                 </a>

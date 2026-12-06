@@ -29,25 +29,26 @@ export const ProfessorOverviewTab: React.FC<ProfessorOverviewTabProps> = ({
   onOpenDecision,
 }) => (
   <div className="space-y-5">
-    <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+    {/* 4 Clean Clickable KPI Cards */}
+    <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
       <button
         type="button"
         onClick={() => onSelectTab('supervised')}
-        className="univ-card-hover rounded-[6px] border border-[#D8DEE6] border-t-[3px] border-t-[#374A67] bg-white p-3.5 sm:p-4 text-left shadow-[0_1px_3px_rgba(34,50,71,0.04)] cursor-pointer"
+        className="univ-card-hover rounded-[6px] border border-[#CFD9E6] border-t-[3px] border-t-[#3D4D6B] bg-white p-4 text-left cursor-pointer"
       >
-        <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+        <div className="text-[11px] font-bold uppercase tracking-wide text-[#2E415B]">
           Charge d&apos;encadrement
         </div>
-        <div className="mt-1.5 text-xl sm:text-2xl font-bold text-[#2C4B7C]">
+        <div className="font-heading mt-1.5 text-xl sm:text-2xl font-bold text-[#21385C]">
           {profile.current_supervision_count} / {profile.maximum_supervision_capacity}
         </div>
         <div className="mt-2 h-1.5 w-full rounded bg-slate-200">
           <div
-            className={`h-full rounded ${capPct >= 100 ? 'bg-red-600' : 'bg-[#0D6EFD]'}`}
+            className={`h-full rounded ${capPct >= 100 ? 'bg-red-600' : 'bg-[#34A4DF]'}`}
             style={{ width: `${Math.min(100, capPct)}%` }}
           />
         </div>
-        <div className="mt-1 text-[11px] text-slate-500">
+        <div className="mt-1 text-[11px] font-medium text-[#2E415B]">
           {profile.remaining_capacity} place(s) restante(s)
         </div>
       </button>
@@ -55,37 +56,39 @@ export const ProfessorOverviewTab: React.FC<ProfessorOverviewTabProps> = ({
       <button
         type="button"
         onClick={() => onSelectTab('requests')}
-        className="univ-card-hover rounded-[6px] border border-[#D8DEE6] border-t-[3px] border-t-amber-500 bg-white p-3.5 sm:p-4 text-left shadow-[0_1px_3px_rgba(34,50,71,0.04)] cursor-pointer"
+        className="univ-card-hover rounded-[6px] border border-[#CFD9E6] border-t-[3px] border-t-amber-500 bg-white p-4 text-left cursor-pointer"
       >
-        <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+        <div className="text-[11px] font-bold uppercase tracking-wide text-[#2E415B]">
           Demandes en attente
         </div>
-        <div className="mt-1.5 text-xl sm:text-2xl font-bold text-amber-700">{pendingRequests.length}</div>
-        <div className="mt-1 text-[11px] text-slate-500">À examiner</div>
+        <div className="font-heading mt-1.5 text-xl sm:text-2xl font-bold text-amber-700">
+          {pendingRequests.length}
+        </div>
+        <div className="mt-1 text-[11px] font-medium text-[#2E415B]">À examiner →</div>
       </button>
 
       <button
         type="button"
         onClick={() => onSelectTab(topicSelectionClosed ? 'juries' : 'topics')}
-        className="univ-card-hover rounded-[6px] border border-[#D8DEE6] border-t-[3px] border-t-[#0D6EFD] bg-white p-3.5 sm:p-4 text-left shadow-[0_1px_3px_rgba(34,50,71,0.04)] cursor-pointer"
+        className="univ-card-hover rounded-[6px] border border-[#CFD9E6] border-t-[3px] border-t-[#34A4DF] bg-white p-4 text-left cursor-pointer"
       >
-        <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+        <div className="text-[11px] font-bold uppercase tracking-wide text-[#2E415B]">
           {topicSelectionClosed ? 'Soutenances / Jurys' : 'Sujets publiés'}
         </div>
-        <div className="mt-1.5 text-xl sm:text-2xl font-bold text-[#2C4B7C]">
+        <div className="font-heading mt-1.5 text-xl sm:text-2xl font-bold text-[#21385C]">
           {topicSelectionClosed ? juryAssignmentsCount : topicsCount}
         </div>
-        <div className="mt-1 text-[11px] text-slate-500">
-          {topicSelectionClosed ? 'Jurys assignés à évaluer' : 'Dans le catalogue PFE'}
+        <div className="mt-1 text-[11px] font-medium text-[#2E415B]">
+          {topicSelectionClosed ? 'Jurys assignés →' : 'Dans le catalogue →'}
         </div>
       </button>
 
       <button
         type="button"
         onClick={() => onSelectTab('profile')}
-        className="univ-card-hover rounded-[6px] border border-[#D8DEE6] border-t-[3px] border-t-emerald-600 bg-white p-3.5 sm:p-4 text-left shadow-[0_1px_3px_rgba(34,50,71,0.04)] cursor-pointer"
+        className="univ-card-hover rounded-[6px] border border-[#CFD9E6] border-t-[3px] border-t-emerald-600 bg-white p-4 text-left cursor-pointer"
       >
-        <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+        <div className="text-[11px] font-bold uppercase tracking-wide text-[#2E415B]">
           Éligibilité Jurys
         </div>
         <div className="mt-1.5">
@@ -93,7 +96,7 @@ export const ProfessorOverviewTab: React.FC<ProfessorOverviewTabProps> = ({
             {profile.is_jury_eligible ? 'Éligible' : 'Non éligible'}
           </Badge>
         </div>
-        <div className="mt-2 text-[11px] text-slate-500">
+        <div className="mt-2 text-[11px] font-medium text-[#2E415B]">
           Max jury : {profile.maximum_jury_capacity} · Dispos →
         </div>
       </button>
@@ -101,28 +104,28 @@ export const ProfessorOverviewTab: React.FC<ProfessorOverviewTabProps> = ({
 
     {pendingRequests.length > 0 && (
       <Card
-        title={`Demandes d'encadrement en attente (${pendingRequests.length})`}
+        title={`Demandes en attente (${pendingRequests.length})`}
         actions={
           <Button size="sm" variant="secondary" onClick={() => onSelectTab('requests')}>
             Tout voir
           </Button>
         }
       >
-        <div className="space-y-3">
+        <div className="space-y-2.5">
           {pendingRequests.slice(0, 3).map((r) => (
             <div
               key={r.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded border border-slate-200 bg-[#F8FAFC] p-3.5"
+              className="univ-card-hover flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-[#CFD9E6] bg-[#F8FAFC] p-3.5 hover:bg-white"
             >
               <div>
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-bold text-[#2C4B7C]">{r.project_title}</span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-heading text-sm font-bold text-[#21385C]">{r.project_title}</span>
                   {r.compatibility_score !== null && (
-                    <Badge variant="teal">Compatibilité {r.compatibility_score.toFixed(0)}%</Badge>
+                    <Badge variant="teal">Match {r.compatibility_score.toFixed(0)}%</Badge>
                   )}
                 </div>
-                <div className="mt-0.5 text-xs text-slate-600">
-                  Étudiant : <strong>{r.student_name}</strong> ({r.student_number}) · {r.project_domain}
+                <div className="mt-0.5 text-xs font-medium text-[#2E415B]">
+                  Étudiant : <strong className="text-[#1E2D44]">{r.student_name}</strong> ({r.student_number}) · {r.project_domain}
                 </div>
               </div>
               <div className="flex gap-2">
@@ -145,7 +148,10 @@ export const ProfessorOverviewTab: React.FC<ProfessorOverviewTabProps> = ({
       </Card>
     )}
 
-    <CampaignCalendarCard calendar={pfeCalendar} />
-    <DepartmentDocumentsCard />
+    {/* Side-by-Side Compact Calendar & Official Documents */}
+    <div className="grid gap-4 lg:grid-cols-2 items-start">
+      <CampaignCalendarCard calendar={pfeCalendar} />
+      <DepartmentDocumentsCard />
+    </div>
   </div>
 );

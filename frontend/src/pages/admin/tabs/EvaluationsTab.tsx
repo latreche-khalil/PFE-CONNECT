@@ -107,8 +107,8 @@ export const EvaluationsTab: React.FC<Props> = ({
                 onClick={() => setActiveSection(tab.id)}
                 className={`admin-subtab-btn ${
                   isActive
-                    ? 'bg-[#2C4B7C] text-white shadow-sm'
-                    : 'bg-[#F1F5F9] text-[#374A67] hover:bg-[#E2E8F0]'
+                    ? 'bg-[#3D4D6B] text-white shadow-sm'
+                    : 'bg-[#F1F5F9] text-[#3D4D6B] hover:bg-[#E2E8F0]'
                 }`}
               >
                 <span className="inline-flex items-center gap-2 min-w-0">
@@ -117,7 +117,7 @@ export const EvaluationsTab: React.FC<Props> = ({
                 </span>
                 <span
                   className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                    isActive ? 'bg-white/20 text-white' : 'bg-white text-[#2C4B7C]'
+                    isActive ? 'bg-white/20 text-white' : 'bg-white text-[#21385C]'
                   }`}
                 >
                   {tab.badge}
@@ -190,12 +190,12 @@ export const EvaluationsTab: React.FC<Props> = ({
                   {filteredEvaluations.map((ev) => (
                     <div
                       key={ev.project_id}
-                      className="rounded-[6px] border border-[#D8DEE6] bg-white p-3.5 text-xs space-y-2.5"
+                      className="univ-card-hover rounded-[6px] border border-[#CFD9E6] bg-white p-3.5 text-xs space-y-2.5"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="font-semibold text-[#2C4B7C] leading-snug">{ev.project_title}</span>
+                            <span className="font-semibold text-[#21385C] leading-snug">{ev.project_title}</span>
                             {ev.academic_level && (
                               <Badge variant={ev.academic_level === 'L3' ? 'amber' : 'navy'}>
                                 {ev.academic_level}
@@ -241,7 +241,7 @@ export const EvaluationsTab: React.FC<Props> = ({
                           <span className="text-slate-400 block">Moyenne &amp; Mention</span>
                           {ev.final_score !== null ? (
                             <div className="mt-0.5 space-y-1">
-                              <div className="text-sm font-extrabold text-[#0D6EFD]">
+                              <div className="text-sm font-extrabold text-[#1E75AD]">
                                 {ev.final_score.toFixed(2)} / 20
                               </div>
                               <Badge variant="navy">{ev.mention}</Badge>
@@ -286,7 +286,7 @@ export const EvaluationsTab: React.FC<Props> = ({
                         <tr key={ev.project_id} className={idx % 2 === 0 ? 'bg-[#EFEFEF]' : 'bg-white'}>
                           <td className="p-3">
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="font-semibold text-[#2C4B7C]">{ev.project_title}</span>
+                              <span className="font-semibold text-[#21385C]">{ev.project_title}</span>
                               {ev.academic_level && (
                                 <Badge variant={ev.academic_level === 'L3' ? 'amber' : 'navy'}>
                                   {ev.academic_level}
@@ -312,7 +312,7 @@ export const EvaluationsTab: React.FC<Props> = ({
                           <td className="p-3">
                             {ev.final_score !== null ? (
                               <div>
-                                <span className="text-sm font-extrabold text-[#0D6EFD]">
+                                <span className="text-sm font-extrabold text-[#1E75AD]">
                                   {ev.final_score.toFixed(2)} / 20
                                 </span>
                                 <div><Badge variant="navy">{ev.mention}</Badge></div>
@@ -377,7 +377,7 @@ export const EvaluationsTab: React.FC<Props> = ({
                   type="button"
                   onClick={() => onSwitchRubricLevel(lvl)}
                   className={`rounded px-2.5 py-1 font-semibold transition-colors ${
-                    rubricLevel === lvl ? 'bg-[#374A67] text-white' : 'text-[#374A67] hover:bg-white'
+                    rubricLevel === lvl ? 'bg-[#3D4D6B] text-white' : 'text-[#3D4D6B] hover:bg-white'
                   }`}
                 >
                   {lvl === 'L3' ? 'Licence 3' : 'Master 2'}
@@ -402,13 +402,13 @@ export const EvaluationsTab: React.FC<Props> = ({
                       }}
                       className="input-field font-bold bg-white"
                     />
-                    <span className="text-xs font-bold text-[#374A67]">%</span>
+                    <span className="text-xs font-bold text-[#3D4D6B]">%</span>
                   </div>
                 </div>
               ))}
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
-              <span className="text-xs font-semibold text-[#374A67]">
+              <span className="text-xs font-semibold text-[#3D4D6B]">
                 Somme actuelle :{' '}
                 <strong className={totalWeight === 100 ? 'text-emerald-700' : 'text-red-600'}>
                   {totalWeight}%
@@ -454,7 +454,7 @@ export const EvaluationsTab: React.FC<Props> = ({
                         {new Date(log.created_at).toLocaleString('fr-FR')}
                       </span>
                     </div>
-                    <div className="font-semibold text-[#2C4B7C]">
+                    <div className="font-semibold text-[#21385C]">
                       {cleanDisplayName(log.user_name)}{' '}
                       <span className="text-[10px] font-normal text-slate-500">({log.user_role})</span>
                     </div>
@@ -484,7 +484,7 @@ export const EvaluationsTab: React.FC<Props> = ({
                         <td className="p-2.5 whitespace-nowrap font-mono text-[11px] text-slate-600">
                           {new Date(log.created_at).toLocaleString('fr-FR')}
                         </td>
-                        <td className="p-2.5 font-semibold text-[#2C4B7C]">
+                        <td className="p-2.5 font-semibold text-[#21385C]">
                           {cleanDisplayName(log.user_name)}
                           <span className="ml-1.5 text-[10px] font-normal text-slate-500">({log.user_role})</span>
                         </td>

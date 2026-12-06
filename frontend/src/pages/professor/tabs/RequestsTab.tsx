@@ -44,8 +44,8 @@ export const ProfessorRequestsTab: React.FC<ProfessorRequestsTabProps> = ({
               onClick={() => onChangeFilter(f.id)}
               className={`rounded-[5px] px-2.5 py-1 text-xs font-semibold transition-colors ${
                 reqStatusFilter === f.id
-                  ? 'bg-[#2C4B7C] text-white'
-                  : 'bg-[#F1F5F9] text-[#374A67] hover:bg-[#E2E8F0]'
+                  ? 'bg-[#3D4D6B] text-white'
+                  : 'bg-[#F1F5F9] text-[#21385C] hover:bg-[#E2E8F0]'
               }`}
             >
               {f.label}
@@ -68,11 +68,11 @@ export const ProfessorRequestsTab: React.FC<ProfessorRequestsTabProps> = ({
     ) : (
       <div className="space-y-4">
         {filteredRequests.map((r) => (
-          <div key={r.id} className="rounded border border-slate-200 bg-[#F8FAFC] p-4">
+          <div key={r.id} className="univ-card-hover rounded-[6px] border border-[#CFD9E6] bg-[#F8FAFC] p-4 hover:bg-white">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <h4 className="text-base font-bold text-[#2C4B7C]">{r.project_title}</h4>
+                  <h4 className="text-base font-bold text-[#21385C]">{r.project_title}</h4>
                   <Badge variant={statusBadgeVariant(r.status)}>
                     {t.requestStatus[r.status] || r.status}
                   </Badge>

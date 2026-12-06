@@ -138,7 +138,7 @@ export const ProfessorTopicsTab: React.FC<ProfessorTopicsTabProps> = ({
         <form onSubmit={onCreateTopic} className="space-y-3.5">
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="sm:col-span-2">
-              <label className="label-field">Titre du sujet *</label>
+              <label className="label-field">Titre du sujet <span className="text-red-600">*</span></label>
               <input
                 required
                 minLength={5}
@@ -160,7 +160,7 @@ export const ProfessorTopicsTab: React.FC<ProfessorTopicsTabProps> = ({
             </div>
           </div>
           <div>
-            <label className="label-field">Description *</label>
+            <label className="label-field">Description <span className="text-red-600">*</span></label>
             <textarea
               required
               minLength={15}
@@ -173,7 +173,7 @@ export const ProfessorTopicsTab: React.FC<ProfessorTopicsTabProps> = ({
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="label-field">Domaine principal *</label>
+              <label className="label-field">Domaine principal <span className="text-red-600">*</span></label>
               <input
                 required
                 value={topicDomain}
@@ -258,7 +258,7 @@ export const ProfessorTopicsTab: React.FC<ProfessorTopicsTabProps> = ({
           <button
             type="button"
             onClick={onToggleAdvancedFields}
-            className="flex items-center gap-1.5 text-xs font-semibold text-[#0D6EFD] hover:underline"
+            className="flex items-center gap-1.5 text-xs font-semibold text-[#1E75AD] hover:underline"
           >
             {showAdvancedTopicFields ? (
               <ChevronDown className="h-3.5 w-3.5" />
@@ -418,7 +418,7 @@ export const ProfessorTopicsTab: React.FC<ProfessorTopicsTabProps> = ({
                   <div className="min-w-0 flex-1">
                     <div className="mb-1 flex flex-wrap items-center gap-2">
                       {tp.code && (
-                        <span className="inline-block rounded bg-[#EFF6FF] border border-[#B6D4FE] px-2 py-0.5 font-mono text-[11px] font-bold text-[#2C4B7C]">
+                        <span className="inline-block rounded bg-[#EBF6FC] border border-[#B6D4FE] px-2 py-0.5 font-mono text-[11px] font-bold text-[#21385C]">
                           {tp.code}
                         </span>
                       )}
@@ -442,7 +442,7 @@ export const ProfessorTopicsTab: React.FC<ProfessorTopicsTabProps> = ({
                         {teamLabel ? ` · Équipe : ${teamLabel}` : ''}
                       </span>
                     </div>
-                    <h4 className="text-sm font-bold text-[#223247] leading-snug">{tp.title}</h4>
+                    <h4 className="text-sm font-bold text-[#1E2D44] leading-snug">{tp.title}</h4>
                   </div>
                   <div className="flex shrink-0 items-center gap-1.5">
                     <Button size="sm" variant="secondary" onClick={() => onOpenEditTopic(tp)}>

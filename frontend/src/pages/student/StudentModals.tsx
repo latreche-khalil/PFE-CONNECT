@@ -220,7 +220,7 @@ export const StudentModals: React.FC<StudentModalsProps> = ({
                 {teamLabel && <Badge variant="neutral">Équipe : {teamLabel}</Badge>}
                 {pills.map((pl, i) => <span key={i} className="univ-pill">{pl}</span>)}
               </div>
-              <h3 className="text-base font-bold text-[#2C4B7C]">{cleanTitle}</h3>
+              <h3 className="text-base font-bold text-[#21385C]">{cleanTitle}</h3>
               <div className="mt-1.5 text-slate-600">
                 Encadrant : <strong>{tp.professor_name}</strong> · Places libres :{' '}
                 <strong>{tp.professor_remaining_capacity}</strong> · Capacité sujet :{' '}
@@ -229,8 +229,8 @@ export const StudentModals: React.FC<StudentModalsProps> = ({
             </div>
 
             {showProblem && (
-              <div className="rounded border border-[#BFDBFE] bg-[#EFF6FF]/60 p-3.5">
-                <div className="font-bold text-[#2C4B7C] mb-1">Problématique scientifique</div>
+              <div className="rounded border border-[#BFDBFE] bg-[#EBF6FC]/60 p-3.5">
+                <div className="font-bold text-[#21385C] mb-1">Problématique scientifique</div>
                 <p className="text-[13px] leading-relaxed text-slate-700">{tp.problem_statement}</p>
               </div>
             )}
@@ -341,11 +341,11 @@ export const StudentModals: React.FC<StudentModalsProps> = ({
             <div className="rounded border border-[#D8DEE6] border-l-4 border-l-[#2BA6E0] bg-[#F8FAFC] p-4">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <div className="text-base font-bold text-[#2C4B7C]">{selectedProfProfile.full_name}</div>
+                  <div className="text-base font-bold text-[#21385C]">{selectedProfProfile.full_name}</div>
                   <div className="text-xs italic text-slate-600">
                     {selectedProfProfile.academic_grade} · {selectedProfProfile.department_name}
                   </div>
-                  <div className="mt-1 font-semibold text-[#223247]">{selectedProfProfile.academic_specialization}</div>
+                  <div className="mt-1 font-semibold text-[#1E2D44]">{selectedProfProfile.academic_specialization}</div>
                 </div>
                 <Badge
                   variant={
@@ -410,7 +410,7 @@ export const StudentModals: React.FC<StudentModalsProps> = ({
                     return (
                       <div key={tp.id} className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#D8DEE6] bg-[#F8FAFC] p-2.5">
                         <div className="min-w-0 flex-1">
-                          <div className="font-semibold text-[#2C4B7C]">{cleanTitle}</div>
+                          <div className="font-semibold text-[#21385C]">{cleanTitle}</div>
                           <div className="text-[11px] text-slate-500">
                             {tp.domain} · {tp.preferred_student_profile}
                           </div>
@@ -452,7 +452,7 @@ export const StudentModals: React.FC<StudentModalsProps> = ({
           {milestoneModalError && (
             <AlertBanner type="error" message={milestoneModalError} onDismiss={onDismissMilestoneError} />
           )}
-          <div className="rounded border border-[#B6D4FE] bg-[#EFF6FF] px-3.5 py-2.5 text-xs text-[#1E3A5F]">
+          <div className="rounded border border-[#BFE4F7] bg-[#EBF6FC] px-3.5 py-2.5 text-xs text-[#1E3A5F]">
             <strong>Avancement évalué par l&apos;encadrant : {editingMilestone.progress}%</strong>
             <div className="mt-0.5 text-[11px] text-slate-600">
               Seul l&apos;encadrant définit et ajuste le pourcentage d&apos;avancement de chaque étape du mémoire.
@@ -526,11 +526,11 @@ export const StudentModals: React.FC<StudentModalsProps> = ({
             </div>
           )}
           <div>
-            <label className="label-field">Titre révisé du projet *</label>
+            <label className="label-field">Titre révisé du projet <span className="text-red-600">*</span></label>
             <input value={resubmitTitle} onChange={(e) => onChangeResubmitTitle(e.target.value)} className="input-field" />
           </div>
           <div>
-            <label className="label-field">Description mise à jour *</label>
+            <label className="label-field">Description mise à jour <span className="text-red-600">*</span></label>
             <textarea rows={4} value={resubmitDesc} onChange={(e) => onChangeResubmitDesc(e.target.value)} className="input-field" />
           </div>
           <div>
@@ -561,7 +561,7 @@ export const StudentModals: React.FC<StudentModalsProps> = ({
             <AlertBanner type="error" message={applyTopicError} onDismiss={onDismissApplyTopicError} />
           )}
           <div className="rounded border border-slate-200 bg-[#F8FAFC] p-3 text-xs space-y-1">
-            <div className="font-bold text-[#2C4B7C]">{applyTopicTarget.title}</div>
+            <div className="font-bold text-[#21385C]">{applyTopicTarget.title}</div>
             <div className="text-slate-600">
               Encadrant : <strong>{applyTopicTarget.professor_name}</strong> · Places restantes :{' '}
               <strong>{applyTopicTarget.professor_remaining_capacity}</strong>
@@ -598,7 +598,7 @@ export const StudentModals: React.FC<StudentModalsProps> = ({
             <AlertBanner type="error" message={requestModalError} onDismiss={onDismissRequestModalError} />
           )}
           <div className="rounded border border-slate-200 bg-[#F8FAFC] p-3 text-xs">
-            <div className="font-semibold text-[#2C4B7C]">{requestTarget.academic_specialization}</div>
+            <div className="font-semibold text-[#21385C]">{requestTarget.academic_specialization}</div>
             <div className="mt-1 text-slate-600">
               Compatibilité IA : <strong>{requestTarget.overall_score.toFixed(0)}%</strong> · Places
               disponibles : <strong>{requestTarget.remaining_capacity}</strong>
@@ -639,7 +639,7 @@ export const StudentModals: React.FC<StudentModalsProps> = ({
           </thead>
           <tbody className="divide-y divide-slate-200">
             {[
-              { label: 'Score global', render: (p: SupervisorRecommendation) => <span className="text-base font-bold text-[#0D6EFD]">{p.overall_score.toFixed(0)}%</span> },
+              { label: 'Score global', render: (p: SupervisorRecommendation) => <span className="text-base font-bold text-[#1E75AD]">{p.overall_score.toFixed(0)}%</span> },
               { label: 'Spécialisation', render: (p: SupervisorRecommendation) => p.academic_specialization },
               { label: 'Compétences / Sémantique / Domaine / Recherche', render: (p: SupervisorRecommendation) => `${p.score_breakdown.technical_skills.toFixed(0)}% / ${p.score_breakdown.semantic_similarity.toFixed(0)}% / ${p.score_breakdown.academic_domain.toFixed(0)}% / ${p.score_breakdown.research_interests.toFixed(0)}%` },
               { label: 'Compétences correspondantes', render: (p: SupervisorRecommendation) => p.matched_skills.join(', ') || '—' },
@@ -668,7 +668,7 @@ export const StudentModals: React.FC<StudentModalsProps> = ({
           <AlertBanner type="error" message={editProjError} onDismiss={onDismissEditProjError} />
         )}
         <div>
-          <label className="label-field">Titre du projet *</label>
+          <label className="label-field">Titre du projet <span className="text-red-600">*</span></label>
           <input
             required
             minLength={5}
@@ -679,7 +679,7 @@ export const StudentModals: React.FC<StudentModalsProps> = ({
           />
         </div>
         <div>
-          <label className="label-field">Description détaillée *</label>
+          <label className="label-field">Description détaillée <span className="text-red-600">*</span></label>
           <textarea
             required
             minLength={15}

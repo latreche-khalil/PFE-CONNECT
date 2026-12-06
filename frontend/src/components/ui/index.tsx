@@ -163,7 +163,7 @@ export const Modal: React.FC<{
       <div
         className={`animate-modal-in w-full ${maxWidth} overflow-hidden rounded-[6px] border border-[#D8DEE6] bg-white shadow-2xl`}
       >
-        <div className="flex items-center justify-between bg-[#374A67] px-4 py-3 sm:px-5 sm:py-3.5 text-white">
+        <div className="flex items-center justify-between bg-[#3D4D6B] px-4 py-3 sm:px-5 sm:py-3.5 text-white">
           <h3 className="text-sm font-bold tracking-wide text-white pr-4">{title}</h3>
           <button
             type="button"
@@ -189,7 +189,7 @@ export const AlertBanner: React.FC<{
     success: 'border-emerald-300 border-l-4 border-l-emerald-600 bg-white text-emerald-900 shadow-sm',
     error: 'border-red-300 border-l-4 border-l-red-600 bg-white text-red-900 shadow-sm',
     warning: 'border-amber-300 border-l-4 border-l-amber-500 bg-white text-amber-900 shadow-sm',
-    info: 'border-[#B6D4FE] border-l-4 border-l-[#0D6EFD] bg-white text-[#223247] shadow-sm',
+    info: 'border-[#BFE4F7] border-l-4 border-l-[#3D4D6B] bg-white text-[#1E2D44] shadow-sm',
   }[type];
   return (
     <div
@@ -201,7 +201,7 @@ export const AlertBanner: React.FC<{
         <button
           type="button"
           onClick={onDismiss}
-          className="shrink-0 text-xs font-semibold text-[#374A67] opacity-75 hover:opacity-100"
+          className="shrink-0 text-xs font-semibold text-[#3D4D6B] opacity-75 hover:opacity-100"
         >
           Fermer
         </button>
@@ -225,7 +225,7 @@ export const ToastNotification: React.FC<{
     success: 'border-emerald-300 border-l-4 border-l-emerald-600 bg-white text-emerald-950',
     error: 'border-red-300 border-l-4 border-l-red-600 bg-white text-red-950',
     warning: 'border-amber-300 border-l-4 border-l-amber-500 bg-white text-amber-950',
-    info: 'border-[#B6D4FE] border-l-4 border-l-[#0D6EFD] bg-white text-[#223247]',
+    info: 'border-[#BFE4F7] border-l-4 border-l-[#3D4D6B] bg-white text-[#1E2D44]',
   }[type];
 
   return (
@@ -253,15 +253,15 @@ export const EmptyState: React.FC<{
   action?: React.ReactNode;
 }> = ({ title, description, action }) => (
   <div className="rounded-[6px] border border-dashed border-[#CBD5E1] bg-[#F8FAFC] px-6 py-10 text-center">
-    <h4 className="text-sm font-bold text-[#374A67]">{title}</h4>
+    <h4 className="font-heading text-sm font-bold text-[#21385C]">{title}</h4>
     <p className="mx-auto mt-1 max-w-md text-xs text-slate-600">{description}</p>
     {action && <div className="mt-4">{action}</div>}
   </div>
 );
 
 export const Spinner: React.FC<{ label?: string }> = ({ label = 'Chargement...' }) => (
-  <div className="flex items-center justify-center gap-2 py-8 text-sm text-[#374A67]">
-    <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#0D6EFD] border-t-transparent" />
+  <div className="flex items-center justify-center gap-2 py-8 text-sm text-[#3D4D6B]">
+    <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#34A4DF] border-t-transparent" />
     <span>{label}</span>
   </div>
 );
@@ -312,7 +312,7 @@ export const ConfirmModal: React.FC<{
 }) => (
   <Modal open={open} onClose={onCancel} title={title} maxWidth="max-w-md">
     <div className="space-y-4">
-      <p className="text-xs leading-relaxed text-[#223247]">{message}</p>
+      <p className="text-xs leading-relaxed text-[#1E2D44]">{message}</p>
       <div className="flex justify-end gap-2 pt-1">
         <Button type="button" variant="secondary" size="sm" disabled={loading} onClick={onCancel}>
           {cancelLabel}

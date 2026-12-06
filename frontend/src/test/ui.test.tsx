@@ -218,7 +218,7 @@ describe('PFE CONNECT UI Design System', () => {
     expect(screen.getAllByText(/Université 20 Août 1955 Skikda/i)[0]).toBeInTheDocument();
   });
 
-  it('keeps RegisterPage lightweight while carrying over selected topic and guiding users to Profil', () => {
+  it('keeps RegisterPage clean and lightweight without cluttered info banners', () => {
     clearPublicContext();
     mergePublicContext({
       academicDomain: 'Cybersécurité',
@@ -233,9 +233,11 @@ describe('PFE CONNECT UI Design System', () => {
       </MemoryRouter>
     );
 
-    expect(screen.getByText(/Continuité depuis votre exploration PFE/i)).toBeInTheDocument();
-    expect(screen.getByText('projet-16')).toBeInTheDocument();
-    expect(screen.getByText(/Inscription rapide/i)).toBeInTheDocument();
+    expect(screen.getByText(/CRÉATION DE COMPTE/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Étudiant/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Enseignant/i })).toBeInTheDocument();
+    expect(screen.queryByText(/Continuité depuis votre exploration PFE/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Inscription rapide/i)).not.toBeInTheDocument();
     expect(screen.queryByPlaceholderText(/Ex\. Python, React/i)).not.toBeInTheDocument();
     clearPublicContext();
   });

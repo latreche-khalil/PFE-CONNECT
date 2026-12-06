@@ -377,7 +377,7 @@ export const AdminModals: React.FC<AdminModalsProps> = ({
           <>
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <label className="label-field">Étudiant 1 (Chef de groupe) *</label>
+                <label className="label-field">Étudiant 1 (Chef de groupe) <span className="text-red-600">*</span></label>
                 <select required value={adminProjStudent1} onChange={(e) => onChangeAdminProjStudent1(Number(e.target.value))} className="input-field text-xs">
                   <option value={0}>-- Sélectionner --</option>
                   {freeStudents.map((s) => <option key={s.id} value={s.id}>{s.full_name} ({s.student_number})</option>)}
@@ -392,11 +392,11 @@ export const AdminModals: React.FC<AdminModalsProps> = ({
               </div>
             </div>
             <div>
-              <label className="label-field">Titre du sujet validé *</label>
+              <label className="label-field">Titre du sujet validé <span className="text-red-600">*</span></label>
               <input required minLength={5} value={adminProjTitle} onChange={(e) => onChangeAdminProjTitle(e.target.value)} placeholder="Ex. Diagnostic médical par Deep Learning explicable" className="input-field" />
             </div>
             <div>
-              <label className="label-field">Description du projet *</label>
+              <label className="label-field">Description du projet <span className="text-red-600">*</span></label>
               <textarea required minLength={10} rows={3} value={adminProjDesc} onChange={(e) => onChangeAdminProjDesc(e.target.value)} placeholder="Contexte, objectifs et technologies..." className="input-field" />
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -432,7 +432,7 @@ export const AdminModals: React.FC<AdminModalsProps> = ({
           <AlertBanner type="error" message={pvGradeModalError} onDismiss={onDismissPvGradeError} />
         )}
         <div>
-          <label className="label-field">Note finale de soutenance (/20) *</label>
+          <label className="label-field">Note finale de soutenance (/20) <span className="text-red-600">*</span></label>
           <input type="number" required min={0} max={20} step={0.25} value={pvScore} onChange={(e) => onChangePvScore(e.target.value)} className="input-field font-bold" />
         </div>
         <div>
@@ -440,11 +440,11 @@ export const AdminModals: React.FC<AdminModalsProps> = ({
           <textarea rows={2} value={pvComments} onChange={(e) => onChangePvComments(e.target.value)} placeholder="Appréciation générale..." className="input-field" />
         </div>
         <div>
-          <label className="label-field">Motif d&apos;audit obligatoire *</label>
+          <label className="label-field">Motif d&apos;audit obligatoire <span className="text-red-600">*</span></label>
           <input required minLength={3} value={pvReason} onChange={(e) => onChangePvReason(e.target.value)} className="input-field" />
         </div>
-        <label className="flex items-center gap-2 text-xs font-medium text-[#223247] cursor-pointer">
-          <input type="checkbox" checked={pvAutoApprove} onChange={(e) => onChangePvAutoApprove(e.target.checked)} className="h-4 w-4 accent-[#0D6EFD]" />
+        <label className="flex items-center gap-2 text-xs font-medium text-[#1E2D44] cursor-pointer">
+          <input type="checkbox" checked={pvAutoApprove} onChange={(e) => onChangePvAutoApprove(e.target.checked)} className="h-4 w-4 accent-[#3D4D6B]" />
           Approuver et publier immédiatement aux étudiants
         </label>
         <div className="flex justify-end gap-2 pt-2">
@@ -462,7 +462,7 @@ export const AdminModals: React.FC<AdminModalsProps> = ({
         )}
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <label className="label-field">Capacité max encadrement *</label>
+            <label className="label-field">Capacité max encadrement <span className="text-red-600">*</span></label>
             <input
               type="number"
               required
@@ -474,7 +474,7 @@ export const AdminModals: React.FC<AdminModalsProps> = ({
             />
           </div>
           <div>
-            <label className="label-field">Capacité max jury *</label>
+            <label className="label-field">Capacité max jury <span className="text-red-600">*</span></label>
             <input
               type="number"
               required
@@ -486,12 +486,12 @@ export const AdminModals: React.FC<AdminModalsProps> = ({
             />
           </div>
         </div>
-        <label className="flex items-center gap-2 text-xs font-medium text-[#223247] cursor-pointer">
-          <input type="checkbox" checked={capAvail} onChange={(e) => onChangeCapAvail(e.target.checked)} className="h-4 w-4 accent-[#0D6EFD]" />
+        <label className="flex items-center gap-2 text-xs font-medium text-[#1E2D44] cursor-pointer">
+          <input type="checkbox" checked={capAvail} onChange={(e) => onChangeCapAvail(e.target.checked)} className="h-4 w-4 accent-[#3D4D6B]" />
           Disponible pour de nouveaux encadrements
         </label>
-        <label className="flex items-center gap-2 text-xs font-medium text-[#223247] cursor-pointer">
-          <input type="checkbox" checked={capJuryElig} onChange={(e) => onChangeCapJuryElig(e.target.checked)} className="h-4 w-4 accent-[#0D6EFD]" />
+        <label className="flex items-center gap-2 text-xs font-medium text-[#1E2D44] cursor-pointer">
+          <input type="checkbox" checked={capJuryElig} onChange={(e) => onChangeCapJuryElig(e.target.checked)} className="h-4 w-4 accent-[#3D4D6B]" />
           Éligible aux jurys de soutenance
         </label>
         <div className="flex justify-end gap-2 pt-2">
@@ -513,26 +513,26 @@ export const AdminModals: React.FC<AdminModalsProps> = ({
         )}
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <label className="label-field">Nom complet *</label>
+            <label className="label-field">Nom complet <span className="text-red-600">*</span></label>
             <input required minLength={3} maxLength={160} value={stuFullName} onChange={(e) => onChangeStuFullName(e.target.value)} placeholder="Ex. BENALI Mohamed" className="input-field text-xs" />
           </div>
           <div>
-            <label className="label-field">Matricule *</label>
+            <label className="label-field">Matricule <span className="text-red-600">*</span></label>
             <input required minLength={3} maxLength={40} value={stuNumber} onChange={(e) => onChangeStuNumber(e.target.value)} placeholder="Ex. 222231045612" className="input-field font-mono text-xs" />
           </div>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <label className="label-field">Adresse e-mail universitaire *</label>
+            <label className="label-field">Adresse e-mail universitaire <span className="text-red-600">*</span></label>
             <input type="email" required value={stuEmail} onChange={(e) => onChangeStuEmail(e.target.value)} placeholder="nom.prenom@univ-skikda.dz" className="input-field text-xs" />
           </div>
           <div>
-            <label className="label-field">Année universitaire *</label>
+            <label className="label-field">Année universitaire <span className="text-red-600">*</span></label>
             <input required minLength={2} maxLength={40} value={stuAcadYear} onChange={(e) => onChangeStuAcadYear(e.target.value)} placeholder="2026/2027" className="input-field text-xs" />
           </div>
         </div>
         <div>
-          <label className="label-field">Parcours / Spécialité *</label>
+          <label className="label-field">Parcours / Spécialité <span className="text-red-600">*</span></label>
           <select value={stuSpec} onChange={(e) => onChangeStuSpec(e.target.value)} className="input-field text-xs">
             {studentSpecOptions.map((sp) => (
               <option key={sp} value={sp}>{sp}</option>
@@ -563,8 +563,8 @@ export const AdminModals: React.FC<AdminModalsProps> = ({
             />
           </div>
         </div>
-        <label className="flex items-center gap-2 text-xs font-medium text-[#223247] cursor-pointer">
-          <input type="checkbox" checked={stuActive} onChange={(e) => onChangeStuActive(e.target.checked)} className="h-4 w-4 accent-[#0D6EFD]" />
+        <label className="flex items-center gap-2 text-xs font-medium text-[#1E2D44] cursor-pointer">
+          <input type="checkbox" checked={stuActive} onChange={(e) => onChangeStuActive(e.target.checked)} className="h-4 w-4 accent-[#3D4D6B]" />
           Compte étudiant actif (autorisé à se connecter)
         </label>
         <div className="flex flex-wrap justify-end gap-2 pt-2">
@@ -588,11 +588,11 @@ export const AdminModals: React.FC<AdminModalsProps> = ({
         )}
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <label className="label-field">Nom complet *</label>
+            <label className="label-field">Nom complet <span className="text-red-600">*</span></label>
             <input required minLength={3} maxLength={160} value={profFullName} onChange={(e) => onChangeProfFullName(e.target.value)} placeholder="Ex. Dr. BENSALEM Karim" className="input-field text-xs" />
           </div>
           <div>
-            <label className="label-field">Adresse e-mail universitaire *</label>
+            <label className="label-field">Adresse e-mail universitaire <span className="text-red-600">*</span></label>
             <input type="email" required value={profEmail} onChange={(e) => onChangeProfEmail(e.target.value)} placeholder="k.bensalem@univ-skikda.dz" className="input-field text-xs" />
           </div>
         </div>
@@ -608,7 +608,7 @@ export const AdminModals: React.FC<AdminModalsProps> = ({
             </select>
           </div>
           <div>
-            <label className="label-field">Spécialisation *</label>
+            <label className="label-field">Spécialisation <span className="text-red-600">*</span></label>
             <input required minLength={2} maxLength={160} value={profSpec} onChange={(e) => onChangeProfSpec(e.target.value)} placeholder="Ex. Intelligence Artificielle & Web" className="input-field text-xs" />
           </div>
         </div>
@@ -636,17 +636,17 @@ export const AdminModals: React.FC<AdminModalsProps> = ({
             <input type="password" minLength={6} maxLength={128} value={profPassword} onChange={(e) => onChangeProfPassword(e.target.value)} placeholder={editingProf ? 'Inchangé si vide' : 'Défaut : Prof123!'} className="input-field text-xs" />
           </div>
         </div>
-        <div className="flex flex-wrap gap-4 text-xs font-medium text-[#223247]">
+        <div className="flex flex-wrap gap-4 text-xs font-medium text-[#1E2D44]">
           <label className="flex items-center gap-2 cursor-pointer">
-            <input type="checkbox" checked={profAvail} onChange={(e) => onChangeProfAvail(e.target.checked)} className="h-4 w-4 accent-[#0D6EFD]" />
+            <input type="checkbox" checked={profAvail} onChange={(e) => onChangeProfAvail(e.target.checked)} className="h-4 w-4 accent-[#3D4D6B]" />
             Disponible pour encadrer
           </label>
           <label className="flex items-center gap-2 cursor-pointer">
-            <input type="checkbox" checked={profJuryElig} onChange={(e) => onChangeProfJuryElig(e.target.checked)} className="h-4 w-4 accent-[#0D6EFD]" />
+            <input type="checkbox" checked={profJuryElig} onChange={(e) => onChangeProfJuryElig(e.target.checked)} className="h-4 w-4 accent-[#3D4D6B]" />
             Éligible aux jurys
           </label>
           <label className="flex items-center gap-2 cursor-pointer">
-            <input type="checkbox" checked={profActive} onChange={(e) => onChangeProfActive(e.target.checked)} className="h-4 w-4 accent-[#0D6EFD]" />
+            <input type="checkbox" checked={profActive} onChange={(e) => onChangeProfActive(e.target.checked)} className="h-4 w-4 accent-[#3D4D6B]" />
             Compte actif
           </label>
         </div>
@@ -666,11 +666,11 @@ export const AdminModals: React.FC<AdminModalsProps> = ({
           <AlertBanner type="error" message={editProjError} onDismiss={onDismissEditProjError} />
         )}
         <div>
-          <label className="label-field">Titre *</label>
+          <label className="label-field">Titre <span className="text-red-600">*</span></label>
           <input required minLength={5} maxLength={220} value={editProjTitle} onChange={(e) => onChangeEditProjTitle(e.target.value)} className="input-field" />
         </div>
         <div>
-          <label className="label-field">Description *</label>
+          <label className="label-field">Description <span className="text-red-600">*</span></label>
           <textarea required minLength={15} rows={3} value={editProjDesc} onChange={(e) => onChangeEditProjDesc(e.target.value)} className="input-field" />
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -720,16 +720,16 @@ export const AdminModals: React.FC<AdminModalsProps> = ({
           <AlertBanner type="error" message={editTopicError} onDismiss={onDismissEditTopicError} />
         )}
         <div>
-          <label className="label-field">Titre du sujet *</label>
+          <label className="label-field">Titre du sujet <span className="text-red-600">*</span></label>
           <input required minLength={5} maxLength={220} value={editTopicTitle} onChange={(e) => onChangeEditTopicTitle(e.target.value)} className="input-field" />
         </div>
         <div>
-          <label className="label-field">Description *</label>
+          <label className="label-field">Description <span className="text-red-600">*</span></label>
           <textarea required minLength={15} rows={3} value={editTopicDesc} onChange={(e) => onChangeEditTopicDesc(e.target.value)} className="input-field" />
         </div>
         <div className="grid gap-3 sm:grid-cols-3">
           <div>
-            <label className="label-field">Domaine *</label>
+            <label className="label-field">Domaine <span className="text-red-600">*</span></label>
             <input required value={editTopicDomain} onChange={(e) => onChangeEditTopicDomain(e.target.value)} className="input-field text-xs" />
           </div>
           <div>
@@ -770,7 +770,7 @@ export const AdminModals: React.FC<AdminModalsProps> = ({
         )}
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <label className="label-field">Salle *</label>
+            <label className="label-field">Salle <span className="text-red-600">*</span></label>
             <select value={editDefRoomId} onChange={(e) => onChangeEditDefRoomId(Number(e.target.value))} className="input-field text-xs">
               {rooms.filter((r) => r.is_active).map((r) => (
                 <option key={r.id} value={r.id}>{r.name} ({r.capacity} pl.)</option>
@@ -778,7 +778,7 @@ export const AdminModals: React.FC<AdminModalsProps> = ({
             </select>
           </div>
           <div>
-            <label className="label-field">Créneau horaire *</label>
+            <label className="label-field">Créneau horaire <span className="text-red-600">*</span></label>
             <select value={editDefSlotId} onChange={(e) => onChangeEditDefSlotId(Number(e.target.value))} className="input-field text-xs">
               {slots.map((sl) => (
                 <option key={sl.id} value={sl.id}>{sl.date} · {sl.start_time}–{sl.end_time} ({sl.label})</option>
@@ -788,7 +788,7 @@ export const AdminModals: React.FC<AdminModalsProps> = ({
         </div>
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <label className="label-field mb-0">Membres du jury *</label>
+            <label className="label-field mb-0">Membres du jury <span className="text-red-600">*</span></label>
             <Button
               type="button"
               size="sm"

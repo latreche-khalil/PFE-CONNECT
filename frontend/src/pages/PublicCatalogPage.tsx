@@ -147,7 +147,7 @@ export const PublicCatalogPage: React.FC = () => {
   })();
 
   return (
-    <div className="min-h-screen bg-[#F4F7FA] text-[#223247] flex flex-col">
+    <div className="min-h-screen bg-[#F3F5FA] text-[#1E2D44] flex flex-col">
       {/* Official University Portal Top Navbar */}
       <header className="univ-header sticky top-0 z-30 text-white shadow-sm">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 lg:px-6">
@@ -178,7 +178,7 @@ export const PublicCatalogPage: React.FC = () => {
             {user ? (
               <Link
                 to={dashboardPath}
-                className="inline-flex items-center gap-1.5 rounded-[4px] bg-[#0D6EFD] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#0B5ED7]"
+                className="inline-flex items-center gap-1.5 rounded-[4px] bg-[#3D4D6B] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#24344D]"
               >
                 Mon espace ({t.roles[user.role]})
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -193,7 +193,7 @@ export const PublicCatalogPage: React.FC = () => {
                 </Link>
                 <Link
                   to="/register"
-                  className="inline-flex items-center gap-1.5 rounded-[4px] bg-[#0D6EFD] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#0B5ED7]"
+                  className="inline-flex items-center gap-1.5 rounded-[4px] bg-[#3D4D6B] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#24344D]"
                 >
                   <UserPlus className="h-3.5 w-3.5" />
                   Créer un compte
@@ -210,7 +210,7 @@ export const PublicCatalogPage: React.FC = () => {
           <div className="flex flex-col items-start justify-between gap-4 md:flex-row md:items-center">
             <div>
               <span className="univ-pill">Accès Public Libre · Catalogue Officiel du Département</span>
-              <h1 className="mt-2 text-2xl font-bold tracking-tight text-[#374A67]">
+              <h1 className="mt-2 text-2xl font-bold tracking-tight text-[#3D4D6B]">
                 Sujets PFE Proposés ({catalog?.total ?? '...'})
               </h1>
               <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-600 sm:text-sm">
@@ -230,7 +230,7 @@ export const PublicCatalogPage: React.FC = () => {
               {!user && (
                 <Link
                   to="/login"
-                  className="inline-flex items-center gap-1.5 rounded-[4px] border border-[#374A67]/40 bg-white px-4 py-2 text-xs font-semibold text-[#374A67] hover:bg-[#F0F4F8]"
+                  className="inline-flex items-center gap-1.5 rounded-[4px] border border-[#3D4D6B]/40 bg-white px-4 py-2 text-xs font-semibold text-[#3D4D6B] hover:bg-[#F0F4F8]"
                 >
                   <LogIn className="h-3.5 w-3.5" />
                   Se connecter pour postuler
@@ -362,17 +362,17 @@ export const PublicCatalogPage: React.FC = () => {
 
                     return (
                       <tr key={`${tp.code || tp.title}-${idx}`} className={rowBg}>
-                        <td className="border-r border-slate-300 px-3 py-4 align-top text-center text-sm font-bold text-[#223247] whitespace-nowrap">
+                        <td className="border-r border-slate-300 px-3 py-4 align-top text-center text-sm font-bold text-[#1E2D44] whitespace-nowrap">
                           {tp.code || `projet-${(page - 1) * PAGE_SIZE + idx + 1}`}
                         </td>
                         <td className="px-5 py-4 align-top">
-                          <h2 className="text-[15px] font-semibold leading-snug text-[#2C4B7C]">
+                          <h2 className="text-[15px] font-semibold leading-snug text-[#21385C]">
                             {tp.title}
                           </h2>
                           <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs italic text-slate-600">
-                            <GraduationCap className="h-3.5 w-3.5 text-[#374A67]" />
+                            <GraduationCap className="h-3.5 w-3.5 text-[#3D4D6B]" />
                             <span>proposé par :</span>
-                            <strong className="not-italic text-[#223247]">
+                            <strong className="not-italic text-[#1E2D44]">
                               {tp.supervisor_name || 'Enseignant du département'}
                             </strong>
                           </div>
@@ -442,7 +442,7 @@ export const PublicCatalogPage: React.FC = () => {
                                       pendingTopicTitle: tp.title,
                                     })
                                   }
-                                  className="inline-flex items-center gap-1.5 rounded-[5px] bg-[#0D6EFD] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0B5ED7]"
+                                  className="inline-flex items-center gap-1.5 rounded-[5px] bg-[#3D4D6B] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#24344D]"
                                 >
                                   <BookOpen className="h-3.5 w-3.5" />
                                   Ouvrir dans mon espace
@@ -496,7 +496,7 @@ export const PublicCatalogPage: React.FC = () => {
                       onClick={() => setPage(num)}
                       className={`rounded px-2.5 py-1 text-xs font-semibold ${
                         num === page
-                          ? 'bg-[#0D6EFD] text-white'
+                          ? 'bg-[#3D4D6B] text-white'
                           : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                       }`}
                     >
@@ -540,7 +540,7 @@ export const PublicCatalogPage: React.FC = () => {
 
           return (
             <div className="space-y-4 text-xs">
-              <div className="rounded border border-[#D8DEE6] border-l-4 border-l-[#2BA6E0] bg-[#F8FAFC] p-4">
+              <div className="rounded border border-[#D8DEE6] border-l-4 border-l-[#34A4DF] bg-[#F8FAFC] p-4">
                 <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
                   {detailTopic.code && <Badge variant="navy">{detailTopic.code}</Badge>}
                   <Badge variant="teal">{detailTopic.domain}</Badge>
@@ -556,7 +556,7 @@ export const PublicCatalogPage: React.FC = () => {
                     </span>
                   ))}
                 </div>
-                <h3 className="text-base font-bold text-[#2C4B7C]">{detailTopic.title}</h3>
+                <h3 className="text-base font-bold text-[#21385C]">{detailTopic.title}</h3>
                 <div className="mt-1.5 text-slate-600">
                   Encadrant : <strong>{detailTopic.supervisor_name}</strong>
                   {detailTopic.supervisor_specialization && (
@@ -566,8 +566,8 @@ export const PublicCatalogPage: React.FC = () => {
               </div>
 
               {showProblem && (
-                <div className="rounded border border-[#BFDBFE] bg-[#EFF6FF]/60 p-3.5">
-                  <div className="mb-1 font-bold text-[#2C4B7C]">Problématique scientifique</div>
+                <div className="rounded border border-[#BFDBFE] bg-[#EBF6FC]/60 p-3.5">
+                  <div className="mb-1 font-bold text-[#21385C]">Problématique scientifique</div>
                   <p className="text-[13px] leading-relaxed text-slate-700">
                     {detailTopic.problem_statement}
                   </p>
@@ -575,13 +575,13 @@ export const PublicCatalogPage: React.FC = () => {
               )}
 
               <div className="rounded border border-[#D8DEE6] bg-white p-3.5">
-                <div className="mb-1 font-bold text-[#374A67]">Description du PFE</div>
+                <div className="mb-1 font-bold text-[#3D4D6B]">Description du PFE</div>
                 <p className="text-[13px] leading-relaxed text-slate-700">{detailTopic.description}</p>
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="rounded border border-[#D8DEE6] bg-white p-3">
-                  <div className="mb-1.5 font-bold text-[#374A67]">Compétences requises</div>
+                  <div className="mb-1.5 font-bold text-[#3D4D6B]">Compétences requises</div>
                   <div className="flex flex-wrap gap-1">
                     {detailTopic.required_skills.map((sk) => (
                       <Badge key={sk} variant="neutral">
@@ -591,7 +591,7 @@ export const PublicCatalogPage: React.FC = () => {
                   </div>
                 </div>
                 <div className="rounded border border-[#D8DEE6] bg-white p-3">
-                  <div className="mb-1.5 font-bold text-[#374A67]">Technologies &amp; Outils</div>
+                  <div className="mb-1.5 font-bold text-[#3D4D6B]">Technologies &amp; Outils</div>
                   <div className="flex flex-wrap gap-1">
                     {detailTopic.required_technologies.length > 0 ? (
                       detailTopic.required_technologies.map((tech) => (
@@ -610,7 +610,7 @@ export const PublicCatalogPage: React.FC = () => {
                 <div className="grid gap-3 sm:grid-cols-2">
                   {prefSkills.length > 0 && (
                     <div className="rounded border border-[#D8DEE6] bg-white p-3">
-                      <div className="mb-1.5 font-bold text-[#374A67]">
+                      <div className="mb-1.5 font-bold text-[#3D4D6B]">
                         Compétences appréciées (bonus)
                       </div>
                       <div className="flex flex-wrap gap-1">
@@ -624,7 +624,7 @@ export const PublicCatalogPage: React.FC = () => {
                   )}
                   {keywords.length > 0 && (
                     <div className="rounded border border-[#D8DEE6] bg-white p-3">
-                      <div className="mb-1.5 font-bold text-[#374A67]">Mots-clés</div>
+                      <div className="mb-1.5 font-bold text-[#3D4D6B]">Mots-clés</div>
                       <div className="flex flex-wrap gap-1">
                         {keywords.map((kw) => (
                           <span
@@ -642,11 +642,11 @@ export const PublicCatalogPage: React.FC = () => {
 
               {deliverables.length > 0 && (
                 <div className="rounded border border-[#D8DEE6] bg-white p-3">
-                  <div className="mb-1.5 font-bold text-[#374A67]">Livrables attendus</div>
+                  <div className="mb-1.5 font-bold text-[#3D4D6B]">Livrables attendus</div>
                   <ul className="grid gap-1 sm:grid-cols-2 text-slate-700">
                     {deliverables.map((deliv) => (
                       <li key={deliv} className="flex items-center gap-1.5">
-                        <span className="h-1.5 w-1.5 rounded-full bg-[#2BA6E0]" />
+                        <span className="h-1.5 w-1.5 rounded-full bg-[#34A4DF]" />
                         <span>{deliv}</span>
                       </li>
                     ))}
@@ -671,7 +671,7 @@ export const PublicCatalogPage: React.FC = () => {
                         pendingTopicTitle: detailTopic.title,
                       })
                     }
-                    className="inline-flex items-center gap-1.5 rounded-[5px] bg-[#0D6EFD] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0B5ED7]"
+                    className="inline-flex items-center gap-1.5 rounded-[5px] bg-[#3D4D6B] px-4 py-2 text-xs font-semibold text-white hover:bg-[#24344D]"
                   >
                     Ouvrir dans mon espace
                     <ArrowRight className="h-3.5 w-3.5" />
@@ -708,9 +708,9 @@ export const PublicCatalogPage: React.FC = () => {
       >
         {authGateTopic && (
           <div className="space-y-4 text-xs text-slate-700">
-            <div className="rounded border border-[#BFDBFE] bg-[#EFF6FF] p-3.5">
-              <div className="mb-1 flex items-center gap-2 font-bold text-[#2C4B7C]">
-                <Lock className="h-4 w-4 text-[#0D6EFD]" />
+            <div className="rounded border border-[#BFDBFE] bg-[#EBF6FC] p-3.5">
+              <div className="mb-1 flex items-center gap-2 font-bold text-[#21385C]">
+                <Lock className="h-4 w-4 text-[#1E75AD]" />
                 Action réservée aux utilisateurs connectés
               </div>
               <p className="leading-relaxed text-slate-600">
@@ -730,14 +730,14 @@ export const PublicCatalogPage: React.FC = () => {
               </Button>
               <Link
                 to={`/login${buildTopicAuthQuery(authGateTopic.code)}`}
-                className="inline-flex items-center gap-1.5 rounded-[5px] border border-[#374A67]/40 bg-white px-4 py-2 text-xs font-semibold text-[#374A67] hover:bg-[#F0F4F8]"
+                className="inline-flex items-center gap-1.5 rounded-[5px] border border-[#3D4D6B]/40 bg-white px-4 py-2 text-xs font-semibold text-[#3D4D6B] hover:bg-[#F0F4F8]"
               >
                 <LogIn className="h-3.5 w-3.5" />
                 Se connecter
               </Link>
               <Link
                 to={`/register${buildTopicAuthQuery(authGateTopic.code)}`}
-                className="inline-flex items-center gap-1.5 rounded-[5px] bg-[#0D6EFD] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0B5ED7]"
+                className="inline-flex items-center gap-1.5 rounded-[5px] bg-[#3D4D6B] px-4 py-2 text-xs font-semibold text-white hover:bg-[#24344D]"
               >
                 <UserPlus className="h-3.5 w-3.5" />
                 Créer un compte

@@ -243,7 +243,7 @@ export const ProjectsTab: React.FC<Props> = ({
           >
             <ChevronLeft className="h-3.5 w-3.5" /> Précédent
           </Button>
-          <span className="font-medium text-[#2C4B7C]">
+          <span className="font-medium text-[#21385C]">
             Page {safePage} / {totalPages}
           </span>
           <Button
@@ -320,8 +320,8 @@ export const ProjectsTab: React.FC<Props> = ({
                   onClick={() => setActiveSection(tab.id)}
                   className={`admin-subtab-btn ${
                     isActive
-                      ? 'bg-[#2C4B7C] text-white shadow-sm'
-                      : 'bg-[#F1F5F9] text-[#374A67] hover:bg-[#E2E8F0]'
+                      ? 'bg-[#3D4D6B] text-white shadow-sm'
+                      : 'bg-[#F1F5F9] text-[#3D4D6B] hover:bg-[#E2E8F0]'
                   }`}
                 >
                   <span className="inline-flex items-center gap-2 min-w-0">
@@ -330,7 +330,7 @@ export const ProjectsTab: React.FC<Props> = ({
                   </span>
                   <span
                     className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                      isActive ? 'bg-white/20 text-white' : 'bg-white text-[#2C4B7C]'
+                      isActive ? 'bg-white/20 text-white' : 'bg-white text-[#21385C]'
                     }`}
                   >
                     {tab.count}
@@ -414,10 +414,10 @@ export const ProjectsTab: React.FC<Props> = ({
                   {pagedProjects.map((p) => (
                     <div
                       key={p.id}
-                      className="rounded-[6px] border border-[#D8DEE6] bg-white p-3.5 text-xs space-y-2.5"
+                      className="univ-card-hover rounded-[6px] border border-[#CFD9E6] bg-white p-3.5 text-xs space-y-2.5"
                     >
                       <div className="flex items-start justify-between gap-2">
-                        <div className="font-semibold text-[#2C4B7C] leading-snug">{p.title}</div>
+                        <div className="font-semibold text-[#21385C] leading-snug">{p.title}</div>
                         <Badge variant={statusBadgeVariant(p.status)}>
                           {t.projectStatus[p.status] || p.status}
                         </Badge>
@@ -425,15 +425,15 @@ export const ProjectsTab: React.FC<Props> = ({
                       <div className="grid grid-cols-2 gap-2 text-[11px] border-t border-slate-100 pt-2">
                         <div>
                           <span className="text-slate-400 block">Étudiant</span>
-                          <span className="font-medium text-[#223247]">{p.student_name}</span>
+                          <span className="font-medium text-[#1E2D44]">{p.student_name}</span>
                         </div>
                         <div>
                           <span className="text-slate-400 block">Encadrant</span>
-                          <span className="font-medium text-[#223247]">{p.supervisor_name || '—'}</span>
+                          <span className="font-medium text-[#1E2D44]">{p.supervisor_name || '—'}</span>
                         </div>
                         <div className="col-span-2">
                           <span className="text-slate-400 block">Domaine</span>
-                          <span className="text-[#223247]">{p.domain}</span>
+                          <span className="text-[#1E2D44]">{p.domain}</span>
                         </div>
                       </div>
                       <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2">
@@ -482,7 +482,7 @@ export const ProjectsTab: React.FC<Props> = ({
                     <tbody className="divide-y divide-slate-200">
                       {pagedProjects.map((p) => (
                         <tr key={p.id} className="hover:bg-[#F8FAFC]">
-                          <td className="p-2.5 font-semibold text-[#2C4B7C] max-w-xs">{p.title}</td>
+                          <td className="p-2.5 font-semibold text-[#21385C] max-w-xs">{p.title}</td>
                           <td className="p-2.5">{p.student_name}</td>
                           <td className="p-2.5">
                             <Badge variant="teal">{p.domain}</Badge>
@@ -600,25 +600,25 @@ export const ProjectsTab: React.FC<Props> = ({
                   {pagedTopics.map((tp) => (
                     <div
                       key={tp.id}
-                      className="rounded-[6px] border border-[#D8DEE6] bg-white p-3.5 text-xs space-y-2"
+                      className="univ-card-hover rounded-[6px] border border-[#CFD9E6] bg-white p-3.5 text-xs space-y-2"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="inline-block rounded bg-[#EFF6FF] border border-[#B6D4FE] px-2 py-0.5 font-mono text-[11px] font-bold text-[#2C4B7C]">
+                        <span className="inline-block rounded bg-[#EBF6FC] border border-[#BFE4F7] px-2 py-0.5 font-mono text-[11px] font-bold text-[#21385C]">
                           {tp.code || `projet-${tp.id}`}
                         </span>
                         <Badge variant={tp.status === 'OPEN' ? 'green' : tp.status === 'FILLED' ? 'amber' : 'neutral'}>
                           {tp.status === 'OPEN' ? 'Ouvert' : tp.status === 'FILLED' ? 'Pourvu' : 'Clôturé'}
                         </Badge>
                       </div>
-                      <div className="font-semibold text-[#223247] leading-snug">{tp.title}</div>
+                      <div className="font-semibold text-[#1E2D44] leading-snug">{tp.title}</div>
                       <div className="grid grid-cols-2 gap-2 text-[11px] text-slate-600 border-t border-slate-100 pt-2">
                         <div>
                           <span className="text-slate-400 block">Enseignant</span>
-                          <span className="font-medium text-[#223247]">{cleanDisplayName(tp.professor_name || '')}</span>
+                          <span className="font-medium text-[#1E2D44]">{cleanDisplayName(tp.professor_name || '')}</span>
                         </div>
                         <div>
                           <span className="text-slate-400 block">Domaine</span>
-                          <span className="text-[#223247]">{tp.domain}</span>
+                          <span className="text-[#1E2D44]">{tp.domain}</span>
                         </div>
                       </div>
                       <div className="flex items-center justify-end gap-1.5 border-t border-slate-100 pt-2">
@@ -650,11 +650,11 @@ export const ProjectsTab: React.FC<Props> = ({
                       {pagedTopics.map((tp) => (
                         <tr key={tp.id} className="hover:bg-[#F8FAFC]">
                           <td className="p-2.5 whitespace-nowrap">
-                            <span className="inline-block rounded bg-[#EFF6FF] border border-[#B6D4FE] px-2 py-0.5 font-mono text-[11px] font-bold text-[#2C4B7C]">
+                            <span className="inline-block rounded bg-[#EBF6FC] border border-[#BFE4F7] px-2 py-0.5 font-mono text-[11px] font-bold text-[#21385C]">
                               {tp.code || `projet-${tp.id}`}
                             </span>
                           </td>
-                          <td className="p-2.5 font-semibold text-[#2C4B7C] max-w-md">
+                          <td className="p-2.5 font-semibold text-[#21385C] max-w-md">
                             {tp.title}
                           </td>
                           <td className="p-2.5">
@@ -733,7 +733,7 @@ export const ProjectsTab: React.FC<Props> = ({
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
-                        <span className="font-bold text-sm text-[#2C4B7C]">{tm.name}</span>
+                        <span className="font-bold text-sm text-[#21385C]">{tm.name}</span>
                         <span className="ml-2 text-slate-500">
                           ({tm.current_size}/{tm.max_size} membres)
                         </span>
@@ -757,7 +757,7 @@ export const ProjectsTab: React.FC<Props> = ({
                           <Badge variant={m.role === 'LEADER' ? 'navy' : 'neutral'}>
                             {m.role === 'LEADER' ? 'Chef' : 'Membre'}
                           </Badge>
-                          <span className="font-semibold text-[#223247]">
+                          <span className="font-semibold text-[#1E2D44]">
                             {cleanDisplayName(m.full_name)}
                           </span>
                           {tm.members.length > 1 && (
@@ -844,10 +844,10 @@ export const ProjectsTab: React.FC<Props> = ({
                   {pagedRequests.map((r) => (
                     <div
                       key={r.id}
-                      className="rounded-[6px] border border-[#D8DEE6] bg-white p-3.5 text-xs space-y-2"
+                      className="univ-card-hover rounded-[6px] border border-[#CFD9E6] bg-white p-3.5 text-xs space-y-2"
                     >
                       <div className="flex items-start justify-between gap-2">
-                        <div className="font-semibold text-[#2C4B7C] leading-snug">{r.project_title}</div>
+                        <div className="font-semibold text-[#21385C] leading-snug">{r.project_title}</div>
                         <Badge variant={statusBadgeVariant(r.status)}>
                           {t.requestStatus[r.status] || r.status}
                         </Badge>
@@ -855,15 +855,15 @@ export const ProjectsTab: React.FC<Props> = ({
                       <div className="grid grid-cols-2 gap-2 border-t border-slate-100 pt-2 text-[11px]">
                         <div>
                           <span className="text-slate-400 block">Étudiant</span>
-                          <span className="font-medium text-[#223247]">{r.student_name}</span>
+                          <span className="font-medium text-[#1E2D44]">{r.student_name}</span>
                         </div>
                         <div>
                           <span className="text-slate-400 block">Enseignant</span>
-                          <span className="font-medium text-[#223247]">{r.professor_name}</span>
+                          <span className="font-medium text-[#1E2D44]">{r.professor_name}</span>
                         </div>
                         <div>
                           <span className="text-slate-400 block">Score IA</span>
-                          <span className="font-mono font-semibold text-[#2C4B7C]">
+                          <span className="font-mono font-semibold text-[#21385C]">
                             {r.compatibility_score !== null ? `${r.compatibility_score.toFixed(0)}%` : '—'}
                           </span>
                         </div>
@@ -887,7 +887,7 @@ export const ProjectsTab: React.FC<Props> = ({
                     <tbody className="divide-y divide-slate-200">
                       {pagedRequests.map((r) => (
                         <tr key={r.id} className="hover:bg-[#F8FAFC]">
-                          <td className="p-2.5 font-medium text-[#2C4B7C] max-w-xs">{r.project_title}</td>
+                          <td className="p-2.5 font-medium text-[#21385C] max-w-xs">{r.project_title}</td>
                           <td className="p-2.5">{r.student_name}</td>
                           <td className="p-2.5">{r.professor_name}</td>
                           <td className="p-2.5">

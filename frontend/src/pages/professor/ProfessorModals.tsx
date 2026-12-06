@@ -248,7 +248,7 @@ export const ProfessorModals: React.FC<ProfessorModalsProps> = ({
         <div>
           <label className="label-field">
             Pourcentage d&apos;avancement :{' '}
-            <strong className="text-[#0D6EFD]">
+            <strong className="text-[#1E75AD]">
               {revisionStatus === 'APPROVED' ? 100 : revisionProgress}%
             </strong>
           </label>
@@ -312,7 +312,7 @@ export const ProfessorModals: React.FC<ProfessorModalsProps> = ({
         <div className="space-y-4">
           {evalError && <AlertBanner type="error" message={evalError} onDismiss={onDismissEvalError} />}
           <div className="rounded border border-[#D8DEE6] border-l-4 border-l-[#2BA6E0] bg-[#F8FAFC] p-3 text-xs">
-            <div className="font-bold text-[#2C4B7C]">{evalTarget.project_title}</div>
+            <div className="font-bold text-[#21385C]">{evalTarget.project_title}</div>
             <div className="mt-0.5 text-slate-600">
               Étudiant : <strong>{evalTarget.student_name}</strong> · Soutenance : {evalTarget.date}{' '}
               {evalTarget.start_time} ({evalTarget.room_name})
@@ -326,7 +326,7 @@ export const ProfessorModals: React.FC<ProfessorModalsProps> = ({
                 className="grid grid-cols-1 sm:grid-cols-12 items-center gap-2 sm:gap-3 rounded border border-[#D8DEE6] bg-white px-3 py-2.5 text-xs"
               >
                 <div className="sm:col-span-7">
-                  <div className="font-semibold text-[#223247]">{c.label}</div>
+                  <div className="font-semibold text-[#1E2D44]">{c.label}</div>
                   <div className="text-[11px] text-slate-500">Poids : {c.weight}%</div>
                 </div>
                 <div className="sm:col-span-5 flex items-center gap-2">
@@ -353,14 +353,14 @@ export const ProfessorModals: React.FC<ProfessorModalsProps> = ({
             <span className="text-xs font-bold uppercase text-emerald-900">
               Note pondérée ({evalTarget.academic_level === 'L3' ? 'Grille L3' : 'Grille M2'})
             </span>
-            <span className="text-xl font-extrabold text-[#223247]">
+            <span className="text-xl font-extrabold text-[#1E2D44]">
               {computedPreviewScore.toFixed(2)} / 20
             </span>
           </div>
 
           {evalTarget.my_evaluation && (
             <div>
-              <label className="label-field">Motif de modification de la note *</label>
+              <label className="label-field">Motif de modification de la note <span className="text-red-600">*</span></label>
               <input
                 required
                 minLength={3}
@@ -407,7 +407,7 @@ export const ProfessorModals: React.FC<ProfessorModalsProps> = ({
           <AlertBanner type="error" message={editTopicError} onDismiss={onDismissEditTopicError} />
         )}
         <div>
-          <label className="label-field">Titre du sujet *</label>
+          <label className="label-field">Titre du sujet <span className="text-red-600">*</span></label>
           <input
             required
             minLength={5}
@@ -417,7 +417,7 @@ export const ProfessorModals: React.FC<ProfessorModalsProps> = ({
           />
         </div>
         <div>
-          <label className="label-field">Description *</label>
+          <label className="label-field">Description <span className="text-red-600">*</span></label>
           <textarea
             required
             minLength={15}
@@ -429,7 +429,7 @@ export const ProfessorModals: React.FC<ProfessorModalsProps> = ({
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <label className="label-field">Domaine principal *</label>
+            <label className="label-field">Domaine principal <span className="text-red-600">*</span></label>
             <input required value={editTopicDomain} onChange={(e) => onChangeEditTopicDomain(e.target.value)} className="input-field" />
           </div>
           <div>
@@ -496,7 +496,7 @@ export const ProfessorModals: React.FC<ProfessorModalsProps> = ({
           Les modifications apportées aux étapes de ce projet sont automatiquement visibles par l&apos;administration et les étudiants.
         </p>
         <div>
-          <label className="label-field">Titre de l&apos;étape *</label>
+          <label className="label-field">Titre de l&apos;étape <span className="text-red-600">*</span></label>
           <input
             required
             minLength={2}

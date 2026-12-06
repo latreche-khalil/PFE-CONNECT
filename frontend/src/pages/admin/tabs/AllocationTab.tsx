@@ -74,8 +74,8 @@ export const AllocationTab: React.FC<Props> = ({
                 onClick={() => setActiveSection(tab.id)}
                 className={`admin-subtab-btn ${
                   isActive
-                    ? 'bg-[#2C4B7C] text-white shadow-sm'
-                    : 'bg-[#F1F5F9] text-[#374A67] hover:bg-[#E2E8F0]'
+                    ? 'bg-[#3D4D6B] text-white shadow-sm'
+                    : 'bg-[#F1F5F9] text-[#3D4D6B] hover:bg-[#E2E8F0]'
                 }`}
               >
                 <span className="inline-flex items-center gap-2 min-w-0">
@@ -84,7 +84,7 @@ export const AllocationTab: React.FC<Props> = ({
                 </span>
                 <span
                   className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                    isActive ? 'bg-white/20 text-white' : 'bg-white text-[#2C4B7C]'
+                    isActive ? 'bg-white/20 text-white' : 'bg-white text-[#21385C]'
                   }`}
                 >
                   {tab.badge}
@@ -165,9 +165,9 @@ export const AllocationTab: React.FC<Props> = ({
                       <div key={s.project_id} className="rounded border border-slate-200 bg-[#F8FAFC] p-3 text-xs">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div>
-                            <strong className="text-[#2C4B7C]">{s.project_title}</strong> ({s.student_name})
+                            <strong className="text-[#21385C]">{s.project_title}</strong> ({s.student_name})
                             <span className="mx-2 text-slate-400">→</span>
-                            <strong className="text-[#0D6EFD]">{s.suggested_professor_name}</strong>
+                            <strong className="text-[#1E75AD]">{s.suggested_professor_name}</strong>
                           </div>
                           <Badge variant="teal">{s.compatibility_score}%</Badge>
                         </div>
@@ -262,10 +262,10 @@ export const AllocationTab: React.FC<Props> = ({
                       <div
                         key={k}
                         className={`rounded-[5px] border border-[#D8DEE6] p-2.5 text-xs ${
-                          k === 'combined' ? 'bg-[#EFF6FF] border-[#B6D4FE] font-semibold' : 'bg-white'
+                          k === 'combined' ? 'bg-[#EBF6FC] border-[#BFE4F7] font-semibold' : 'bg-white'
                         }`}
                       >
-                        <div className="font-mono text-[#2C4B7C] mb-1.5">
+                        <div className="font-mono text-[#21385C] mb-1.5">
                           {k === 'combined' ? 'combined (Hybride)' : k}
                         </div>
                         <div className="grid grid-cols-4 gap-2 text-[11px] text-slate-700">
@@ -294,7 +294,7 @@ export const AllocationTab: React.FC<Props> = ({
                       {Object.entries(evalReport.metrics_by_strategy)
                         .filter(([k]) => k !== 'semantic_only')
                         .map(([k, m]: [string, any]) => (
-                          <tr key={k} className={k === 'combined' ? 'bg-[#EFF6FF] font-semibold' : ''}>
+                          <tr key={k} className={k === 'combined' ? 'bg-[#EBF6FC] font-semibold' : ''}>
                             <td className="p-2 font-mono">{k === 'combined' ? 'combined (Hybride)' : k}</td>
                             <td className="p-2">{m['precision@3']}</td>
                             <td className="p-2">{m['recall@3']}</td>

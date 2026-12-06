@@ -157,12 +157,12 @@ export const PublicExplorePage: React.FC = () => {
           <AlertBanner type="error" message={errorMsg} onDismiss={() => setErrorMsg(null)} />
         )}
 
-        {/* Filter Bar */}
-        <Card title={`Sujets PFE Proposés (${catalog?.total ?? '...'}) — Rechercher et filtrer`}>
-          <form onSubmit={handleSearchSubmit} className="grid gap-3 md:grid-cols-12">
+        {/* Sleek Single-Row Search & Filter Bar */}
+        <Card title={`Sujets PFE Proposés (${catalog?.total ?? '...'})`}>
+          <form onSubmit={handleSearchSubmit} className="grid gap-2.5 md:grid-cols-12 md:items-center">
             <div className="md:col-span-5">
-              <label htmlFor="catalog-search" className="label-field">
-                Mot-clé, compétence, code ou encadrant
+              <label htmlFor="catalog-search" className="sr-only">
+                Rechercher par mot-clé, compétence, code ou encadrant
               </label>
               <div className="relative">
                 <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
@@ -170,13 +170,13 @@ export const PublicExplorePage: React.FC = () => {
                   id="catalog-search"
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
-                  placeholder="Ex: projet-1, Python, Deep Learning, Odoo, Redjimi..."
+                  placeholder="Rechercher (code, Python, IA, Odoo, encadrant)..."
                   className="input-field pl-9"
                 />
               </div>
             </div>
             <div className="md:col-span-3">
-              <label htmlFor="catalog-domain" className="label-field">
+              <label htmlFor="catalog-domain" className="sr-only">
                 Domaine académique
               </label>
               <select
@@ -197,7 +197,7 @@ export const PublicExplorePage: React.FC = () => {
               </select>
             </div>
             <div className="md:col-span-2">
-              <label htmlFor="catalog-level" className="label-field">
+              <label htmlFor="catalog-level" className="sr-only">
                 Niveau LMD
               </label>
               <select
@@ -209,12 +209,12 @@ export const PublicExplorePage: React.FC = () => {
                 }}
                 className="input-field"
               >
-                <option value="">Tous</option>
+                <option value="">Tous niveaux</option>
                 <option value="L3">Licence 3</option>
                 <option value="M2">Master 2</option>
               </select>
             </div>
-            <div className="flex items-end gap-2 md:col-span-2">
+            <div className="flex items-center gap-2 md:col-span-2">
               <Button type="submit" className="flex-1">
                 Filtrer
               </Button>
@@ -272,7 +272,7 @@ export const PublicExplorePage: React.FC = () => {
 
                     return (
                       <tr key={`${tp.code || tp.title}-${idx}`} className={rowBg}>
-                        <td className="border-r border-slate-300 px-3 py-4 align-top text-center text-sm font-bold text-[#223247] whitespace-nowrap">
+                        <td className="border-r border-slate-300 px-3 py-4 align-top text-center text-sm font-bold text-[#1E2D44] whitespace-nowrap">
                           {tp.code || `projet-${(page - 1) * PAGE_SIZE + idx + 1}`}
                         </td>
                         <td className="px-5 py-4 align-top">
@@ -282,7 +282,7 @@ export const PublicExplorePage: React.FC = () => {
                           <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs italic text-slate-600">
                             <GraduationCap className="h-3.5 w-3.5 text-[#3D4D6B]" />
                             <span>proposé par :</span>
-                            <strong className="not-italic text-[#223247]">
+                            <strong className="not-italic text-[#1E2D44]">
                               {tp.supervisor_name || 'Enseignant du département'}
                             </strong>
                           </div>
@@ -352,7 +352,7 @@ export const PublicExplorePage: React.FC = () => {
                                       pendingTopicTitle: tp.title,
                                     })
                                   }
-                                  className="inline-flex items-center gap-1.5 rounded-[5px] bg-[#0D6EFD] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0B5ED7]"
+                                  className="inline-flex items-center gap-1.5 rounded-[5px] bg-[#3D4D6B] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#24344D]"
                                 >
                                   <BookOpen className="h-3.5 w-3.5" />
                                   Ouvrir dans mon espace
@@ -406,7 +406,7 @@ export const PublicExplorePage: React.FC = () => {
                       onClick={() => setPage(num)}
                       className={`rounded px-2.5 py-1 text-xs font-semibold ${
                         num === page
-                          ? 'bg-[#0D6EFD] text-white'
+                          ? 'bg-[#3D4D6B] text-white'
                           : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                       }`}
                     >
@@ -450,7 +450,7 @@ export const PublicExplorePage: React.FC = () => {
 
           return (
             <div className="space-y-4 text-xs">
-              <div className="rounded border border-[#D8DEE6] border-l-4 border-l-[#2BA6E0] bg-[#F8FAFC] p-4">
+              <div className="rounded border border-[#D8DEE6] border-l-4 border-l-[#34A4DF] bg-[#F8FAFC] p-4">
                 <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
                   {detailTopic.code && <Badge variant="navy">{detailTopic.code}</Badge>}
                   <Badge variant="teal">{detailTopic.domain}</Badge>
@@ -476,7 +476,7 @@ export const PublicExplorePage: React.FC = () => {
               </div>
 
               {showProblem && (
-                <div className="rounded border border-[#BFDBFE] bg-[#EFF6FF]/60 p-3.5">
+                <div className="rounded border border-[#BFDBFE] bg-[#EBF6FC]/60 p-3.5">
                   <div className="mb-1 font-bold text-[#21385C]">Problématique scientifique</div>
                   <p className="text-[13px] leading-relaxed text-slate-700">
                     {detailTopic.problem_statement}
@@ -556,7 +556,7 @@ export const PublicExplorePage: React.FC = () => {
                   <ul className="grid gap-1 sm:grid-cols-2 text-slate-700">
                     {deliverables.map((deliv) => (
                       <li key={deliv} className="flex items-center gap-1.5">
-                        <span className="h-1.5 w-1.5 rounded-full bg-[#2BA6E0]" />
+                        <span className="h-1.5 w-1.5 rounded-full bg-[#34A4DF]" />
                         <span>{deliv}</span>
                       </li>
                     ))}
@@ -618,9 +618,9 @@ export const PublicExplorePage: React.FC = () => {
       >
         {authGateTopic && (
           <div className="space-y-4 text-xs text-slate-700">
-            <div className="rounded border border-[#BFDBFE] bg-[#EFF6FF] p-3.5">
+            <div className="rounded border border-[#BFDBFE] bg-[#EBF6FC] p-3.5">
               <div className="mb-1 flex items-center gap-2 font-bold text-[#21385C]">
-                <Lock className="h-4 w-4 text-[#0D6EFD]" />
+                <Lock className="h-4 w-4 text-[#1E75AD]" />
                 Action réservée aux utilisateurs connectés
               </div>
               <p className="leading-relaxed text-slate-600">

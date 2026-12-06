@@ -35,12 +35,12 @@ export const SupervisorTab: React.FC<Props> = ({
       <Card title="Mon encadrant académique">
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <div className="text-lg font-bold text-[#2C4B7C]">{supervisedProject.supervisor_name}</div>
+            <div className="text-lg font-bold text-[#21385C]">{supervisedProject.supervisor_name}</div>
             <div className="text-sm text-slate-600">{supervisedProject.supervisor_specialization}</div>
-            <div className="mt-1 font-mono text-xs text-[#0D6EFD]">{supervisedProject.supervisor_email}</div>
+            <div className="mt-1 font-mono text-xs text-[#1E75AD]">{supervisedProject.supervisor_email}</div>
           </div>
           <div className="rounded border border-slate-200 bg-[#F8FAFC] p-3 text-xs">
-            <div className="font-semibold text-[#2C4B7C]">Projet encadré</div>
+            <div className="font-semibold text-[#21385C]">Projet encadré</div>
             <div className="mt-1 text-slate-700">{supervisedProject.title}</div>
             <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
               <Badge variant={statusBadgeVariant(supervisedProject.status)}>
@@ -89,7 +89,7 @@ export const SupervisorTab: React.FC<Props> = ({
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-bold text-[#2C4B7C]">{m.title}</span>
+                    <span className="text-sm font-bold text-[#21385C]">{m.title}</span>
                     <Badge variant={statusBadgeVariant(m.status)}>{t.milestoneStatus[m.status] || m.status}</Badge>
                     <Badge variant="navy">{m.progress_pct}%</Badge>
                     {m.is_delayed && <Badge variant="red">En retard</Badge>}
@@ -106,13 +106,13 @@ export const SupervisorTab: React.FC<Props> = ({
                   {m.deliverable_link && (
                     <div className="mt-1.5 text-xs">
                       <strong>Livrable :</strong>{' '}
-                      <a href={m.deliverable_link} target="_blank" rel="noreferrer" className="text-[#0D6EFD] underline">
+                      <a href={m.deliverable_link} target="_blank" rel="noreferrer" className="text-[#1E75AD] underline">
                         {m.deliverable_link}
                       </a>
                     </div>
                   )}
                   {m.professor_feedback && (
-                    <div className="mt-2 rounded border border-[#B6D4FE] bg-white px-3 py-2 text-xs text-[#223247]">
+                    <div className="mt-2 rounded border border-[#BFE4F7] bg-white px-3 py-2 text-xs text-[#1E2D44]">
                       <strong>Remarque de l&apos;encadrant :</strong> {m.professor_feedback}
                     </div>
                   )}
@@ -136,15 +136,15 @@ export const SupervisorTab: React.FC<Props> = ({
             <div className="grid gap-3 sm:grid-cols-3 text-xs">
               <div className="rounded border border-[#D8DEE6] bg-[#F8FAFC] p-3">
                 <div className="flex items-center gap-1.5 font-bold uppercase text-[11px] text-[#374A67]">
-                  <Calendar className="h-3.5 w-3.5 text-[#0D6EFD]" /> Date &amp; Horaire
+                  <Calendar className="h-3.5 w-3.5 text-[#1E75AD]" /> Date &amp; Horaire
                 </div>
-                <div className="mt-1 font-bold text-[#2C4B7C]">
+                <div className="mt-1 font-bold text-[#21385C]">
                   {defenseSchedule.date} · {defenseSchedule.start_time}–{defenseSchedule.end_time}
                 </div>
               </div>
               <div className="rounded border border-[#D8DEE6] bg-[#F8FAFC] p-3">
                 <div className="font-bold uppercase text-[11px] text-[#374A67]">Salle</div>
-                <div className="mt-1 font-bold text-[#2C4B7C]">{defenseSchedule.room_name} ({defenseSchedule.room_building})</div>
+                <div className="mt-1 font-bold text-[#21385C]">{defenseSchedule.room_name} ({defenseSchedule.room_building})</div>
               </div>
               <div className="rounded border border-[#D8DEE6] bg-[#F8FAFC] p-3">
                 <div className="font-bold uppercase text-[11px] text-[#374A67]">Jury</div>
@@ -157,7 +157,7 @@ export const SupervisorTab: React.FC<Props> = ({
                   <Badge variant={jm.role === 'PRESIDENT' ? 'navy' : jm.role === 'SUPERVISOR' ? 'green' : 'teal'}>
                     {t.juryRole[jm.role] || jm.role}
                   </Badge>
-                  <span className="font-semibold text-[#2C4B7C]">{jm.professor_name}</span>
+                  <span className="font-semibold text-[#21385C]">{jm.professor_name}</span>
                 </div>
               ))}
             </div>
@@ -176,7 +176,7 @@ export const SupervisorTab: React.FC<Props> = ({
             <div className="flex flex-wrap items-center justify-between gap-4 rounded border border-emerald-300 bg-emerald-50/70 p-4">
               <div>
                 <div className="text-xs font-semibold uppercase text-emerald-800">Note finale officielle validée</div>
-                <div className="mt-1 text-3xl font-extrabold text-[#223247]">
+                <div className="mt-1 text-3xl font-extrabold text-[#1E2D44]">
                   {publishedGrade.defense_result.final_score.toFixed(2)} / 20
                 </div>
               </div>
@@ -190,7 +190,7 @@ export const SupervisorTab: React.FC<Props> = ({
                 {publishedGrade.defense_result.organized_feedback.map((fb: any, i: number) => (
                   <div key={i} className="rounded border border-[#D8DEE6] bg-[#F8FAFC] p-3 text-xs">
                     <div className="flex items-center justify-between">
-                      <span className="font-bold text-[#2C4B7C]">{t.juryRole[fb.role] || fb.role} — {fb.professor_name}</span>
+                      <span className="font-bold text-[#21385C]">{t.juryRole[fb.role] || fb.role} — {fb.professor_name}</span>
                       <Badge variant="navy">{fb.score}/20</Badge>
                     </div>
                     <p className="mt-1 text-slate-700">{fb.comment}</p>

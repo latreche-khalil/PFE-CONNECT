@@ -1,5 +1,5 @@
 import React from 'react';
-import { Cpu, HelpCircle, Lock, Scale, ShieldCheck, Sparkles, Users } from 'lucide-react';
+import { HelpCircle, Lock, Scale, Users } from 'lucide-react';
 import { PublicHeader } from '../components/PublicHeader';
 
 const FAQS = [
@@ -43,33 +43,6 @@ export const HelpFaqPage: React.FC = () => (
           Architecture académique transparente combinant Matching IA explicable, optimisation
           Google OR-Tools CP-SAT et gouvernance universitaire stricte.
         </p>
-      </div>
-
-      {/* Pillars */}
-      <div className="grid gap-4 md:grid-cols-3">
-        {[
-          {
-            icon: <Sparkles className="h-5 w-5 text-[#2896D3]" />,
-            title: 'IA Explicable & Transparente',
-            desc: 'Scores décomposés en 4 axes vérifiables sans jamais inventer de compétences ni attribuer de notes.',
-          },
-          {
-            icon: <Cpu className="h-5 w-5 text-[#2896D3]" />,
-            title: 'OR-Tools CP-SAT Certifié',
-            desc: 'Planification des soutenances et jurys vérifiée par un validateur indépendant à 8 contraintes dures.',
-          },
-          {
-            icon: <ShieldCheck className="h-5 w-5 text-[#2896D3]" />,
-            title: 'Gouvernance & Séparation des Rôles',
-            desc: 'Séparation stricte Encadrant vs Membre du Jury, verrouillage de groupe et audit complet.',
-          },
-        ].map((p) => (
-          <div key={p.title} className="univ-card-hover rounded-[6px] border border-[#D8DEE6] bg-white p-5 shadow-sm">
-            <div className="mb-2.5 inline-flex rounded bg-[#EFF6FF] p-2">{p.icon}</div>
-            <h3 className="text-sm font-bold text-[#21385C]">{p.title}</h3>
-            <p className="mt-1.5 text-xs leading-relaxed text-slate-600">{p.desc}</p>
-          </div>
-        ))}
       </div>
 
       {/* FAQ Table/Cards */}

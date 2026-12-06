@@ -228,8 +228,8 @@ export const PeopleTab: React.FC<Props> = ({
                   onClick={() => setActiveSection(tab.id)}
                   className={`admin-subtab-btn ${
                     isActive
-                      ? 'bg-[#2C4B7C] text-white shadow-sm'
-                      : 'bg-[#F1F5F9] text-[#374A67] hover:bg-[#E2E8F0]'
+                      ? 'bg-[#3D4D6B] text-white shadow-sm'
+                      : 'bg-[#F1F5F9] text-[#3D4D6B] hover:bg-[#E2E8F0]'
                   }`}
                 >
                   <span className="inline-flex items-center gap-2 min-w-0">
@@ -238,7 +238,7 @@ export const PeopleTab: React.FC<Props> = ({
                   </span>
                   <span
                     className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                      isActive ? 'bg-white/20 text-white' : 'bg-white text-[#2C4B7C]'
+                      isActive ? 'bg-white/20 text-white' : 'bg-white text-[#21385C]'
                     }`}
                   >
                     {tab.count}
@@ -309,11 +309,11 @@ export const PeopleTab: React.FC<Props> = ({
               pagedStudents.map((s) => (
                 <div
                   key={s.id}
-                  className="rounded-[6px] border border-[#D8DEE6] bg-white p-3.5 text-xs space-y-2"
+                  className="univ-card-hover rounded-[6px] border border-[#CFD9E6] bg-white p-3.5 text-xs space-y-2"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="font-semibold text-[#2C4B7C] leading-snug">{s.full_name}</div>
+                      <div className="font-semibold text-[#21385C] leading-snug">{s.full_name}</div>
                       <div className="text-[11px] text-slate-500 break-all">{s.email}</div>
                     </div>
                     <div className="flex flex-wrap justify-end gap-1 shrink-0">
@@ -326,15 +326,15 @@ export const PeopleTab: React.FC<Props> = ({
                   <div className="grid grid-cols-2 gap-2 border-t border-slate-100 pt-2 text-[11px]">
                     <div>
                       <span className="text-slate-400 block">Matricule</span>
-                      <span className="font-mono font-medium text-[#223247]">{s.student_number}</span>
+                      <span className="font-mono font-medium text-[#1E2D44]">{s.student_number}</span>
                     </div>
                     <div>
                       <span className="text-slate-400 block">Projets</span>
-                      <span className="font-semibold text-[#223247]">{s.projects_count}</span>
+                      <span className="font-semibold text-[#1E2D44]">{s.projects_count}</span>
                     </div>
                     <div className="col-span-2">
                       <span className="text-slate-400 block">Parcours</span>
-                      <span className="text-[#223247]">{s.specialization}</span>
+                      <span className="text-[#1E2D44]">{s.specialization}</span>
                     </div>
                   </div>
                   <div className="flex justify-end border-t border-slate-100 pt-2">
@@ -372,7 +372,7 @@ export const PeopleTab: React.FC<Props> = ({
                     <tr key={s.id} className="hover:bg-[#F8FAFC]">
                       <td className="p-2.5">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="font-semibold text-[#2C4B7C]">{s.full_name}</span>
+                          <span className="font-semibold text-[#21385C]">{s.full_name}</span>
                           {s.is_active === false && <Badge variant="red">Désactivé</Badge>}
                         </div>
                         <div className="text-[11px] text-slate-500">{s.email}</div>
@@ -405,7 +405,7 @@ export const PeopleTab: React.FC<Props> = ({
                 <Button size="sm" variant="secondary" disabled={safeStudentPage <= 1} onClick={() => setStudentPage((p) => Math.max(1, p - 1))}>
                   <ChevronLeft className="h-3.5 w-3.5" /> Précédent
                 </Button>
-                <span className="font-medium text-[#2C4B7C]">Page {safeStudentPage} / {studentTotalPages}</span>
+                <span className="font-medium text-[#21385C]">Page {safeStudentPage} / {studentTotalPages}</span>
                 <Button size="sm" variant="secondary" disabled={safeStudentPage >= studentTotalPages} onClick={() => setStudentPage((p) => Math.min(studentTotalPages, p + 1))}>
                   Suivant <ChevronRight className="h-3.5 w-3.5" />
                 </Button>
@@ -430,11 +430,11 @@ export const PeopleTab: React.FC<Props> = ({
               pagedProfs.map((p) => (
                 <div
                   key={p.id}
-                  className="rounded-[6px] border border-[#D8DEE6] bg-white p-3.5 text-xs space-y-2.5"
+                  className="univ-card-hover rounded-[6px] border border-[#CFD9E6] bg-white p-3.5 text-xs space-y-2.5"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="font-semibold text-[#2C4B7C] leading-snug">{p.full_name}</div>
+                      <div className="font-semibold text-[#21385C] leading-snug">{p.full_name}</div>
                       <div className="text-[11px] text-slate-500">{p.academic_grade}</div>
                     </div>
                     <div className="flex flex-wrap justify-end gap-1 shrink-0">
@@ -503,7 +503,7 @@ export const PeopleTab: React.FC<Props> = ({
                   pagedProfs.map((p) => (
                     <tr key={p.id} className="hover:bg-[#F8FAFC]">
                       <td className="p-2.5">
-                        <div className="font-semibold text-[#2C4B7C]">{p.full_name}</div>
+                        <div className="font-semibold text-[#21385C]">{p.full_name}</div>
                         <div className="text-[11px] text-slate-500">{p.academic_grade}</div>
                       </td>
                       <td className="p-2.5 text-slate-700">{p.academic_specialization}</td>
@@ -552,7 +552,7 @@ export const PeopleTab: React.FC<Props> = ({
                 <Button size="sm" variant="secondary" disabled={safeProfPage <= 1} onClick={() => setProfPage((p) => Math.max(1, p - 1))}>
                   <ChevronLeft className="h-3.5 w-3.5" /> Précédent
                 </Button>
-                <span className="font-medium text-[#2C4B7C]">Page {safeProfPage} / {profTotalPages}</span>
+                <span className="font-medium text-[#21385C]">Page {safeProfPage} / {profTotalPages}</span>
                 <Button size="sm" variant="secondary" disabled={safeProfPage >= profTotalPages} onClick={() => setProfPage((p) => Math.min(profTotalPages, p + 1))}>
                   Suivant <ChevronRight className="h-3.5 w-3.5" />
                 </Button>
@@ -588,10 +588,10 @@ export const PeopleTab: React.FC<Props> = ({
             {showAddAdmin && (
               <form
                 onSubmit={onCreateAdmin}
-                className="grid gap-3 rounded-[5px] border border-[#B6D4FE] bg-[#F8FAFC] p-4 sm:grid-cols-2 lg:grid-cols-4 lg:items-end"
+                className="grid gap-3 rounded-[5px] border border-[#BFE4F7] bg-[#F8FAFC] p-4 sm:grid-cols-2 lg:grid-cols-4 lg:items-end"
               >
                 <div>
-                  <label className="mb-1 block text-[11px] font-semibold text-[#2C4B7C]">Nom complet</label>
+                  <label className="mb-1 block text-[11px] font-semibold text-[#21385C]">Nom complet</label>
                   <input
                     required
                     minLength={3}
@@ -602,7 +602,7 @@ export const PeopleTab: React.FC<Props> = ({
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-[11px] font-semibold text-[#2C4B7C]">E-mail officiel</label>
+                  <label className="mb-1 block text-[11px] font-semibold text-[#21385C]">E-mail officiel</label>
                   <input
                     type="email"
                     required
@@ -613,7 +613,7 @@ export const PeopleTab: React.FC<Props> = ({
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-[11px] font-semibold text-[#2C4B7C]">Mot de passe initial</label>
+                  <label className="mb-1 block text-[11px] font-semibold text-[#21385C]">Mot de passe initial</label>
                   <input
                     type="password"
                     required
@@ -643,14 +643,14 @@ export const PeopleTab: React.FC<Props> = ({
                 filteredAdmins.map((au) => (
                   <div
                     key={au.id}
-                    className="rounded-[6px] border border-[#D8DEE6] bg-white p-3.5 text-xs space-y-2"
+                    className="univ-card-hover rounded-[6px] border border-[#CFD9E6] bg-white p-3.5 text-xs space-y-2"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <div className="font-semibold text-[#2C4B7C]">
+                        <div className="font-semibold text-[#21385C]">
                           {au.full_name}
                           {au.id === currentUserId && (
-                            <span className="ml-1.5 text-[10px] font-bold text-[#0D6EFD]">(Vous)</span>
+                            <span className="ml-1.5 text-[10px] font-bold text-[#1E75AD]">(Vous)</span>
                           )}
                         </div>
                         <div className="font-mono text-[11px] text-slate-600 break-all">{au.email}</div>
@@ -694,10 +694,10 @@ export const PeopleTab: React.FC<Props> = ({
                   ) : (
                     filteredAdmins.map((au) => (
                       <tr key={au.id} className="hover:bg-[#F8FAFC]">
-                        <td className="p-2.5 font-semibold text-[#2C4B7C]">
+                        <td className="p-2.5 font-semibold text-[#21385C]">
                           {au.full_name}
                           {au.id === currentUserId && (
-                            <span className="ml-1.5 text-[10px] font-bold text-[#0D6EFD]">(Vous)</span>
+                            <span className="ml-1.5 text-[10px] font-bold text-[#1E75AD]">(Vous)</span>
                           )}
                         </td>
                         <td className="p-2.5 font-mono text-[11px] text-slate-600">{au.email}</td>

@@ -1119,54 +1119,71 @@ export const AdminDashboard: React.FC = () => {
   // ─── Navigation ──────────────────────────────────────────────────────────────
 
   const navGroups: NavGroup[] = [
-    { section: 'PILOTAGE', items: [
-      { id: 'analytics', label: 'Analytiques', icon: <BarChart3 className="h-4 w-4" /> },
-      { id: 'reports', label: 'Documents & Données', icon: <FileSpreadsheet className="h-4 w-4" /> },
-    ]},
-    { section: 'ÉTUDIANTS', items: [
-      { id: 'students', label: 'Étudiants', icon: <GraduationCap className="h-4 w-4" /> },
-    ]},
-    { section: 'ENSEIGNANTS', items: [
-      { id: 'professors', label: 'Enseignants', icon: <Users className="h-4 w-4" /> },
-    ]},
-    { section: 'SUJETS', items: [
-      { id: 'topics', label: 'Sujets proposés', icon: <BookOpen className="h-4 w-4" />, badge: adminTopics.length },
-    ]},
-    { section: 'PROJETS', items: [
-      { id: 'projects', label: 'Projets & Groupes', icon: <FolderKanban className="h-4 w-4" />, badge: projects.length },
-    ]},
-    { section: 'INTELLIGENCE', items: [
-      { id: 'allocation', label: 'Affectation IA', icon: <Sparkles className="h-4 w-4" /> },
-    ]},
-    { section: 'SOUTENANCES', items: [
-      { id: 'jury', label: 'Jurys', icon: <Calendar className="h-4 w-4" />, badge: schedule?.scheduled_count || 0 },
-    ]},
-    { section: 'ÉVALUATION', items: [
-      { id: 'evaluations', label: 'Notes', icon: <Award className="h-4 w-4" />, badge: allEvaluations.filter((e) => e.final_score !== null && e.result_status !== 'APPROVED').length },
-    ]},
-    { section: 'CONFIGURATION', items: [
-      { id: 'settings', label: 'Paramètres Académiques', icon: <Settings className="h-4 w-4" /> },
-      { id: 'permissions', label: 'Règles & Permissions', icon: <ShieldCheck className="h-4 w-4" /> },
-      { id: 'admins', label: 'Administrateurs', icon: <UserCog className="h-4 w-4" /> },
-    ]},
+    {
+      section: 'PILOTAGE',
+      label: 'Pilotage',
+      items: [
+        { id: 'analytics', label: 'Analytiques', icon: <BarChart3 className="h-4 w-4" /> },
+        { id: 'reports', label: 'Documents & Données', icon: <FileSpreadsheet className="h-4 w-4" /> },
+      ],
+    },
+    {
+      section: 'ACTEURS',
+      label: 'Acteurs',
+      items: [
+        { id: 'students', label: 'Étudiants', icon: <GraduationCap className="h-4 w-4" /> },
+        { id: 'professors', label: 'Enseignants', icon: <Users className="h-4 w-4" /> },
+      ],
+    },
+    {
+      section: 'PFE & SUJETS',
+      label: 'PFE & Sujets',
+      items: [
+        { id: 'topics', label: 'Sujets proposés', icon: <BookOpen className="h-4 w-4" />, badge: adminTopics.length },
+        { id: 'projects', label: 'Projets & Groupes', icon: <FolderKanban className="h-4 w-4" />, badge: projects.length },
+        { id: 'allocation', label: 'Affectation IA', icon: <Sparkles className="h-4 w-4" /> },
+      ],
+    },
+    {
+      section: 'SOUTENANCES',
+      label: 'Soutenances',
+      items: [
+        { id: 'jury', label: 'Jurys & Planning', icon: <Calendar className="h-4 w-4" />, badge: schedule?.scheduled_count || 0 },
+        {
+          id: 'evaluations',
+          label: 'Notes & PV',
+          icon: <Award className="h-4 w-4" />,
+          badge: allEvaluations.filter((e) => e.final_score !== null && e.result_status !== 'APPROVED').length,
+        },
+      ],
+    },
+    {
+      section: 'CONFIGURATION',
+      label: 'Configuration',
+      items: [
+        { id: 'settings', label: 'Paramètres Académiques', icon: <Settings className="h-4 w-4" /> },
+        { id: 'permissions', label: 'Règles & Permissions', icon: <ShieldCheck className="h-4 w-4" /> },
+        { id: 'admins', label: 'Administrateurs', icon: <UserCog className="h-4 w-4" /> },
+      ],
+    },
   ];
 
   const navItems: NavItem[] = navGroups.flatMap((g) => g.items);
 
   const sectionHeaders: Record<string, { title: string; subtitle?: string }> = {
-    analytics: { title: 'Analytiques du Département', subtitle: `${deptName} · ${acadYear}` },
+    analytics: { title: 'Tableau de bord Département', subtitle: `${deptName} · ${acadYear}` },
     reports: { title: 'Documents & Données' },
-    students: { title: 'Étudiants inscrits', subtitle: `${studentsTotal || students.length} étudiants · ${deptName}` },
-    professors: { title: 'Enseignants du département', subtitle: `${professorsTotal || professors.length} enseignants · ${deptName}` },
+    students: { title: 'Étudiants inscrits', subtitle: `${studentsTotal || students.length} étudiants` },
+    professors: { title: 'Enseignants du département', subtitle: `${professorsTotal || professors.length} enseignants` },
     topics: {
-      title: 'Sujets proposés par les enseignants',
-      subtitle: `${adminTopics.filter((tp) => tp.status === 'OPEN').length} ouverts · ${adminTopics.length} sujets au total`,
+      title: 'Sujets proposés',
+      subtitle: `${adminTopics.filter((tp) => tp.status === 'OPEN').length} ouverts · ${adminTopics.length} au total`,
     },
-    admins: { title: 'Administrateurs du département', subtitle: `${adminUsers.length} comptes administrateurs` },
+    admins: { title: 'Administrateurs', subtitle: `${adminUsers.length} comptes` },
     projects: { title: 'Projets & Groupes PFE' },
-    allocation: { title: 'Affectation Intelligente' },
+    allocation: { title: 'Affectation IA' },
     jury: { title: 'Jurys & Planification' },
-    evaluations: { title: 'Notes & Résultats' },
+    evaluations: { title: 'Notes & PV' },
     settings: { title: 'Paramètres Académiques' },
     permissions: { title: 'Règles & Permissions' },
   };
@@ -1180,14 +1197,14 @@ export const AdminDashboard: React.FC = () => {
     <AppShell
       navItems={navItems}
       navGroups={navGroups}
-      roleSubtitle="Responsable du département"
+      roleSubtitle="Administration"
       activeTab={activeTab}
       onSelectTab={(nextTab) => {
         if (nextTab !== activeTab) setSearchPeople('');
         setActiveTab(nextTab);
       }}
-      pageTitle={sectionHeaders[activeTab]?.title || 'Responsable du département — PFE CONNECT'}
-      pageSubtitle={sectionHeaders[activeTab]?.subtitle || `Session : ${cleanDisplayName(user?.full_name || '')}`}
+      pageTitle={sectionHeaders[activeTab]?.title || 'Administration'}
+      pageSubtitle={sectionHeaders[activeTab]?.subtitle}
     >
       {banner && (
         <ToastNotification type={banner.type} message={banner.message} onDismiss={() => setBanner(null)} />

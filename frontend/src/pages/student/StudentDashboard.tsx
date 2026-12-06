@@ -8,7 +8,7 @@ import {
 import { api, extractErrorMessage } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { AppShell, NavGroup, NavItem } from '../../components/layout/AppShell';
-import { Badge, Button, DashboardSkeleton, ToastNotification } from '../../components/ui';
+import { DashboardSkeleton, ToastNotification } from '../../components/ui';
 import { PfeCalendarData } from '../../components/CampaignCalendarCard';
 import {
   CampaignPhasesState, MatchingResponse, ProfessorProfile,
@@ -513,38 +513,34 @@ export const StudentDashboard: React.FC = () => {
   );
   const comparedProfessors = (matchingData?.recommendations || []).filter((r) => compareIds.includes(r.professor_id));
 
-  // ─── Navigation (6 clean centered groups instead of 9 flat items) ──────────
+  // ─── Navigation (5 clean logical groups following the student PFE journey) ──
   const navGroups: NavGroup[] = [
     {
       section: 'ACCUEIL',
       items: [{ id: 'overview', label: 'Accueil', icon: <LayoutDashboard className="h-4 w-4" /> }],
     },
-    ...(!teamPhaseClosed
-      ? [
-          {
-            section: 'GROUPE',
-            items: [
-              { id: 'team', label: 'Mon Groupe', icon: <UserPlus className="h-4 w-4" />, badge: pendingTeamInvitesCount },
-            ],
-          },
-        ]
-      : []),
     {
       section: 'EXPLORER',
+      label: 'Explorer',
       items: [
         ...(!topicPhaseClosed ? [{ id: 'explore', label: 'Sujets Proposés', icon: <Compass className="h-4 w-4" /> }] : []),
         { id: 'professors', label: 'Enseignants', icon: <Users className="h-4 w-4" /> },
       ],
     },
     {
-      section: 'PROJET',
+      section: 'MON PFE',
+      label: 'Mon PFE',
       items: [
+        ...(!teamPhaseClosed
+          ? [{ id: 'team', label: 'Mon Groupe', icon: <UserPlus className="h-4 w-4" />, badge: pendingTeamInvitesCount }]
+          : []),
         { id: 'projects', label: 'Mon Projet', icon: <FolderPlus className="h-4 w-4" />, badge: projects.length },
         { id: 'supervisor', label: 'Soutenance & Suivi', icon: <UserCheck className="h-4 w-4" /> },
       ],
     },
     {
       section: 'ENCADREMENT',
+      label: 'Encadrement',
       items: [
         { id: 'find-supervisor', label: 'Matching IA', icon: <Sparkles className="h-4 w-4" /> },
         { id: 'requests', label: 'Mes Demandes', icon: <ClipboardList className="h-4 w-4" />, badge: pendingCount },
@@ -576,39 +572,36 @@ export const StudentDashboard: React.FC = () => {
       navGroups={navGroups}
       activeTab={activeTab}
       onSelectTab={setActiveTab}
-      pageTitle={dynamicTitle[activeTab] || 'ESPACE ÉTUDIANT — PFE CONNECT'}
-      pageSubtitle={activeTab === 'explore' ? undefined : `Bienvenue, ${user?.full_name.replace(' [Fictif]', '') || ''}`}
+      pageTitle={dynamicTitle[activeTab] || 'Espace Étudiant'}
+      pageSubtitle={activeTab === 'overview' ? `Bienvenue, ${user?.full_name.replace(' [Fictif]', '') || ''}` : undefined}
+      topNotice={
+        !loading && isProfileIncomplete && activeTab !== 'profile' ? (
+          <div
+            role="alert"
+            className="border-t border-amber-300/70 bg-amber-50 text-amber-950"
+          >
+            <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-3 py-1.5 text-xs sm:px-4 lg:px-6">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-700" />
+                <span>
+                  <strong>Profil incomplet :</strong> ajoutez vos compétences dans{' '}
+                  <strong>Mon Profil</strong> pour activer le Matching IA.
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab('profile')}
+                className="rounded-[4px] bg-[#3D4D6B] px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-[#24344D]"
+              >
+                Compléter mon profil
+              </button>
+            </div>
+          </div>
+        ) : undefined
+      }
     >
       {banner && (
         <ToastNotification type={banner.type} message={banner.message} onDismiss={() => setBanner(null)} />
-      )}
-
-      {!loading && isProfileIncomplete && (
-        <div
-          role="alert"
-          className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-red-300 border-l-4 border-l-red-600 bg-red-50 px-4 py-3 text-xs text-red-950 shadow-sm"
-        >
-          <div className="flex items-start gap-2.5">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
-            <div>
-              <div className="font-bold text-red-900">
-                Profil incomplet — Remplissez vos informations pour activer le Matching IA
-              </div>
-              <p className="mt-0.5 text-red-800">
-                Ajoutez vos compétences techniques et vos centres d&apos;intérêt dans{' '}
-                <strong>Mon Profil</strong> pour obtenir des recommandations précises de sujets et
-                d&apos;encadrants.
-              </p>
-            </div>
-          </div>
-          {activeTab !== 'profile' ? (
-            <Button size="sm" variant="danger" onClick={() => setActiveTab('profile')}>
-              Compléter mon profil
-            </Button>
-          ) : (
-            <Badge variant="red">À compléter ci-dessous</Badge>
-          )}
-        </div>
       )}
 
       {loading ? (

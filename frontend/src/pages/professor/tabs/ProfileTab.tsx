@@ -163,12 +163,12 @@ export const ProfessorProfileTab: React.FC<ProfessorProfileTabProps> = ({
               />
             </div>
             <div className="flex items-end pb-2">
-              <label className="flex items-center gap-2 text-xs font-medium text-[#2C4B7C] cursor-pointer">
+              <label className="flex items-center gap-2 text-xs font-medium text-[#21385C] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={editAvail}
                   onChange={(e) => onChangeAvail(e.target.checked)}
-                  className="h-4 w-4 accent-[#0D6EFD]"
+                  className="h-4 w-4 accent-[#3D4D6B]"
                 />
                 Disponible pour encadrer
               </label>
@@ -192,7 +192,7 @@ export const ProfessorProfileTab: React.FC<ProfessorProfileTabProps> = ({
               <div className="flex items-center gap-2">
                 <Calendar className="h-4 w-4 text-slate-400" />
                 <div>
-                  <div className="font-semibold text-[#2C4B7C]">
+                  <div className="font-semibold text-[#21385C]">
                     {sl.date} · {sl.start_time}–{sl.end_time}
                   </div>
                   <div className="text-[11px] text-slate-500">{sl.label}</div>

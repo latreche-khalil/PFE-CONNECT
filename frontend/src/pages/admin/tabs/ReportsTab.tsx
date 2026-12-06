@@ -154,8 +154,8 @@ export const ReportsTab: React.FC<Props> = ({
                 onClick={() => onSubTabChange(tab.id)}
                 className={`admin-subtab-btn ${
                   isActive
-                    ? 'bg-[#2C4B7C] text-white shadow-sm'
-                    : 'bg-[#F1F5F9] text-[#374A67] hover:bg-[#E2E8F0]'
+                    ? 'bg-[#3D4D6B] text-white shadow-sm'
+                    : 'bg-[#F1F5F9] text-[#3D4D6B] hover:bg-[#E2E8F0]'
                 }`}
               >
                 <span className="inline-flex items-center gap-2 min-w-0">
@@ -164,7 +164,7 @@ export const ReportsTab: React.FC<Props> = ({
                 </span>
                 <span
                   className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                    isActive ? 'bg-white/20 text-white' : 'bg-white text-[#2C4B7C]'
+                    isActive ? 'bg-white/20 text-white' : 'bg-white text-[#21385C]'
                   }`}
                 >
                   {tab.badge}
@@ -187,15 +187,15 @@ export const ReportsTab: React.FC<Props> = ({
       {reportsSubTab === 'exports' && (
         <div className="space-y-4">
           {/* Primary Institutional Export Card */}
-          <div className="rounded-[6px] border border-[#D8DEE6] border-l-4 border-l-[#2C4B7C] bg-white p-4 sm:p-5 shadow-[0_1px_3px_rgba(34,50,71,0.05)]">
+          <div className="rounded-[6px] border border-[#D8DEE6] border-l-4 border-l-[#3D4D6B] bg-white p-4 sm:p-5 shadow-[0_1px_3px_rgba(34,50,71,0.05)]">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[5px] bg-[#2C4B7C] text-white">
+                  <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[5px] bg-[#3D4D6B] text-white">
                     <FileSpreadsheet className="h-4 w-4" />
                   </span>
                   <div>
-                    <h3 className="text-sm font-bold text-[#223247]">
+                    <h3 className="text-sm font-bold text-[#1E2D44]">
                       État Complet des Projets PFE ({acadYear || '2026/2027'})
                     </h3>
                     <p className="text-xs text-slate-600">
@@ -241,13 +241,13 @@ export const ReportsTab: React.FC<Props> = ({
           {/* Secondary Official Exports Grid (6 Cards in 2 balanced rows of 3) */}
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {/* Students Export */}
-            <div className="univ-card-hover flex flex-col justify-between rounded-[6px] border border-[#D8DEE6] border-t-[3px] border-t-[#0D6EFD] bg-white p-4 shadow-[0_1px_3px_rgba(34,50,71,0.04)]">
+            <div className="univ-card-hover flex flex-col justify-between rounded-[6px] border border-[#D8DEE6] border-t-[3px] border-t-[#34A4DF] bg-white p-4 shadow-[0_1px_3px_rgba(34,50,71,0.04)]">
               <div className="flex items-start gap-3">
-                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[5px] bg-[#EFF6FF] text-[#0D6EFD]">
+                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[5px] bg-[#EBF6FC] text-[#1E75AD]">
                   <GraduationCap className="h-4 w-4" />
                 </span>
                 <div>
-                  <h4 className="text-sm font-bold text-[#223247]">Liste des Étudiants</h4>
+                  <h4 className="text-sm font-bold text-[#1E2D44]">Liste des Étudiants</h4>
                   <p className="mt-0.5 text-xs text-slate-600">
                     Matricules, parcours, statut d&apos;encadrement, projets et encadrants.
                   </p>
@@ -297,13 +297,13 @@ export const ReportsTab: React.FC<Props> = ({
             </div>
 
             {/* Professors Export */}
-            <div className="univ-card-hover flex flex-col justify-between rounded-[6px] border border-[#D8DEE6] border-t-[3px] border-t-[#2C4B7C] bg-white p-4 shadow-[0_1px_3px_rgba(34,50,71,0.04)]">
+            <div className="univ-card-hover flex flex-col justify-between rounded-[6px] border border-[#D8DEE6] border-t-[3px] border-t-[#3D4D6B] bg-white p-4 shadow-[0_1px_3px_rgba(34,50,71,0.04)]">
               <div className="flex items-start gap-3">
-                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[5px] bg-[#F1F5F9] text-[#2C4B7C]">
+                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[5px] bg-[#F1F5F9] text-[#21385C]">
                   <Users className="h-4 w-4" />
                 </span>
                 <div>
-                  <h4 className="text-sm font-bold text-[#223247]">Enseignants &amp; Capacités</h4>
+                  <h4 className="text-sm font-bold text-[#1E2D44]">Enseignants &amp; Capacités</h4>
                   <p className="mt-0.5 text-xs text-slate-600">
                     Spécialités, sujets proposés, encadrements actuels, places libres et jurys.
                   </p>
@@ -326,7 +326,7 @@ export const ReportsTab: React.FC<Props> = ({
                   <BookOpen className="h-4 w-4" />
                 </span>
                 <div>
-                  <h4 className="text-sm font-bold text-[#223247]">Catalogue des Sujets Proposés</h4>
+                  <h4 className="text-sm font-bold text-[#1E2D44]">Catalogue des Sujets Proposés</h4>
                   <p className="mt-0.5 text-xs text-slate-600">
                     Codes (projet-1..N), titres, domaines, enseignants, parcours ciblés et statut.
                   </p>
@@ -363,13 +363,13 @@ export const ReportsTab: React.FC<Props> = ({
             </div>
 
             {/* Planning Export */}
-            <div className="univ-card-hover flex flex-col justify-between rounded-[6px] border border-[#D8DEE6] border-t-[3px] border-t-[#374A67] bg-white p-4 shadow-[0_1px_3px_rgba(34,50,71,0.04)]">
+            <div className="univ-card-hover flex flex-col justify-between rounded-[6px] border border-[#D8DEE6] border-t-[3px] border-t-[#3D4D6B] bg-white p-4 shadow-[0_1px_3px_rgba(34,50,71,0.04)]">
               <div className="flex items-start gap-3">
-                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[5px] bg-[#F1F5F9] text-[#2C4B7C]">
+                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[5px] bg-[#F1F5F9] text-[#21385C]">
                   <Calendar className="h-4 w-4" />
                 </span>
                 <div>
-                  <h4 className="text-sm font-bold text-[#223247]">Planning des Soutenances</h4>
+                  <h4 className="text-sm font-bold text-[#1E2D44]">Planning des Soutenances</h4>
                   <p className="mt-0.5 text-xs text-slate-600">
                     Dates, créneaux horaires, salles affectées et membres des jurys.
                   </p>
@@ -392,7 +392,7 @@ export const ReportsTab: React.FC<Props> = ({
                   <Award className="h-4 w-4" />
                 </span>
                 <div>
-                  <h4 className="text-sm font-bold text-[#223247]">Procès-Verbal des Notes</h4>
+                  <h4 className="text-sm font-bold text-[#1E2D44]">Procès-Verbal des Notes</h4>
                   <p className="mt-0.5 text-xs text-slate-600">
                     Moyennes pondérées, mentions officielles et statut de validation.
                   </p>
@@ -411,11 +411,11 @@ export const ReportsTab: React.FC<Props> = ({
             {/* Scope & Import Shortcut */}
             <div className="univ-card-hover flex flex-col justify-between rounded-[6px] border border-[#D8DEE6] border-t-[3px] border-t-slate-500 bg-white p-4 shadow-[0_1px_3px_rgba(34,50,71,0.04)]">
               <div className="flex items-start gap-3">
-                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[5px] bg-slate-100 text-[#374A67]">
+                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[5px] bg-slate-100 text-[#3D4D6B]">
                   <Info className="h-4 w-4" />
                 </span>
                 <div>
-                  <h4 className="text-sm font-bold text-[#223247]">Périmètre &amp; Import en masse</h4>
+                  <h4 className="text-sm font-bold text-[#1E2D44]">Périmètre &amp; Import en masse</h4>
                   <p className="mt-0.5 text-xs text-slate-600">
                     Année <strong>{acadYear || '2026/2027'}</strong> · Tous les exports sont générés en direct au format Excel (.xlsx).
                   </p>
@@ -452,11 +452,11 @@ export const ReportsTab: React.FC<Props> = ({
                         onClick={() => onImportKindChange(opt.id)}
                         className={`flex flex-col items-start gap-1 rounded-[5px] border p-3 text-left transition-all ${
                           selected
-                            ? 'border-[#2C4B7C] bg-[#2C4B7C] text-white shadow-sm'
-                            : 'border-[#D8DEE6] bg-[#F8FAFC] text-[#223247] hover:border-[#2C4B7C]/50 hover:bg-white'
+                            ? 'border-[#2C4B7C] bg-[#3D4D6B] text-white shadow-sm'
+                            : 'border-[#D8DEE6] bg-[#F8FAFC] text-[#1E2D44] hover:border-[#2C4B7C]/50 hover:bg-white'
                         }`}
                       >
-                        <span className={selected ? 'text-[#F5C518]' : 'text-[#2C4B7C]'}>{opt.icon}</span>
+                        <span className={selected ? 'text-[#F5C518]' : 'text-[#21385C]'}>{opt.icon}</span>
                         <span className="text-xs font-bold leading-snug">{opt.label}</span>
                         <span className={`text-[11px] ${selected ? 'text-slate-200' : 'text-slate-500'}`}>
                           {opt.desc}
@@ -469,17 +469,17 @@ export const ReportsTab: React.FC<Props> = ({
 
               {/* Upload & Templates Row */}
               <div className="grid gap-4 lg:grid-cols-12">
-                <div className="lg:col-span-7 flex flex-col items-center justify-center rounded-[6px] border-2 border-dashed border-[#374A67]/35 bg-[#F8FAFC] p-6 text-center">
-                  <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-[#2C4B7C] text-white mb-3">
+                <div className="lg:col-span-7 flex flex-col items-center justify-center rounded-[6px] border-2 border-dashed border-[#3D4D6B]/35 bg-[#F8FAFC] p-6 text-center">
+                  <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-[#3D4D6B] text-white mb-3">
                     <Upload className="h-5 w-5" />
                   </span>
-                  <h4 className="text-sm font-bold text-[#223247]">
+                  <h4 className="text-sm font-bold text-[#1E2D44]">
                     2. Charger le fichier — {selectedImportMeta.label}
                   </h4>
                   <p className="mt-1 text-xs text-slate-600">
                     Formats pris en charge : <strong>.xlsx</strong>, <strong>.xlsm</strong>, <strong>.csv</strong> · Aperçu avant validation.
                   </p>
-                  <label className="mt-4 inline-flex cursor-pointer items-center gap-2 rounded-[5px] bg-[#0D6EFD] px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-[#0B5ED7] transition-colors">
+                  <label className="mt-4 inline-flex cursor-pointer items-center gap-2 rounded-[5px] bg-[#3D4D6B] px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-[#24344D] transition-colors">
                     <Upload className="h-3.5 w-3.5" />
                     {previewingImport ? 'Analyse du fichier...' : 'Sélectionner un fichier'}
                     <input
@@ -494,7 +494,7 @@ export const ReportsTab: React.FC<Props> = ({
 
                 <div className="lg:col-span-5 flex flex-col justify-between rounded-[6px] border border-[#D8DEE6] bg-white p-5">
                   <div>
-                    <h4 className="text-sm font-bold text-[#223247]">Modèles officiels</h4>
+                    <h4 className="text-sm font-bold text-[#1E2D44]">Modèles officiels</h4>
                     <p className="mt-1 text-xs text-slate-600">
                       Téléchargez le gabarit correspondant à <strong>{selectedImportMeta.label}</strong> pour garantir la conformité des colonnes.
                     </p>
@@ -521,7 +521,7 @@ export const ReportsTab: React.FC<Props> = ({
                       </Button>
                     </div>
                   </div>
-                  <div className="mt-4 rounded-[4px] border-l-4 border-l-[#374A67] bg-[#F8FAFC] px-3 py-2 text-[11px] text-slate-600">
+                  <div className="mt-4 rounded-[4px] border-l-4 border-l-[#3D4D6B] bg-[#F8FAFC] px-3 py-2 text-[11px] text-slate-600">
                     Les doublons sont détectés automatiquement et aucune écriture n&apos;est effectuée avant votre confirmation.
                   </div>
                 </div>
@@ -581,7 +581,7 @@ export const ReportsTab: React.FC<Props> = ({
                           {row.status === 'VALID' ? 'Valide' : row.status === 'DUPLICATE' ? 'Doublon' : 'Erreur'}
                         </Badge>
                       </div>
-                      <div className="text-[#223247] leading-snug">
+                      <div className="text-[#1E2D44] leading-snug">
                         {importPreview.kind === 'groups_topics' && (
                           <span>
                             <strong>{row.normalized.project_title || '—'}</strong> ·{' '}
@@ -649,7 +649,7 @@ export const ReportsTab: React.FC<Props> = ({
                               {row.status === 'VALID' ? 'Valide' : row.status === 'DUPLICATE' ? 'Doublon' : 'Erreur'}
                             </Badge>
                           </td>
-                          <td className="p-2.5 text-[#223247]">
+                          <td className="p-2.5 text-[#1E2D44]">
                             {importPreview.kind === 'groups_topics' && (
                               <span>
                                 <strong>{row.normalized.project_title || '—'}</strong> ·{' '}
@@ -756,10 +756,10 @@ export const ReportsTab: React.FC<Props> = ({
             {showPublishDocForm && (
               <form
                 onSubmit={onUploadDeptDoc}
-                className="grid gap-3 rounded-[5px] border border-[#B6D4FE] bg-[#F8FAFC] p-4 sm:grid-cols-12 items-end"
+                className="grid gap-3 rounded-[5px] border border-[#BFE4F7] bg-[#F8FAFC] p-4 sm:grid-cols-12 items-end"
               >
                 <div className="sm:col-span-4">
-                  <label className="label-field">Titre *</label>
+                  <label className="label-field">Titre <span className="text-red-600">*</span></label>
                   <input
                     required
                     minLength={3}
@@ -806,14 +806,14 @@ export const ReportsTab: React.FC<Props> = ({
                   </select>
                 </div>
                 <div className="sm:col-span-9">
-                  <label className="label-field">Fichier (PDF, DOCX, XLSX, CSV) *</label>
+                  <label className="label-field">Fichier (PDF, DOCX, XLSX, CSV) <span className="text-red-600">*</span></label>
                   <input
                     key={docInputKey}
                     type="file"
                     required
                     accept=".pdf,.docx,.doc,.xlsx,.xls,.csv,.pptx,.txt"
                     onChange={(e) => onNewDocFileChange(e.target.files?.[0] || null)}
-                    className="input-field bg-white py-1.5 text-xs file:mr-2 file:rounded file:border-0 file:bg-[#EFF6FF] file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-[#0D6EFD]"
+                    className="input-field bg-white py-1.5 text-xs file:mr-2 file:rounded file:border-0 file:bg-[#EBF6FC] file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-[#1E75AD]"
                   />
                 </div>
                 <div className="sm:col-span-3">
@@ -837,12 +837,12 @@ export const ReportsTab: React.FC<Props> = ({
                   {filteredDocs.map((doc) => (
                     <div
                       key={doc.id}
-                      className="rounded-[6px] border border-[#D8DEE6] bg-white p-3.5 text-xs space-y-2.5"
+                      className="univ-card-hover rounded-[6px] border border-[#CFD9E6] bg-white p-3.5 text-xs space-y-2.5"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="font-semibold text-[#2C4B7C] leading-snug">{doc.title}</span>
+                            <span className="font-semibold text-[#21385C] leading-snug">{doc.title}</span>
                             <Badge variant="navy">v{doc.version_number}</Badge>
                           </div>
                           <div className="mt-0.5 text-[11px] text-slate-500 break-all">
@@ -898,7 +898,7 @@ export const ReportsTab: React.FC<Props> = ({
                         <tr key={doc.id} className={idx % 2 === 0 ? 'bg-[#EFEFEF]/50' : 'bg-white'}>
                           <td className="p-2.5">
                             <div className="flex items-center gap-1.5">
-                              <span className="font-semibold text-[#2C4B7C]">{doc.title}</span>
+                              <span className="font-semibold text-[#21385C]">{doc.title}</span>
                               <Badge variant="navy">v{doc.version_number}</Badge>
                             </div>
                             <div className="text-[11px] text-slate-500">
