@@ -303,7 +303,7 @@ export const ProjectsTab: React.FC<Props> = ({
     <div className="space-y-4">
       {/* Top Category Switcher & Global Actions (hidden in standalone topics mode) */}
       {mode !== 'topics' && (
-        <div className="flex flex-col gap-2.5 rounded-[6px] border border-[#D8DEE6] bg-white p-2.5 sm:p-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-col gap-2 rounded-[6px] border border-[#CFD9E6] bg-white p-2 lg:flex-row lg:items-center lg:justify-between">
           <div
             className="admin-subtabs"
             role="tablist"

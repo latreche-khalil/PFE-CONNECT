@@ -235,7 +235,7 @@ export const SettingsTab: React.FC<Props> = ({
   return (
     <div className="space-y-4">
       {/* Top Sub-Tabs Switcher */}
-      <div className="flex flex-col gap-2.5 rounded-[6px] border border-[#D8DEE6] bg-white p-2.5 sm:p-3 lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex flex-col gap-2 rounded-[6px] border border-[#CFD9E6] bg-white p-2 lg:flex-row lg:items-center lg:justify-between">
         <div
           className="admin-subtabs"
           role="tablist"
@@ -279,10 +279,9 @@ export const SettingsTab: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* Section 1: Règles académiques */}
+      {/* Section 1: Règles académiques (centered without duplicate summary card) */}
       {activeSection === 'academic' && (
-        <div className="grid gap-5 lg:grid-cols-12">
-          <div className="min-w-0 lg:col-span-8">
+        <div className="mx-auto max-w-4xl">
             <Card title="Paramètres académiques du département">
               <form onSubmit={onSaveSettings} className="space-y-5">
                 {/* Subsection 1: Identité & Parcours */}
@@ -481,23 +480,18 @@ export const SettingsTab: React.FC<Props> = ({
                     ].map(({ state, setter, label }, i) => (
                       <label
                         key={i}
-                        className={`flex items-start justify-between gap-3 rounded-[5px] border p-3 text-xs cursor-pointer transition-colors ${
+                        className={`flex items-center justify-between gap-3 rounded-[5px] border px-3 py-2 text-xs cursor-pointer transition-colors ${
                           state
-                            ? 'border-emerald-200 bg-white text-slate-800'
+                            ? 'border-emerald-200 bg-white text-[#1E2D44]'
                             : 'border-slate-200 bg-slate-50 text-slate-500'
                         }`}
                       >
-                        <div className="space-y-1">
-                          <div className="font-medium leading-snug">{label}</div>
-                          <Badge variant={state ? 'green' : 'neutral'}>
-                            {state ? 'Active' : 'Désactivée'}
-                          </Badge>
-                        </div>
+                        <span className="font-medium leading-snug">{label}</span>
                         <input
                           type="checkbox"
                           checked={state}
                           onChange={(e) => setter(e.target.checked)}
-                          className="mt-0.5 h-4 w-4 shrink-0 accent-[#3D4D6B]"
+                          className="h-4 w-4 shrink-0 accent-[#3D4D6B]"
                         />
                       </label>
                     ))}
@@ -511,51 +505,6 @@ export const SettingsTab: React.FC<Props> = ({
                 </div>
               </form>
             </Card>
-          </div>
-
-          {/* Config Summary */}
-          <div className="min-w-0 space-y-4 lg:col-span-4">
-            <Card title="Résumé de la configuration active">
-              <dl className="space-y-2.5 text-xs">
-                {[
-                  { label: 'Année universitaire', value: acadYear },
-                  { label: 'Département', value: deptName },
-                  { label: 'Parcours configurés', value: String(parsedSpecs.length) },
-                  { label: 'Taille des groupes', value: `${minGroupSize} à ${maxGroupSize} étudiant(s)` },
-                  { label: 'Max projets / encadrant', value: String(maxProjPerSup) },
-                  { label: 'Durée soutenance', value: `${defenseDuration} min` },
-                  { label: 'Phases ouvertes', value: `${openPhasesCount} / ${phaseItems.length}` },
-                  { label: 'Calendrier strict', value: enforceDeadlines ? 'Activé' : 'Désactivé' },
-                  { label: "Critères d'évaluation", value: `${rubricCriteria.length} critères (100%)` },
-                ].map(({ label, value }) => (
-                  <div key={label} className="flex justify-between gap-2 border-b border-slate-100 pb-2">
-                    <dt className="text-slate-500">{label}</dt>
-                    <dd className="font-semibold text-[#1E2D44] text-right">{value}</dd>
-                  </div>
-                ))}
-              </dl>
-              <div className="mt-4 flex flex-col gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="secondary"
-                  className="w-full justify-center"
-                  onClick={() => setActiveSection('calendar')}
-                >
-                  <Calendar className="h-3.5 w-3.5" /> Modifier le calendrier PFE
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="secondary"
-                  className="w-full justify-center"
-                  onClick={() => setActiveSection('phases')}
-                >
-                  <ShieldCheck className="h-3.5 w-3.5" /> Piloter les phases actives
-                </Button>
-              </div>
-            </Card>
-          </div>
         </div>
       )}
 
@@ -1021,26 +970,24 @@ export const SettingsTab: React.FC<Props> = ({
             </div>
           }
         >
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
             {phaseItems.map((item) => {
               const checked = Boolean(campaignPhases[item.key]);
               return (
                 <label
                   key={item.key}
-                  className={`flex items-start justify-between gap-3 rounded-[6px] border p-4 text-xs cursor-pointer transition-colors ${
+                  title={item.desc}
+                  className={`flex items-center justify-between gap-3 rounded-[6px] border px-3.5 py-2.5 text-xs cursor-pointer transition-colors ${
                     checked
                       ? 'border-emerald-200 bg-emerald-50/50 text-emerald-950'
                       : 'border-amber-200 bg-amber-50/60 text-amber-950'
                   }`}
                 >
-                  <div className="space-y-1.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-bold text-[#21385C]">{item.label}</span>
-                      <Badge variant={checked ? 'green' : 'amber'}>
-                        {checked ? 'Ouverte' : 'Verrouillée'}
-                      </Badge>
-                    </div>
-                    <p className="text-[11px] leading-relaxed text-slate-600">{item.desc}</p>
+                  <div className="flex flex-wrap items-center gap-2 min-w-0">
+                    <span className="font-bold text-[#21385C]">{item.label}</span>
+                    <Badge variant={checked ? 'green' : 'amber'}>
+                      {checked ? 'Ouverte' : 'Verrouillée'}
+                    </Badge>
                   </div>
                   <input
                     type="checkbox"
@@ -1049,7 +996,7 @@ export const SettingsTab: React.FC<Props> = ({
                     onChange={(e) =>
                       onSavePhases({ ...campaignPhases, [item.key]: e.target.checked })
                     }
-                    className="mt-0.5 h-4 w-4 shrink-0 accent-[#3D4D6B]"
+                    className="h-4 w-4 shrink-0 accent-[#3D4D6B]"
                   />
                 </label>
               );

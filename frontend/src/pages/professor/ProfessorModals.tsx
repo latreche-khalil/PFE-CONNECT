@@ -260,7 +260,7 @@ export const ProfessorModals: React.FC<ProfessorModalsProps> = ({
             disabled={revisionStatus === 'APPROVED'}
             value={revisionStatus === 'APPROVED' ? 100 : revisionProgress}
             onChange={(e) => onChangeRevisionProgress(Number(e.target.value))}
-            className="w-full accent-[#0D6EFD]"
+            className="w-full accent-[#1E75AD]"
           />
         </div>
         <div>

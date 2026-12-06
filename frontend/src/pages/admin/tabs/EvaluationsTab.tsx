@@ -90,7 +90,7 @@ export const EvaluationsTab: React.FC<Props> = ({
   return (
     <div className="space-y-4">
       {/* Top Sub-Tabs Switcher */}
-      <div className="flex flex-col gap-2.5 rounded-[6px] border border-[#D8DEE6] bg-white p-2.5 sm:p-3 xl:flex-row xl:items-center xl:justify-between">
+      <div className="flex flex-col gap-2 rounded-[6px] border border-[#CFD9E6] bg-white p-2 xl:flex-row xl:items-center xl:justify-between">
         <div
           className="admin-subtabs"
           role="tablist"
@@ -387,11 +387,11 @@ export const EvaluationsTab: React.FC<Props> = ({
           }
         >
           <form onSubmit={onSaveRubric} className="space-y-3">
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
               {rubricCriteria.map((c, idx) => (
-                <div key={c.key} className="rounded border border-[#D8DEE6] bg-[#F8FAFC] p-3">
-                  <label className="label-field">{c.label}</label>
-                  <div className="flex items-center gap-2">
+                <div key={c.key} className="flex items-center justify-between gap-2 rounded-[5px] border border-[#CFD9E6] bg-[#F8FAFC] px-3 py-2">
+                  <label className="text-xs font-bold text-[#21385C] truncate">{c.label}</label>
+                  <div className="flex items-center gap-1 shrink-0">
                     <input
                       type="number" min={0} max={100} step={5}
                       value={c.weight}
@@ -400,7 +400,7 @@ export const EvaluationsTab: React.FC<Props> = ({
                         next[idx] = { ...next[idx], weight: Number(e.target.value) };
                         onRubricChange(next);
                       }}
-                      className="input-field font-bold bg-white"
+                      className="input-field w-16 py-1 px-2 text-center text-xs font-bold bg-white"
                     />
                     <span className="text-xs font-bold text-[#3D4D6B]">%</span>
                   </div>

@@ -236,7 +236,7 @@ export const StudentModals: React.FC<StudentModalsProps> = ({
             )}
 
             <div className="rounded border border-[#D8DEE6] bg-white p-3.5">
-              <div className="font-bold text-[#374A67] mb-1">Description &amp; Objectifs du PFE</div>
+              <div className="font-bold text-[#3D4D6B] mb-1">Description &amp; Objectifs du PFE</div>
               <p className="text-[13px] leading-relaxed text-slate-700">{tp.description}</p>
               {tp.expected_objectives && (
                 <p className="mt-2 text-xs text-slate-600">
@@ -247,7 +247,7 @@ export const StudentModals: React.FC<StudentModalsProps> = ({
 
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="rounded border border-[#D8DEE6] bg-white p-3">
-                <div className="font-bold text-[#374A67] mb-1.5">Compétences requises</div>
+                <div className="font-bold text-[#3D4D6B] mb-1.5">Compétences requises</div>
                 <div className="flex flex-wrap gap-1">
                   {tp.required_skills.map((sk) => (
                     <Badge key={sk} variant="neutral">{sk}</Badge>
@@ -255,7 +255,7 @@ export const StudentModals: React.FC<StudentModalsProps> = ({
                 </div>
               </div>
               <div className="rounded border border-[#D8DEE6] bg-white p-3">
-                <div className="font-bold text-[#374A67] mb-1.5">Technologies &amp; Outils</div>
+                <div className="font-bold text-[#3D4D6B] mb-1.5">Technologies &amp; Outils</div>
                 <div className="flex flex-wrap gap-1">
                   {tp.required_technologies.length > 0 ? (
                     tp.required_technologies.map((tech) => (
@@ -272,7 +272,7 @@ export const StudentModals: React.FC<StudentModalsProps> = ({
               <div className="grid gap-3 sm:grid-cols-2">
                 {prefSkills.length > 0 && (
                   <div className="rounded border border-[#D8DEE6] bg-white p-3">
-                    <div className="font-bold text-[#374A67] mb-1.5">Compétences appréciées (bonus)</div>
+                    <div className="font-bold text-[#3D4D6B] mb-1.5">Compétences appréciées (bonus)</div>
                     <div className="flex flex-wrap gap-1">
                       {prefSkills.map((sk) => (
                         <Badge key={sk} variant="teal">+ {sk}</Badge>
@@ -282,7 +282,7 @@ export const StudentModals: React.FC<StudentModalsProps> = ({
                 )}
                 {keywords.length > 0 && (
                   <div className="rounded border border-[#D8DEE6] bg-white p-3">
-                    <div className="font-bold text-[#374A67] mb-1.5">Mots-clés</div>
+                    <div className="font-bold text-[#3D4D6B] mb-1.5">Mots-clés</div>
                     <div className="flex flex-wrap gap-1">
                       {keywords.map((kw) => (
                         <span key={kw} className="rounded border border-[#D8DEE6] bg-[#F8FAFC] px-2 py-0.5 text-[11px] font-medium text-slate-600">#{kw}</span>
@@ -295,7 +295,7 @@ export const StudentModals: React.FC<StudentModalsProps> = ({
 
             {deliverables.length > 0 && (
               <div className="rounded border border-[#D8DEE6] bg-white p-3">
-                <div className="font-bold text-[#374A67] mb-1.5">Livrables attendus</div>
+                <div className="font-bold text-[#3D4D6B] mb-1.5">Livrables attendus</div>
                 <ul className="grid gap-1 sm:grid-cols-2 text-slate-700">
                   {deliverables.map((deliv) => (
                     <li key={deliv} className="flex items-center gap-1.5">
@@ -365,7 +365,7 @@ export const StudentModals: React.FC<StudentModalsProps> = ({
 
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="rounded border border-[#D8DEE6] bg-white p-3">
-                <div className="font-bold text-[#374A67] mb-1.5">Compétences &amp; Technologies</div>
+                <div className="font-bold text-[#3D4D6B] mb-1.5">Compétences &amp; Technologies</div>
                 <div className="flex flex-wrap gap-1">
                   {[
                     ...(selectedProfProfile.technical_skills || []),
@@ -377,7 +377,7 @@ export const StudentModals: React.FC<StudentModalsProps> = ({
                 </div>
               </div>
               <div className="rounded border border-[#D8DEE6] bg-white p-3">
-                <div className="font-bold text-[#374A67] mb-1.5">Axes de recherche</div>
+                <div className="font-bold text-[#3D4D6B] mb-1.5">Axes de recherche</div>
                 <ul className="list-disc pl-4 space-y-1 text-slate-700">
                   {(selectedProfProfile.research_interests || []).map((ri, i) => (
                     <li key={i}>{ri}</li>
@@ -388,7 +388,7 @@ export const StudentModals: React.FC<StudentModalsProps> = ({
 
             {selectedProfProfile.supervision_history?.length > 0 && (
               <div className="rounded border border-[#D8DEE6] bg-white p-3">
-                <div className="font-bold text-[#374A67] mb-1.5">Exemples de PFE déjà encadrés</div>
+                <div className="font-bold text-[#3D4D6B] mb-1.5">Exemples de PFE déjà encadrés</div>
                 <ul className="list-disc pl-4 space-y-1 text-slate-700">
                   {selectedProfProfile.supervision_history.map((h, i) => (
                     <li key={i}>{h}</li>
@@ -398,7 +398,7 @@ export const StudentModals: React.FC<StudentModalsProps> = ({
             )}
 
             <div className="rounded border border-[#D8DEE6] bg-white p-3">
-              <div className="font-bold text-[#374A67] mb-2">
+              <div className="font-bold text-[#3D4D6B] mb-2">
                 Sujets PFE proposés par cet enseignant ({profTopics.length})
               </div>
               {profTopics.length === 0 ? (

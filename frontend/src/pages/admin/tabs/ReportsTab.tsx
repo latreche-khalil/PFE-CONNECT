@@ -10,7 +10,6 @@ import {
   FolderKanban,
   FolderOpen,
   GraduationCap,
-  Info,
   Plus,
   Trash2,
   Upload,
@@ -137,7 +136,7 @@ export const ReportsTab: React.FC<Props> = ({
   return (
     <div className="space-y-4">
       {/* Unified Top Sub-Tabs Bar */}
-      <div className="flex flex-col gap-2.5 rounded-[6px] border border-[#D8DEE6] bg-white p-2.5 sm:p-3 lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex flex-col gap-2 rounded-[6px] border border-[#CFD9E6] bg-white p-2 lg:flex-row lg:items-center lg:justify-between">
         <div
           className="admin-subtabs"
           role="tablist"
@@ -407,29 +406,6 @@ export const ReportsTab: React.FC<Props> = ({
                 <Download className="h-3.5 w-3.5" /> Télécharger le PV (.xlsx)
               </Button>
             </div>
-
-            {/* Scope & Import Shortcut */}
-            <div className="univ-card-hover flex flex-col justify-between rounded-[6px] border border-[#D8DEE6] border-t-[3px] border-t-slate-500 bg-white p-4 shadow-[0_1px_3px_rgba(34,50,71,0.04)]">
-              <div className="flex items-start gap-3">
-                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[5px] bg-slate-100 text-[#3D4D6B]">
-                  <Info className="h-4 w-4" />
-                </span>
-                <div>
-                  <h4 className="text-sm font-bold text-[#1E2D44]">Périmètre &amp; Import en masse</h4>
-                  <p className="mt-0.5 text-xs text-slate-600">
-                    Année <strong>{acadYear || '2026/2027'}</strong> · Tous les exports sont générés en direct au format Excel (.xlsx).
-                  </p>
-                </div>
-              </div>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => onSubTabChange('import')}
-                className="mt-4 w-full justify-center border border-[#D8DEE6]"
-              >
-                <Upload className="h-3.5 w-3.5" /> Aller vers l&apos;Import Excel / CSV
-              </Button>
-            </div>
           </div>
         </div>
       )}
@@ -439,49 +415,51 @@ export const ReportsTab: React.FC<Props> = ({
         <div className="space-y-4">
           <Card title="Importer des données en masse (Excel / CSV)">
             <div className="space-y-5">
-              {/* Visual Import Type Selector */}
+              {/* Compact Import Type Selector */}
               <div>
-                <div className="label-field mb-2">1. Choisissez le type de données à importer</div>
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
+                <div className="label-field mb-1.5">1. Type de données à importer</div>
+                <div className="flex flex-wrap gap-2">
                   {IMPORT_OPTIONS.map((opt) => {
                     const selected = importKind === opt.id;
                     return (
                       <button
                         key={opt.id}
                         type="button"
+                        title={opt.desc}
                         onClick={() => onImportKindChange(opt.id)}
-                        className={`flex flex-col items-start gap-1 rounded-[5px] border p-3 text-left transition-all ${
+                        className={`inline-flex items-center gap-1.5 rounded-[5px] border px-3 py-1.5 text-xs font-semibold transition-all ${
                           selected
-                            ? 'border-[#2C4B7C] bg-[#3D4D6B] text-white shadow-sm'
-                            : 'border-[#D8DEE6] bg-[#F8FAFC] text-[#1E2D44] hover:border-[#2C4B7C]/50 hover:bg-white'
+                            ? 'border-[#3D4D6B] bg-[#3D4D6B] text-white shadow-[2px_2px_0px_0px_#21385C]'
+                            : 'border-[#CFD9E6] bg-[#F8FAFC] text-[#21385C] hover:border-[#3D4D6B] hover:bg-white'
                         }`}
                       >
-                        <span className={selected ? 'text-[#F5C518]' : 'text-[#21385C]'}>{opt.icon}</span>
-                        <span className="text-xs font-bold leading-snug">{opt.label}</span>
-                        <span className={`text-[11px] ${selected ? 'text-slate-200' : 'text-slate-500'}`}>
-                          {opt.desc}
-                        </span>
+                        <span className={selected ? 'text-[#F5C518]' : 'text-[#2896D3]'}>{opt.icon}</span>
+                        <span>{opt.label}</span>
                       </button>
                     );
                   })}
                 </div>
               </div>
 
-              {/* Upload & Templates Row */}
-              <div className="grid gap-4 lg:grid-cols-12">
-                <div className="lg:col-span-7 flex flex-col items-center justify-center rounded-[6px] border-2 border-dashed border-[#3D4D6B]/35 bg-[#F8FAFC] p-6 text-center">
-                  <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-[#3D4D6B] text-white mb-3">
-                    <Upload className="h-5 w-5" />
-                  </span>
-                  <h4 className="text-sm font-bold text-[#1E2D44]">
-                    2. Charger le fichier — {selectedImportMeta.label}
-                  </h4>
-                  <p className="mt-1 text-xs text-slate-600">
-                    Formats pris en charge : <strong>.xlsx</strong>, <strong>.xlsm</strong>, <strong>.csv</strong> · Aperçu avant validation.
-                  </p>
-                  <label className="mt-4 inline-flex cursor-pointer items-center gap-2 rounded-[5px] bg-[#3D4D6B] px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-[#24344D] transition-colors">
+              {/* Compact Upload & Templates Strip */}
+              <div className="grid gap-3 lg:grid-cols-12">
+                <div className="lg:col-span-7 flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-dashed border-[#3D4D6B]/45 bg-[#F8FAFC] px-4 py-3.5">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[5px] bg-[#3D4D6B] text-white">
+                      <Upload className="h-4 w-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-[#21385C] truncate">
+                        2. Fichier — {selectedImportMeta.label}
+                      </div>
+                      <div className="text-[11px] text-[#2E415B]">
+                        Formats : <strong>.xlsx, .xlsm, .csv</strong> · aperçu avant validation
+                      </div>
+                    </div>
+                  </div>
+                  <label className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-[5px] bg-[#3D4D6B] px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-[#24344D] transition-colors">
                     <Upload className="h-3.5 w-3.5" />
-                    {previewingImport ? 'Analyse du fichier...' : 'Sélectionner un fichier'}
+                    {previewingImport ? 'Analyse...' : 'Sélectionner'}
                     <input
                       type="file"
                       accept=".xlsx,.xlsm,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -492,37 +470,30 @@ export const ReportsTab: React.FC<Props> = ({
                   </label>
                 </div>
 
-                <div className="lg:col-span-5 flex flex-col justify-between rounded-[6px] border border-[#D8DEE6] bg-white p-5">
-                  <div>
-                    <h4 className="text-sm font-bold text-[#1E2D44]">Modèles officiels</h4>
-                    <p className="mt-1 text-xs text-slate-600">
-                      Téléchargez le gabarit correspondant à <strong>{selectedImportMeta.label}</strong> pour garantir la conformité des colonnes.
-                    </p>
-                    <div className="mt-3 flex flex-col gap-2">
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() =>
-                          onDownloadCsv(`/reporting/templates/${importKind}.xlsx`, `modele_import_${importKind}.xlsx`)
-                        }
-                        className="w-full justify-center"
-                      >
-                        <Download className="h-3.5 w-3.5" /> Modèle Excel (.xlsx)
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() =>
-                          onDownloadCsv(`/reporting/templates/${importKind}.csv`, `modele_import_${importKind}.csv`)
-                        }
-                        className="w-full justify-center"
-                      >
-                        <Download className="h-3.5 w-3.5" /> Modèle CSV (.csv)
-                      </Button>
-                    </div>
+                <div className="lg:col-span-5 flex flex-wrap items-center justify-between gap-2.5 rounded-[6px] border border-[#CFD9E6] bg-white px-4 py-3.5">
+                  <div className="text-xs">
+                    <div className="font-bold text-[#21385C]">Modèles officiels</div>
+                    <div className="text-[11px] text-[#2E415B]">Colonnes conformes</div>
                   </div>
-                  <div className="mt-4 rounded-[4px] border-l-4 border-l-[#3D4D6B] bg-[#F8FAFC] px-3 py-2 text-[11px] text-slate-600">
-                    Les doublons sont détectés automatiquement et aucune écriture n&apos;est effectuée avant votre confirmation.
+                  <div className="flex flex-wrap gap-1.5">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() =>
+                        onDownloadCsv(`/reporting/templates/${importKind}.xlsx`, `modele_import_${importKind}.xlsx`)
+                      }
+                    >
+                      <Download className="h-3.5 w-3.5" /> .xlsx
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() =>
+                        onDownloadCsv(`/reporting/templates/${importKind}.csv`, `modele_import_${importKind}.csv`)
+                      }
+                    >
+                      <Download className="h-3.5 w-3.5" /> .csv
+                    </Button>
                   </div>
                 </div>
               </div>

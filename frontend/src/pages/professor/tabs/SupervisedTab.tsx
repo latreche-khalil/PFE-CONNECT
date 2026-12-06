@@ -112,7 +112,7 @@ export const ProfessorSupervisedTab: React.FC<ProfessorSupervisedTabProps> = ({
                     type="button"
                     onClick={() => onToggleExpandMilestones(p.id)}
                     aria-expanded={isExpanded}
-                    className="flex w-full items-center justify-between rounded-[4px] border border-[#D8DEE6] bg-white px-3 py-2 text-left text-xs font-bold text-[#374A67] transition hover:bg-[#F0F4F8]"
+                    className="flex w-full items-center justify-between rounded-[4px] border border-[#D8DEE6] bg-white px-3 py-2 text-left text-xs font-bold text-[#3D4D6B] transition hover:bg-[#F0F4F8]"
                   >
                     <span className="flex items-center gap-2">
                       {isExpanded ? (

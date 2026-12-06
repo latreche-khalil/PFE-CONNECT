@@ -541,7 +541,7 @@ export const ProjectWorkspacePage: React.FC = () => {
                       s.state === 'completed'
                         ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
                         : s.state === 'current'
-                        ? 'border-[#3D4D6B] bg-[#EBF6FC] text-[#1E75AD] ring-1 ring-[#0D6EFD]/30'
+                        ? 'border-[#3D4D6B] bg-[#EBF6FC] text-[#1E75AD] ring-1 ring-[#1E75AD]/30'
                         : 'border-[#D8DEE6] bg-[#F8FAFC] text-slate-400'
                     }`}
                   >

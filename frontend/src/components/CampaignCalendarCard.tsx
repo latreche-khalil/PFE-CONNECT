@@ -127,7 +127,7 @@ export const CampaignCalendarCard: React.FC<{
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="font-bold text-[#21385C]">{activePhase.label}</span>
             <span className="inline-flex items-center gap-1 text-[#1E3A5F]">
-              <Calendar className="h-3.5 w-3.5 text-[#0D6EFD] shrink-0" />
+              <Calendar className="h-3.5 w-3.5 text-[#1E75AD] shrink-0" />
               {formatDateRangeFr(activePhase.start_date, activePhase.end_date)}
             </span>
           </div>
@@ -146,7 +146,7 @@ export const CampaignCalendarCard: React.FC<{
               key={p.key}
               className={`rounded-[6px] border p-3 text-xs transition-colors ${
                 isHighlighted
-                  ? 'border-[#0D6EFD] bg-[#EFF6FF]/70 ring-1 ring-[#0D6EFD]/25'
+                  ? 'border-[#1E75AD] bg-[#EFF6FF]/70 ring-1 ring-[#1E75AD]/25'
                   : isOpen
                   ? 'border-emerald-200 bg-emerald-50/40'
                   : isClosed
@@ -161,7 +161,7 @@ export const CampaignCalendarCard: React.FC<{
                 <Badge variant={badge.variant}>{badge.label}</Badge>
               </div>
               <div className="mt-2 flex items-center gap-1.5 font-semibold text-[#1E3A5F]">
-                <Calendar className="h-3.5 w-3.5 text-[#0D6EFD] shrink-0" />
+                <Calendar className="h-3.5 w-3.5 text-[#1E75AD] shrink-0" />
                 <span>{formatDateRangeFr(p.start_date, p.end_date)}</span>
               </div>
               {p.description ? (
@@ -197,7 +197,7 @@ export const PhaseDeadlineBanner: React.FC<{
           ? 'border-red-200 border-l-red-600 bg-red-50/70 text-red-900'
           : isUpcoming
           ? 'border-amber-200 border-l-amber-500 bg-amber-50/70 text-amber-900'
-          : 'border-[#B6D4FE] border-l-[#0D6EFD] bg-[#EFF6FF]/70 text-[#1E3A5F]'
+          : 'border-[#B6D4FE] border-l-[#1E75AD] bg-[#EFF6FF]/70 text-[#1E3A5F]'
       }`}
     >
       <div className="flex items-center gap-2">

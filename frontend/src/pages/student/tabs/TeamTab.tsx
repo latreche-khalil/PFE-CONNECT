@@ -200,7 +200,7 @@ export const TeamTab: React.FC<Props> = ({
       ) : (
         /* Already in a team */
         <>
-          <div className="rounded-[4px] border border-[#B6D4FE] border-l-4 border-l-[#0D6EFD] bg-[#EFF6FF] p-4">
+          <div className="rounded-[4px] border border-[#B6D4FE] border-l-4 border-l-[#1E75AD] bg-[#EFF6FF] p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <div className="flex flex-wrap items-center gap-2">

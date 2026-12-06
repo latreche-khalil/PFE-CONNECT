@@ -132,7 +132,7 @@ export const AppShell: React.FC<{
 
   return (
     <div className="min-h-screen bg-[#F3F5FA] text-[#1E2D44] flex flex-col">
-      {/* Tier 1: Official University Institutional Top Bar (#374A67) */}
+      {/* Tier 1: Official University Institutional Top Bar (#3D4D6B) */}
       <header className="univ-header sticky top-0 z-30 text-white shadow-sm">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-3 py-2.5 sm:px-4 lg:px-6">
           {/* Left Circular University Crest + Brand */}

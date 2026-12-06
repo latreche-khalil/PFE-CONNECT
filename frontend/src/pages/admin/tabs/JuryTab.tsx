@@ -184,11 +184,11 @@ export const JuryTab: React.FC<Props> = ({
     w.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"/><title>Planning des Soutenances PFE</title>
       <style>
         body{font-family:'Segoe UI',Arial,sans-serif;color:#1e293b;margin:24px;font-size:12px}
-        .hdr{text-align:center;border-bottom:2px solid #2C4B7C;padding-bottom:10px;margin-bottom:16px}
-        .hdr h1{margin:4px 0;font-size:16px;color:#2C4B7C;text-transform:uppercase}
+        .hdr{text-align:center;border-bottom:2px solid #21385C;padding-bottom:10px;margin-bottom:16px}
+        .hdr h1{margin:4px 0;font-size:16px;color:#21385C;text-transform:uppercase}
         .hdr p{margin:2px 0;font-size:11px;color:#475569}
         table{width:100%;border-collapse:collapse;margin-top:8px}
-        th{background:#2C4B7C;color:#fff;text-align:left;padding:7px 8px;font-size:11px;border:1px solid #cbd5e1}
+        th{background:#21385C;color:#fff;text-align:left;padding:7px 8px;font-size:11px;border:1px solid #cbd5e1}
         td{padding:7px 8px;border:1px solid #cbd5e1;vertical-align:top;line-height:1.4}
         tr:nth-child(even) td{background:#f8fafc}
         span{color:#475569;font-size:11px}
@@ -248,7 +248,7 @@ export const JuryTab: React.FC<Props> = ({
   return (
     <div className="space-y-4">
       {/* Unified Top Sub-Tabs Bar */}
-      <div className="flex flex-col gap-2.5 rounded-[6px] border border-[#D8DEE6] bg-white p-2.5 sm:p-3 xl:flex-row xl:items-center xl:justify-between">
+      <div className="flex flex-col gap-2 rounded-[6px] border border-[#CFD9E6] bg-white p-2 xl:flex-row xl:items-center xl:justify-between">
         <div
           className="admin-subtabs"
           role="tablist"
@@ -649,73 +649,63 @@ export const JuryTab: React.FC<Props> = ({
             </Button>
           }
         >
-          <div className="space-y-6">
-            {/* Block 1: Parallel Defenses per Room (1 to 3) */}
-            <div className="space-y-3 rounded-[6px] border border-[#D8DEE6] bg-[#F8FAFC] p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <div className="text-xs font-bold uppercase tracking-wide text-[#21385C]">
-                    1. Nombre de soutenances simultanées par salle (Min : 1 · Max : 3)
-                  </div>
-                  <p className="mt-0.5 text-xs text-slate-600">
-                    Définissez combien de groupes et de jurys distincts peuvent soutenir en parallèle dans une même salle sur le même créneau.
-                  </p>
+          <div className="space-y-4">
+            {/* Block 1: Compact Parallel Defenses Selector (1 to 3) */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-[#CFD9E6] bg-[#F8FAFC] px-4 py-3">
+              <div className="space-y-2">
+                <div className="text-xs font-bold uppercase tracking-wide text-[#21385C]">
+                  1. Soutenances simultanées par salle
                 </div>
-                <Badge variant="navy">
-                  Capacité totale : {totalRoomSlotCapacity} place(s)
-                </Badge>
-              </div>
-
-              <div className="grid gap-3 md:grid-cols-3">
-                {[
-                  {
-                    val: 1,
-                    title: '1 soutenance / salle',
-                    sub: 'Mode classique',
-                    desc: '1 seul jury et 1 seul groupe d’étudiants par salle et par créneau.',
-                  },
-                  {
-                    val: 2,
-                    title: '2 soutenances / salle',
-                    sub: 'Mode parallèle',
-                    desc: 'Jusqu’à 2 jurys distincts et 2 groupes simultanément dans la même salle.',
-                  },
-                  {
-                    val: 3,
-                    title: '3 soutenances / salle',
-                    sub: 'Mode intensif (Max)',
-                    desc: 'Jusqu’à 3 jurys distincts et 3 groupes simultanément dans la même salle.',
-                  },
-                ].map((opt) => {
-                  const selected = maxPerRoom === opt.val;
-                  return (
-                    <button
-                      key={opt.val}
-                      type="button"
-                      onClick={() => onMaxDefensesPerRoomSlotChange(opt.val)}
-                      className={`rounded-[6px] border p-4 text-left transition-all ${
-                        selected
-                          ? 'border-[#2C4B7C] bg-[#3D4D6B] text-white shadow-sm'
-                          : 'border-[#D8DEE6] bg-white text-[#1E2D44] hover:border-[#2C4B7C]/50'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-bold">{opt.title}</span>
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    {
+                      val: 1,
+                      title: '1 / salle',
+                      sub: 'Classique',
+                      desc: '1 seul jury et 1 seul groupe par salle et par créneau.',
+                    },
+                    {
+                      val: 2,
+                      title: '2 / salle',
+                      sub: 'Parallèle',
+                      desc: 'Jusqu’à 2 jurys distincts et 2 groupes simultanément.',
+                    },
+                    {
+                      val: 3,
+                      title: '3 / salle',
+                      sub: 'Intensif',
+                      desc: 'Jusqu’à 3 jurys distincts et 3 groupes simultanément.',
+                    },
+                  ].map((opt) => {
+                    const selected = maxPerRoom === opt.val;
+                    return (
+                      <button
+                        key={opt.val}
+                        type="button"
+                        title={opt.desc}
+                        onClick={() => onMaxDefensesPerRoomSlotChange(opt.val)}
+                        className={`inline-flex items-center gap-2 rounded-[5px] border px-3 py-1.5 text-xs font-semibold transition-all ${
+                          selected
+                            ? 'border-[#3D4D6B] bg-[#3D4D6B] text-white shadow-[2px_2px_0px_0px_#21385C]'
+                            : 'border-[#CFD9E6] bg-white text-[#21385C] hover:border-[#3D4D6B]'
+                        }`}
+                      >
+                        <span>{opt.title}</span>
                         <span
-                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
                             selected ? 'bg-white/20 text-white' : 'bg-[#EBF6FC] text-[#21385C]'
                           }`}
                         >
                           {opt.sub}
                         </span>
-                      </div>
-                      <p className={`mt-1.5 text-xs ${selected ? 'text-slate-200' : 'text-slate-600'}`}>
-                        {opt.desc}
-                      </p>
-                    </button>
-                  );
-                })}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
+              <Badge variant="navy">
+                Capacité totale : {totalRoomSlotCapacity} place(s)
+              </Badge>
             </div>
 
             {/* Block 2: Evaluators & Solver Rules */}

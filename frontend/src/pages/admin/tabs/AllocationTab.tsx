@@ -57,7 +57,7 @@ export const AllocationTab: React.FC<Props> = ({
   return (
     <div className="space-y-4">
       {/* Top Sub-Tabs Switcher */}
-      <div className="flex flex-col gap-2.5 rounded-[6px] border border-[#D8DEE6] bg-white p-2.5 sm:p-3 lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex flex-col gap-2 rounded-[6px] border border-[#CFD9E6] bg-white p-2 lg:flex-row lg:items-center lg:justify-between">
         <div
           className="admin-subtabs"
           role="tablist"
@@ -116,19 +116,9 @@ export const AllocationTab: React.FC<Props> = ({
           }
         >
           {awaitingCount === 0 && (
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-[5px] border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs text-amber-950">
-              <span>
-                <strong>Aucun projet en attente d&apos;encadrant</strong> ({projects.length} projet(s) ·{' '}
-                {professors.length} enseignants). Importez vos groupes et sujets ou ajoutez-en un.
-              </span>
-              <div className="flex flex-wrap gap-2">
-                <Button size="sm" variant="secondary" onClick={onOpenImport}>
-                  <Upload className="h-3.5 w-3.5" /> Importer Excel
-                </Button>
-                <Button size="sm" onClick={onShowProjectModal}>
-                  <Plus className="h-3.5 w-3.5" /> Ajouter manuellement
-                </Button>
-              </div>
+            <div className="mb-4 rounded-[5px] border border-amber-200 bg-amber-50/70 px-4 py-2.5 text-xs text-amber-950">
+              <strong>Aucun projet en attente d&apos;encadrant</strong> ({projects.length} projet(s) ·{' '}
+              {professors.length} enseignants). Utilisez les boutons ci-dessus pour importer ou ajouter un projet.
             </div>
           )}
 

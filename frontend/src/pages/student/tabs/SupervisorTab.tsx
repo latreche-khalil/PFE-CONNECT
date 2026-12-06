@@ -135,7 +135,7 @@ export const SupervisorTab: React.FC<Props> = ({
           <div className="space-y-3">
             <div className="grid gap-3 sm:grid-cols-3 text-xs">
               <div className="rounded border border-[#D8DEE6] bg-[#F8FAFC] p-3">
-                <div className="flex items-center gap-1.5 font-bold uppercase text-[11px] text-[#374A67]">
+                <div className="flex items-center gap-1.5 font-bold uppercase text-[11px] text-[#3D4D6B]">
                   <Calendar className="h-3.5 w-3.5 text-[#1E75AD]" /> Date &amp; Horaire
                 </div>
                 <div className="mt-1 font-bold text-[#21385C]">
@@ -143,11 +143,11 @@ export const SupervisorTab: React.FC<Props> = ({
                 </div>
               </div>
               <div className="rounded border border-[#D8DEE6] bg-[#F8FAFC] p-3">
-                <div className="font-bold uppercase text-[11px] text-[#374A67]">Salle</div>
+                <div className="font-bold uppercase text-[11px] text-[#3D4D6B]">Salle</div>
                 <div className="mt-1 font-bold text-[#21385C]">{defenseSchedule.room_name} ({defenseSchedule.room_building})</div>
               </div>
               <div className="rounded border border-[#D8DEE6] bg-[#F8FAFC] p-3">
-                <div className="font-bold uppercase text-[11px] text-[#374A67]">Jury</div>
+                <div className="font-bold uppercase text-[11px] text-[#3D4D6B]">Jury</div>
                 <div className="mt-1 font-bold text-emerald-700">{defenseSchedule.jury_members.length} membres affectés</div>
               </div>
             </div>
@@ -186,7 +186,7 @@ export const SupervisorTab: React.FC<Props> = ({
             </div>
             {publishedGrade.defense_result.organized_feedback?.length > 0 && (
               <div className="space-y-2">
-                <div className="text-xs font-bold uppercase text-[#374A67]">Synthèse organisée des observations du jury</div>
+                <div className="text-xs font-bold uppercase text-[#3D4D6B]">Synthèse organisée des observations du jury</div>
                 {publishedGrade.defense_result.organized_feedback.map((fb: any, i: number) => (
                   <div key={i} className="rounded border border-[#D8DEE6] bg-[#F8FAFC] p-3 text-xs">
                     <div className="flex items-center justify-between">

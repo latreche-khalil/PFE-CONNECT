@@ -459,7 +459,7 @@ export const ProfessorTopicsTab: React.FC<ProfessorTopicsTabProps> = ({
                   </div>
                 </div>
                 {tp.problem_statement && tp.problem_statement !== tp.description && (
-                  <p className="text-[11px] font-medium text-[#374A67]">
+                  <p className="text-[11px] font-medium text-[#3D4D6B]">
                     Problématique : {tp.problem_statement}
                   </p>
                 )}

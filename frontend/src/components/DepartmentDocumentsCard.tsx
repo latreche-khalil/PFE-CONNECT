@@ -101,7 +101,7 @@ export const DepartmentDocumentsCard: React.FC<{ defaultExpanded?: boolean }> = 
             className="flex flex-wrap items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0 text-xs"
           >
             <div className="flex items-start gap-2.5 min-w-0">
-              <FileText className="mt-0.5 h-4 w-4 shrink-0 text-[#0D6EFD]" />
+              <FileText className="mt-0.5 h-4 w-4 shrink-0 text-[#1E75AD]" />
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="font-semibold text-[#21385C]">{doc.title}</span>
