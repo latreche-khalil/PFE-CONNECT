@@ -17,7 +17,7 @@ import uuid
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
 
@@ -56,6 +56,15 @@ class CreateDocumentRequest(BaseModel):
     title: str = Field(min_length=3, max_length=200)
     file_url: str = Field(min_length=4, max_length=400)
     notes: str = Field(default="", max_length=1500)
+
+    @field_validator("file_url")
+    @classmethod
+    def validate_safe_file_url(cls, v: str) -> str:
+        clean = (v or "").strip()
+        lower = clean.lower()
+        if not (lower.startswith("https://") or lower.startswith("http://") or lower.startswith("/api/v1/")):
+            raise ValueError("L'URL du document doit commencer par https:// ou http://.")
+        return clean
 
 
 class ReviewDocumentRequest(BaseModel):
@@ -479,11 +488,19 @@ def upload_project_document_file(
             detail=f"Format non autorisé ({ext or 'inconnu'}). Formats acceptés : {', '.join(sorted(ALLOWED_EXTENSIONS))}",
         )
 
-    content = file.file.read()
+    chunks: List[bytes] = []
+    total_bytes = 0
+    while True:
+        chunk = file.file.read(65536)
+        if not chunk:
+            break
+        total_bytes += len(chunk)
+        if total_bytes > MAX_UPLOAD_BYTES:
+            raise HTTPException(status_code=413, detail="Fichier trop volumineux (maximum 15 Mo).")
+        chunks.append(chunk)
+    content = b"".join(chunks)
     if not content:
         raise HTTPException(status_code=400, detail="Le fichier téléversé est vide.")
-    if len(content) > MAX_UPLOAD_BYTES:
-        raise HTTPException(status_code=413, detail="Fichier trop volumineux (maximum 15 Mo).")
 
     max_v = (
         db.query(func.max(ProjectDocument.version_number))

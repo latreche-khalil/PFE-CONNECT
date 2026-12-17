@@ -3,12 +3,12 @@ import React, { useEffect } from 'react';
 type BadgeVariant = 'teal' | 'navy' | 'green' | 'amber' | 'red' | 'neutral';
 
 const VARIANT_CLASSES: Record<BadgeVariant, string> = {
-  teal: 'bg-[#EBF6FC] text-[#23527C] border-[#BFE4F7]',
-  navy: 'bg-[#3D4D6B] text-white border-[#3D4D6B]',
-  green: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-  amber: 'bg-amber-50 text-amber-800 border-amber-200',
-  red: 'bg-red-50 text-red-800 border-red-200',
-  neutral: 'bg-[#F1F5F9] text-[#334155] border-[#CBD5E1]',
+  teal: 'bg-[#F1F6FA] text-[#21385C] border-[#CFD9E6]',
+  navy: 'bg-[#EBF5FB] text-[#1D6FA0] border-[#B8DAEE]',
+  green: 'bg-emerald-50/70 text-emerald-800 border-emerald-200/80',
+  amber: 'bg-amber-50/70 text-amber-800 border-amber-200/80',
+  red: 'bg-red-50/70 text-red-800 border-red-200/80',
+  neutral: 'bg-[#F8FAFC] text-[#2E415B] border-[#DCE3EC]',
 };
 
 export const Badge: React.FC<{
@@ -34,16 +34,14 @@ export const Card: React.FC<{
   headerVariant?: 'light' | 'dark';
 }> = ({ children, className = '', title, subtitle, actions, headerVariant = 'light' }) => (
   <div
-    className={`univ-card-hover overflow-hidden rounded-[6px] border border-[#DCE3EC] bg-white shadow-[0_1px_3px_rgba(60,78,107,0.05)] ${
-      !title && !actions ? 'border-t-2 border-t-[#34A4DF]' : ''
-    } ${className}`}
+    className={`overflow-hidden rounded-[6px] border border-[#DCE3EC] bg-white shadow-[0_1px_2px_rgba(30,45,68,0.04)] ${className}`}
   >
     {(title || actions) && (
       <div
         className={`flex flex-wrap items-center justify-between gap-2.5 border-b px-3.5 py-3 sm:px-5 sm:py-3.5 ${
           headerVariant === 'dark'
             ? 'border-[#3D4D6B] bg-[#3D4D6B] text-white'
-            : 'border-[#E2E8F0] border-t-2 border-t-[#34A4DF] bg-[#F8FAFC] text-[#2C3E57]'
+            : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#21385C]'
         }`}
       >
         <div className="min-w-0">
@@ -76,10 +74,10 @@ export const Card: React.FC<{
 type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost';
 
 const BTN_CLASSES: Record<ButtonVariant, string> = {
-  primary: 'bg-[#3D4D6B] text-white hover:bg-[#2F3F57] border-[#3D4D6B] shadow-sm',
-  secondary: 'bg-white text-[#33537D] border-[#C5D0DF] hover:bg-[#F1F5F9]',
-  danger: 'bg-[#C92A2A] text-white hover:bg-[#A61E1E] border-[#C92A2A]',
-  ghost: 'bg-transparent text-[#33537D] border-transparent hover:bg-slate-100',
+  primary: 'bg-[#2E8BC0] text-white hover:bg-[#2374A3] border-[#2E8BC0] shadow-sm',
+  secondary: 'bg-white text-[#244166] border-[#CBD5E1] hover:bg-[#F8FAFC] hover:border-[#94A3B8]',
+  danger: 'bg-[#DC2626] text-white hover:bg-[#B91C1C] border-[#DC2626]',
+  ghost: 'bg-transparent text-[#244166] border-transparent hover:bg-slate-100',
 };
 
 export const Button: React.FC<

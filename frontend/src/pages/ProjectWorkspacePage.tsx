@@ -20,6 +20,7 @@ import {
   Upload,
   Users,
 } from 'lucide-react';
+import { safeExternalHref } from '../utils/url';
 import { api, extractErrorMessage } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -572,8 +573,8 @@ export const ProjectWorkspacePage: React.FC = () => {
                   onClick={() => setSubTab(tab.id as any)}
                   className={`inline-flex items-center gap-1.5 rounded-[4px] px-3.5 py-2 text-xs font-semibold transition-colors ${
                     subTab === tab.id
-                      ? 'bg-[#3D4D6B] text-white shadow-sm'
-                      : 'border border-[#D8DEE6] bg-white text-[#3D4D6B] hover:bg-slate-50'
+                      ? 'bg-[#2E8BC0] text-white shadow-sm'
+                      : 'border border-[#D8DEE6] bg-white text-[#2E415B] hover:bg-slate-50'
                   }`}
                 >
                   {tab.icon}
@@ -773,13 +774,13 @@ export const ProjectWorkspacePage: React.FC = () => {
                                 <div className="mt-1 text-xs text-slate-600">
                                   {m.description} {m.due_date ? `· Échéance : ${m.due_date}` : ''}
                                 </div>
-                                {m.deliverable_link && (
+                                {m.deliverable_link && safeExternalHref(m.deliverable_link) && (
                                   <div className="mt-1 text-xs">
                                     Livrable :{' '}
                                     <a
-                                      href={m.deliverable_link}
+                                      href={safeExternalHref(m.deliverable_link)!}
                                       target="_blank"
-                                      rel="noreferrer"
+                                      rel="noopener noreferrer"
                                       className="inline-flex items-center gap-1 text-[#1E75AD] underline"
                                     >
                                       {m.deliverable_link} <ExternalLink className="h-3 w-3" />
@@ -899,7 +900,7 @@ export const ProjectWorkspacePage: React.FC = () => {
                           type="button"
                           onClick={() => setUploadMode('file')}
                           className={`rounded px-2.5 py-1 font-semibold transition-colors ${
-                            uploadMode === 'file' ? 'bg-[#3D4D6B] text-white' : 'text-[#3D4D6B] hover:bg-white'
+                            uploadMode === 'file' ? 'bg-[#2E8BC0] text-white' : 'text-[#2E415B] hover:bg-white'
                           }`}
                         >
                           Fichier
@@ -908,7 +909,7 @@ export const ProjectWorkspacePage: React.FC = () => {
                           type="button"
                           onClick={() => setUploadMode('url')}
                           className={`rounded px-2.5 py-1 font-semibold transition-colors ${
-                            uploadMode === 'url' ? 'bg-[#3D4D6B] text-white' : 'text-[#3D4D6B] hover:bg-white'
+                            uploadMode === 'url' ? 'bg-[#2E8BC0] text-white' : 'text-[#2E415B] hover:bg-white'
                           }`}
                         >
                           Lien
@@ -1046,15 +1047,17 @@ export const ProjectWorkspacePage: React.FC = () => {
                                   >
                                     <Download className="h-3 w-3" /> Télécharger
                                   </Button>
-                                ) : (
+                                ) : safeExternalHref(doc.file_url) ? (
                                   <a
-                                    href={doc.file_url}
+                                    href={safeExternalHref(doc.file_url)!}
                                     target="_blank"
-                                    rel="noreferrer"
+                                    rel="noopener noreferrer"
                                     className="inline-flex items-center gap-1 rounded-[4px] border border-[#CBD5E1] bg-white px-2.5 py-1 text-xs font-medium text-[#1E75AD] hover:bg-blue-50"
                                   >
                                     Ouvrir <ExternalLink className="h-3 w-3" />
                                   </a>
+                                ) : (
+                                  <span className="text-[11px] text-slate-400">Lien invalide</span>
                                 )}
                                 {perms.can_review_documents && (
                                   <Button

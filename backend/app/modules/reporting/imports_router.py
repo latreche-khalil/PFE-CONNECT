@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import io
 import re
+import unicodedata
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
@@ -122,9 +123,25 @@ def _parse_uploaded_tabular_file(filename: str, content: bytes) -> List[dict]:
     if ext in ("xlsx", "xlsm"):
         from openpyxl import load_workbook
 
-        wb = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
-        ws = wb.active
-        all_rows = list(ws.iter_rows(values_only=True))
+        try:
+            wb = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
+        except Exception:
+            raise HTTPException(
+                status_code=400,
+                detail="Fichier Excel (.xlsx) illisible ou corrompu. Vérifiez le format et réessayez.",
+            )
+        try:
+            ws = wb.active
+            if ws is None:
+                return []
+            all_rows = list(ws.iter_rows(values_only=True))
+        except Exception:
+            raise HTTPException(
+                status_code=400,
+                detail="Impossible de lire les lignes du fichier Excel (.xlsx).",
+            )
+        finally:
+            wb.close()
         if len(all_rows) < 2:
             return []
         header_idx = _find_xlsx_header_row_index(all_rows)
@@ -162,7 +179,9 @@ def _slug_identifier(text: str, fallback: str = "user") -> str:
 
 
 def _normalize_person_name(name: str) -> str:
-    cleaned = re.sub(r"^(dr|pr|prof)\.?\s+", "", (name or "").strip().lower())
+    text = unicodedata.normalize("NFKD", (name or "").strip().lower())
+    text = "".join(ch for ch in text if not unicodedata.combining(ch))
+    cleaned = re.sub(r"^(dr|pr|prof|m|mme|mr)\.?\s+", "", text)
     return " ".join(cleaned.split())
 
 

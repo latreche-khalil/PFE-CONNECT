@@ -1,6 +1,7 @@
 import React from 'react';
 import { Calendar, ExternalLink } from 'lucide-react';
 import { Button, Card, EmptyState } from '../../../components/ui';
+import { cleanDisplayName } from '../../../utils/format';
 import { t } from '../../../i18n/fr';
 
 interface ProfessorJuriesTabProps {
@@ -58,7 +59,7 @@ export const ProfessorJuriesTab: React.FC<ProfessorJuriesTabProps> = ({
               <div>
                 <div className="font-semibold text-[#1E2D44] leading-snug">{ja.project_title}</div>
                 <div className="mt-1 text-[11px] text-slate-600">
-                  Étudiant : <strong>{ja.student_name}</strong> · Encadrant : {ja.supervisor_name}
+                  Étudiant : <strong>{cleanDisplayName(ja.student_name)}</strong> · Encadrant : {cleanDisplayName(ja.supervisor_name)}
                 </div>
                 <div className="mt-0.5 text-[11px] text-slate-500">
                   Rôle : <strong className="text-[#21385C]">{t.juryRole[ja.jury_role] || ja.jury_role}</strong>
@@ -139,7 +140,7 @@ export const ProfessorJuriesTab: React.FC<ProfessorJuriesTabProps> = ({
                   <td className="p-3">
                     <div className="font-semibold text-[#21385C]">{ja.project_title}</div>
                     <div className="text-[11px] text-slate-600">
-                      Étudiant : {ja.student_name} · Encadrant : {ja.supervisor_name}
+                      Étudiant : {cleanDisplayName(ja.student_name)} · Encadrant : {cleanDisplayName(ja.supervisor_name)}
                       {ja.academic_level ? ` · ${ja.academic_level}` : ''}
                     </div>
                   </td>

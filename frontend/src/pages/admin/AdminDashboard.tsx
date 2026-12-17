@@ -3,7 +3,7 @@ import { BarChart3, Award, BookOpen, Calendar, FileSpreadsheet, FolderKanban, Gr
 import { api, extractErrorMessage } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { AppShell, NavGroup, NavItem } from '../../components/layout/AppShell';
-import { DashboardSkeleton, ToastNotification } from '../../components/ui';
+import { Button, DashboardSkeleton, EmptyState, ToastNotification } from '../../components/ui';
 import { PfeCalendarPhase } from '../../components/CampaignCalendarCard';
 import { DepartmentDocItem } from '../../components/DepartmentDocumentsCard';
 import { AdminAnalytics, CampaignPhasesState, ProjectItem, ProjectTopicItem, ScheduleResponse } from '../../types';
@@ -12,6 +12,7 @@ import {
   AnalyticsTab, PeopleTab, ProjectsTab, JuryTab,
   AllocationTab, EvaluationsTab, ReportsTab, SettingsTab, PermissionsTab,
 } from './tabs';
+import { JuryStandaloneFileSection } from './tabs/jury/JuryStandaloneFileSection';
 import { AdminModals } from './AdminModals';
 
 type ReportsSubTab = 'exports' | 'import' | 'documents';
@@ -38,7 +39,6 @@ export const AdminDashboard: React.FC = () => {
   const [conflicts, setConflicts] = useState<any[]>([]);
   const [schedule, setSchedule] = useState<ScheduleResponse | null>(null);
   const [juryConfig, setJuryConfig] = useState<any>(null);
-  const [jobs, setJobs] = useState<any[]>([]);
   const [weights, setWeights] = useState({ technical_skills: 0.45, semantic_similarity: 0.25, academic_domain: 0.2, research_interests: 0.1 });
   const [rubricCriteria, setRubricCriteria] = useState<{ key: string; label: string; weight: number }[]>([]);
   const [allEvaluations, setAllEvaluations] = useState<any[]>([]);
@@ -169,6 +169,8 @@ export const AdminDashboard: React.FC = () => {
   const [licenceEvalCount, setLicenceEvalCount] = useState<number>(1);
   const [masterEvalCount, setMasterEvalCount] = useState<number>(2);
   const [maxDefensesPerRoomSlot, setMaxDefensesPerRoomSlot] = useState<number>(1);
+  const [licenceMaxPerRoom, setLicenceMaxPerRoom] = useState<number>(1);
+  const [masterMaxPerRoom, setMasterMaxPerRoom] = useState<number>(1);
   const [excludeSup, setExcludeSup] = useState(true);
   const [timeLimitSec, setTimeLimitSec] = useState(15);
   const [newRoomName, setNewRoomName] = useState('');
@@ -193,9 +195,6 @@ export const AdminDashboard: React.FC = () => {
   const [allocPreview, setAllocPreview] = useState<any | null>(null);
   const [allocLoading, setAllocLoading] = useState(false);
   const [confirmingAlloc, setConfirmingAlloc] = useState(false);
-  const [evalReport, setEvalReport] = useState<any | null>(null);
-  const [evalLoading, setEvalLoading] = useState(false);
-  const [showEvalBenchmark, setShowEvalBenchmark] = useState(false);
 
   // Evaluations tab
   const [rubricLevel, setRubricLevel] = useState<'M2' | 'L3'>('M2');
@@ -251,7 +250,7 @@ export const AdminDashboard: React.FC = () => {
     try {
       const [
         anRes, stRes, prRes, pjRes, tpRes, rqRes, rmRes, slRes, cfRes,
-        scRes, jcRes, jbRes, wtRes, rubRes, evAllRes, acadRes,
+        scRes, jcRes, wtRes, rubRes, evAllRes, acadRes,
         auditRes, gradeAuditRes, teamsRes, calRes, docsRes, phasesRes, adminsRes,
       ] = await Promise.all([
         api.get<AdminAnalytics>('/analytics/admin-dashboard'),
@@ -265,7 +264,6 @@ export const AdminDashboard: React.FC = () => {
         api.get('/scheduling/conflicts'),
         api.get<ScheduleResponse>('/jury/schedule'),
         api.get('/jury/config'),
-        api.get('/jury/jobs'),
         api.get('/matching/weights'),
         api.get(`/evaluations/rubric?level=${rubricLevelRef.current}`),
         api.get('/evaluations/all'),
@@ -332,10 +330,16 @@ export const AdminDashboard: React.FC = () => {
       setRolesInput((jcRes.data.required_roles || ['PRESIDENT', 'EXAMINER']).join(', '));
       setLicenceEvalCount(Number(jcRes.data.licence_evaluators_count ?? 1));
       setMasterEvalCount(Number(jcRes.data.master_evaluators_count ?? 2));
-      setMaxDefensesPerRoomSlot(Math.max(1, Math.min(3, Number(jcRes.data.max_defenses_per_room_slot ?? 1))));
+      const baseMaxRoom = Math.max(1, Math.min(3, Number(jcRes.data.max_defenses_per_room_slot ?? 1)));
+      setMaxDefensesPerRoomSlot(baseMaxRoom);
+      setLicenceMaxPerRoom(
+        Math.max(1, Math.min(3, Number(jcRes.data.licence_max_defenses_per_room_slot ?? baseMaxRoom)))
+      );
+      setMasterMaxPerRoom(
+        Math.max(1, Math.min(3, Number(jcRes.data.master_max_defenses_per_room_slot ?? 1)))
+      );
       setExcludeSup(Boolean(jcRes.data.exclude_supervisor));
       setTimeLimitSec(Number(jcRes.data.default_time_limit_seconds || 15));
-      setJobs(jbRes.data);
       setWeights(wtRes.data);
       setConflictProjId((prev) => prev || (pjRes.data[0]?.id ?? 0));
       setConflictProfId((prev) => prev || ((prRes.data.items || [])[0]?.id ?? 0));
@@ -357,7 +361,9 @@ export const AdminDashboard: React.FC = () => {
         required_roles: roles.length > 0 ? roles : ['PRESIDENT', 'EXAMINER'],
         licence_evaluators_count: Math.max(1, Math.min(4, licenceEvalCount)),
         master_evaluators_count: Math.max(1, Math.min(4, masterEvalCount)),
-        max_defenses_per_room_slot: Math.max(1, Math.min(3, maxDefensesPerRoomSlot)),
+        max_defenses_per_room_slot: Math.max(licenceMaxPerRoom, masterMaxPerRoom),
+        licence_max_defenses_per_room_slot: Math.max(1, Math.min(3, licenceMaxPerRoom)),
+        master_max_defenses_per_room_slot: Math.max(1, Math.min(3, masterMaxPerRoom)),
         exclude_supervisor: excludeSup,
         check_supervisor_slot_conflict: juryConfig?.check_supervisor_slot_conflict ?? true,
         enforce_department_match: juryConfig?.enforce_department_match ?? false,
@@ -368,7 +374,7 @@ export const AdminDashboard: React.FC = () => {
       });
       setBanner({
         type: 'success',
-        message: `Configuration enregistrée : L3 = ${licenceEvalCount}, M2 = ${masterEvalCount} évaluateur(s), max ${maxDefensesPerRoomSlot} soutenance(s)/salle.`,
+        message: `Configuration enregistrée : L3 (${licenceEvalCount} éval., max ${licenceMaxPerRoom}/salle) · M2 (${masterEvalCount} éval., max ${masterMaxPerRoom}/salle).`,
       });
       await loadAll(true);
     } catch (err) { setBanner({ type: 'error', message: extractErrorMessage(err) }); }
@@ -382,7 +388,9 @@ export const AdminDashboard: React.FC = () => {
         required_roles: roles.length > 0 ? roles : ['PRESIDENT', 'EXAMINER'],
         licence_evaluators_count: licenceEvalCount,
         master_evaluators_count: masterEvalCount,
-        max_defenses_per_room_slot: maxDefensesPerRoomSlot,
+        max_defenses_per_room_slot: Math.max(licenceMaxPerRoom, masterMaxPerRoom),
+        licence_max_defenses_per_room_slot: licenceMaxPerRoom,
+        master_max_defenses_per_room_slot: masterMaxPerRoom,
         exclude_supervisor: excludeSup,
         check_supervisor_slot_conflict: juryConfig?.check_supervisor_slot_conflict ?? true,
         enforce_department_match: juryConfig?.enforce_department_match ?? false,
@@ -395,27 +403,98 @@ export const AdminDashboard: React.FC = () => {
         required_roles: roles.length > 0 ? roles : ['PRESIDENT', 'EXAMINER'],
         licence_evaluators_count: licenceEvalCount,
         master_evaluators_count: masterEvalCount,
-        max_defenses_per_room_slot: maxDefensesPerRoomSlot,
+        max_defenses_per_room_slot: Math.max(licenceMaxPerRoom, masterMaxPerRoom),
+        licence_max_defenses_per_room_slot: licenceMaxPerRoom,
+        master_max_defenses_per_room_slot: masterMaxPerRoom,
         exclude_supervisor: excludeSup,
         time_limit_seconds: timeLimitSec,
         persist,
         run_async: false,
       });
-      const result = { ...res.data.result, is_preview: !persist };
+      const result = { ...res.data.result, job_id: res.data.job_id, is_preview: !persist };
       setLastSolveResult(result);
       if (result.solver_status === 'OPTIMAL' || result.solver_status === 'FEASIBLE') {
-        setBanner({
-          type: 'success',
-          message: persist
-            ? `Planning publié (${result.solver_status}) en ${result.execution_time_seconds}s : ${result.scheduled_count} soutenance(s) enregistrée(s).`
-            : `Simulation prête (${result.solver_status}) en ${result.execution_time_seconds}s : ${result.scheduled_count} soutenance(s). Vérifiez puis cliquez sur « Publier le planning ».`,
-        });
+        if (persist && !result.persisted) {
+          setBanner({
+            type: 'warning',
+            message: 'Le planning calculé ne respecte pas toutes les contraintes : aucune modification enregistrée en base.',
+          });
+        } else {
+          setBanner({
+            type: 'success',
+            message: persist
+              ? `Planning publié (${result.solver_status}) en ${result.execution_time_seconds}s : ${result.scheduled_count} soutenance(s) enregistrée(s).`
+              : `Simulation prête (${result.solver_status}) en ${result.execution_time_seconds}s : ${result.scheduled_count} soutenance(s). Cliquez sur « Publier » pour remplacer le planning enregistré.`,
+          });
+        }
       } else {
         setBanner({ type: 'warning', message: `Planification : ${result.solver_status}. Consultez le diagnostic.` });
       }
       await loadAll(true);
     } catch (err) { setBanner({ type: 'error', message: extractErrorMessage(err) }); }
     finally { setSolving(false); }
+  };
+
+  const handlePublishPreviewSchedule = async () => {
+    if (!lastSolveResult?.scheduled_defenses?.length) {
+      await handleRunSolver(true);
+      return;
+    }
+    setSolving(true);
+    setBanner(null);
+    try {
+      const payload = {
+        job_id: lastSolveResult.job_id ?? null,
+        scheduled_defenses: lastSolveResult.scheduled_defenses.map((d: any) => ({
+          project_id: d.project_id,
+          room_id: d.room_id,
+          slot_id: d.slot_id,
+          jury_members: (d.jury_members || []).map((m: any) => ({
+            professor_id: m.professor_id,
+            role: m.role,
+            compatibility_score: Number(m.compatibility_score ?? 50),
+            explanation: Array.isArray(m.explanation) ? m.explanation : [],
+          })),
+        })),
+      };
+      const res = await api.post<ScheduleResponse>('/jury/schedule/publish-preview', payload);
+      setSchedule(res.data);
+      setLastSolveResult(null);
+      setBanner({
+        type: 'success',
+        message: `Planning publié et enregistré en base : ${res.data.scheduled_count} soutenance(s) remplacent l'ancien planning.`,
+      });
+      await loadAll(true);
+    } catch (err) {
+      setBanner({ type: 'error', message: extractErrorMessage(err) });
+    } finally {
+      setSolving(false);
+    }
+  };
+
+  const handleClearSchedule = () => {
+    askConfirm(
+      'Vider le planning enregistré',
+      'Cette opération supprime toutes les soutenances actuellement enregistrées en base afin de repartir d’un planning vide.',
+      'Vider le planning',
+      async () => {
+        setSolving(true);
+        try {
+          const res = await api.delete('/jury/schedule');
+          setLastSolveResult(null);
+          setBanner({
+            type: 'info',
+            message: `Planning vidé (${res.data?.cleared_assignments ?? 0} affectation(s) supprimée(s)).`,
+          });
+          await loadAll(true);
+        } catch (err) {
+          setBanner({ type: 'error', message: extractErrorMessage(err) });
+        } finally {
+          setSolving(false);
+        }
+      },
+      'danger'
+    );
   };
 
   const askConfirm = (
@@ -689,13 +768,6 @@ export const AdminDashboard: React.FC = () => {
     e.preventDefault();
     try { const res = await api.put('/matching/weights', weights); setWeights(res.data); setBanner({ type: 'success', message: 'Pondérations IA mises à jour.' }); }
     catch (err) { setBanner({ type: 'error', message: extractErrorMessage(err) }); }
-  };
-
-  const handleRunEval = async () => {
-    setEvalLoading(true);
-    try { const res = await api.get('/matching/evaluate?k=3'); setEvalReport(res.data); }
-    catch (err) { setBanner({ type: 'error', message: extractErrorMessage(err) }); }
-    finally { setEvalLoading(false); }
   };
 
   const handlePreviewGlobalAllocation = async () => {
@@ -1063,16 +1135,38 @@ export const AdminDashboard: React.FC = () => {
   };
 
   const handleDownloadCsv = async (path: string, filename: string) => {
-    try { const res = await api.get(path, { responseType: 'blob' }); const url = window.URL.createObjectURL(new Blob([res.data])); const link = document.createElement('a'); link.href = url; link.setAttribute('download', filename); document.body.appendChild(link); link.click(); link.remove(); window.URL.revokeObjectURL(url); }
+    try {
+      const res = await api.get(path, { responseType: 'blob' });
+      const fallbackType = filename.toLowerCase().endsWith('.xlsx')
+        ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        : 'text/csv;charset=utf-8';
+      const rawCt = res.headers?.['content-type'];
+      const contentType = typeof rawCt === 'string' && rawCt ? rawCt : fallbackType;
+      const blob = new Blob([res.data], { type: contentType });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', filename);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+    } catch (err) {
+      setBanner({ type: 'error', message: extractErrorMessage(err) });
+    }
+  };
+
+  const previewImportRawFile = async (file: File) => {
+    setPreviewingImport(true); setBanner(null); setImportPreview(null);
+    try { const fd = new FormData(); fd.append('file', file); const res = await api.post(`/reporting/import/${importKind}/preview`, fd, { headers: { 'Content-Type': 'multipart/form-data' } }); setImportPreview(res.data); }
     catch (err) { setBanner({ type: 'error', message: extractErrorMessage(err) }); }
+    finally { setPreviewingImport(false); }
   };
 
   const handlePreviewImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]; if (!file) return;
-    setPreviewingImport(true); setBanner(null); setImportPreview(null);
-    try { const fd = new FormData(); fd.append('file', file); const res = await api.post(`/reporting/import/${importKind}/preview`, fd, { headers: { 'Content-Type': 'multipart/form-data' } }); setImportPreview(res.data); }
-    catch (err) { setBanner({ type: 'error', message: extractErrorMessage(err) }); }
-    finally { setPreviewingImport(false); e.target.value = ''; }
+    await previewImportRawFile(file);
+    e.target.value = '';
   };
 
   const handleConfirmImport = async () => {
@@ -1155,6 +1249,7 @@ export const AdminDashboard: React.FC = () => {
           icon: <Award className="h-4 w-4" />,
           badge: allEvaluations.filter((e) => e.final_score !== null && e.result_status !== 'APPROVED').length,
         },
+        { id: 'standalone_jury', label: 'Planning autonome (Fichier)', icon: <FileSpreadsheet className="h-4 w-4" /> },
       ],
     },
     {
@@ -1162,7 +1257,7 @@ export const AdminDashboard: React.FC = () => {
       label: 'Configuration',
       items: [
         { id: 'settings', label: 'Paramètres Académiques', icon: <Settings className="h-4 w-4" /> },
-        { id: 'permissions', label: 'Règles & Permissions', icon: <ShieldCheck className="h-4 w-4" /> },
+        { id: 'permissions', label: 'Audit & Permissions', icon: <ShieldCheck className="h-4 w-4" /> },
         { id: 'admins', label: 'Administrateurs', icon: <UserCog className="h-4 w-4" /> },
       ],
     },
@@ -1183,9 +1278,13 @@ export const AdminDashboard: React.FC = () => {
     projects: { title: 'Projets & Groupes PFE' },
     allocation: { title: 'Affectation IA' },
     jury: { title: 'Jurys & Planification' },
+    standalone_jury: {
+      title: 'Planning autonome par fichier',
+      subtitle: 'Outil indépendant · aucune donnée lue ou enregistrée dans le site',
+    },
     evaluations: { title: 'Notes & PV' },
     settings: { title: 'Paramètres Académiques' },
-    permissions: { title: 'Règles & Permissions' },
+    permissions: { title: 'Audit & Permissions' },
   };
 
   const busyIds = new Set(adminTeams.flatMap((tm) => (tm.members || []).map((m: any) => m.student_id)));
@@ -1210,8 +1309,14 @@ export const AdminDashboard: React.FC = () => {
         <ToastNotification type={banner.type} message={banner.message} onDismiss={() => setBanner(null)} />
       )}
 
-      {loading || !analytics ? (
+      {loading ? (
         <DashboardSkeleton />
+      ) : !analytics ? (
+        <EmptyState
+          title="Impossible de charger le tableau de bord"
+          description="Une erreur réseau ou serveur est survenue lors du chargement des données d'administration."
+          action={<Button onClick={() => loadAll()}>Réessayer</Button>}
+        />
       ) : (
         <>
           {activeTab === 'analytics' && (
@@ -1293,13 +1398,14 @@ export const AdminDashboard: React.FC = () => {
               slots={slots}
               conflicts={conflicts}
               schedule={schedule}
-              jobs={jobs}
               solving={solving}
               lastSolveResult={lastSolveResult}
               rolesInput={rolesInput}
               licenceEvalCount={licenceEvalCount}
               masterEvalCount={masterEvalCount}
               maxDefensesPerRoomSlot={maxDefensesPerRoomSlot}
+              licenceMaxPerRoom={licenceMaxPerRoom}
+              masterMaxPerRoom={masterMaxPerRoom}
               excludeSup={excludeSup}
               timeLimitSec={timeLimitSec}
               newRoomName={newRoomName}
@@ -1323,6 +1429,8 @@ export const AdminDashboard: React.FC = () => {
               onLicenceEvalChange={setLicenceEvalCount}
               onMasterEvalChange={setMasterEvalCount}
               onMaxDefensesPerRoomSlotChange={setMaxDefensesPerRoomSlot}
+              onLicenceMaxPerRoomChange={setLicenceMaxPerRoom}
+              onMasterMaxPerRoomChange={setMasterMaxPerRoom}
               onDismissPreview={() => setLastSolveResult(null)}
               onExcludeSupChange={setExcludeSup}
               onTimeLimitChange={setTimeLimitSec}
@@ -1330,13 +1438,14 @@ export const AdminDashboard: React.FC = () => {
               onRunSolver={() => handleRunSolver(false)}
               onPublishSchedule={() =>
                 askConfirm(
-                  'Publier le planning des soutenances',
-                  'Cette opération remplace le planning enregistré et notifie les jurys et étudiants.',
-                  'Publier le planning',
-                  async () => { await handleRunSolver(true); },
+                  'Publier ce planning simulé',
+                  'Cette opération remplace définitivement le planning enregistré en base par cette simulation et notifie les jurys et étudiants.',
+                  'Enregistrer & Publier',
+                  async () => { await handlePublishPreviewSchedule(); },
                   'primary'
                 )
               }
+              onClearSchedule={handleClearSchedule}
               onEditDefenseSchedule={handleOpenEditDefense}
               onAddRoom={handleAddRoom}
               onToggleRoom={handleToggleRoom}
@@ -1376,19 +1485,19 @@ export const AdminDashboard: React.FC = () => {
               allocPreview={allocPreview}
               allocLoading={allocLoading}
               confirmingAlloc={confirmingAlloc}
-              evalReport={evalReport}
-              evalLoading={evalLoading}
-              showEvalBenchmark={showEvalBenchmark}
               onWeightsChange={setWeights}
               onSaveWeights={handleSaveWeights}
               onPreviewAllocation={handlePreviewGlobalAllocation}
               onConfirmAllocation={handleConfirmGlobalAllocation}
               onCancelAllocation={() => setAllocPreview(null)}
-              onRunEval={handleRunEval}
-              onToggleEvalBenchmark={() => setShowEvalBenchmark((v) => !v)}
               onOpenImport={handleOpenGroupsTopicsImport}
               onShowProjectModal={() => setShowAdminProjectModal(true)}
+              onDownloadCsv={handleDownloadCsv}
             />
+          )}
+
+          {activeTab === 'standalone_jury' && (
+            <JuryStandaloneFileSection onDownloadTemplate={handleDownloadCsv} />
           )}
 
           {activeTab === 'evaluations' && (
@@ -1434,6 +1543,7 @@ export const AdminDashboard: React.FC = () => {
               onSubTabChange={setReportsSubTab}
               onImportKindChange={(kind) => { setImportKind(kind); setImportPreview(null); }}
               onPreviewImportFile={handlePreviewImportFile}
+              onPreviewImportRawFile={previewImportRawFile}
               onConfirmImport={handleConfirmImport}
               onCancelImport={() => setImportPreview(null)}
               onUploadDeptDoc={handleUploadDeptDoc}
@@ -1470,7 +1580,6 @@ export const AdminDashboard: React.FC = () => {
               calendarPhases={calendarPhases}
               enforceDeadlines={enforceDeadlines}
               savingCalendar={savingCalendar}
-              rubricCriteria={rubricCriteria}
               onAcadYearChange={setAcadYear}
               onDeptNameChange={setDeptName}
               onSpecsTextChange={setSpecsText}
@@ -1489,7 +1598,6 @@ export const AdminDashboard: React.FC = () => {
               onCalendarPhaseChange={setCalendarPhases}
               onEnforceDeadlinesChange={setEnforceDeadlines}
               onSaveCalendar={handleSaveCalendar}
-              onNavigate={setActiveTab}
             />
           )}
 

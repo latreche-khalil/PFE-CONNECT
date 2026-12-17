@@ -1,10 +1,12 @@
 import React from 'react';
+import { Lock } from 'lucide-react';
 import { Badge, Button, EmptyState } from '../../../components/ui';
-import { ProfessorProfile, ProjectTopicItem } from '../../../types';
+import { ProfessorProfile, ProjectItem, ProjectTopicItem } from '../../../types';
 
 interface Props {
   professors: ProfessorProfile[];
   topics: ProjectTopicItem[];
+  supervisedProject: ProjectItem | null;
   profSearch: string;
   profDomainFilter: string;
   profAvailOnly: boolean;
@@ -15,11 +17,12 @@ interface Props {
   onAvailOnlyChange: (v: boolean) => void;
   onPageChange: (p: number) => void;
   onSelectProfProfile: (prof: ProfessorProfile) => void;
+  onNavigate: (tab: string) => void;
 }
 
 export const ProfessorsTab: React.FC<Props> = ({
-  professors, topics, profSearch, profDomainFilter, profAvailOnly, profPage, PROFS_PER_PAGE,
-  onSearchChange, onDomainFilterChange, onAvailOnlyChange, onPageChange, onSelectProfProfile,
+  professors, topics, supervisedProject, profSearch, profDomainFilter, profAvailOnly, profPage, PROFS_PER_PAGE,
+  onSearchChange, onDomainFilterChange, onAvailOnlyChange, onPageChange, onSelectProfProfile, onNavigate,
 }) => {
   const profDomains = Array.from(new Set(professors.flatMap((p) => p.domains || []))).sort();
 
@@ -49,6 +52,21 @@ export const ProfessorsTab: React.FC<Props> = ({
 
   return (
     <div className="space-y-5">
+      {supervisedProject && (
+        <div className="mx-auto max-w-5xl flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-[#DCE3EC] bg-[#F8FAFC] px-4 py-2.5 text-xs text-[#1E2D44]">
+          <div className="flex items-center gap-2">
+            <Lock className="h-4 w-4 text-[#2E8BC0] shrink-0" />
+            <span>
+              Votre projet <strong>« {supervisedProject.title} »</strong> est déjà encadré par{' '}
+              <strong>{supervisedProject.supervisor_name}</strong> : annuaire en consultation uniquement.
+            </span>
+          </div>
+          <Button size="sm" variant="secondary" onClick={() => onNavigate('supervisor')}>
+            Mon suivi &amp; soutenance
+          </Button>
+        </div>
+      )}
+
       <div className="flex flex-wrap items-center justify-center gap-3">
         <input value={profSearch} onChange={(e) => { onSearchChange(e.target.value); onPageChange(1); }}
           placeholder="Rechercher un enseignant (nom, spécialité, compétence, recherche)..."
@@ -74,7 +92,7 @@ export const ProfessorsTab: React.FC<Props> = ({
               className="px-3 py-1.5 text-slate-600 hover:bg-slate-100 disabled:opacity-40">‹</button>
             {profPageNumbers.map((num) => (
               <button key={num} onClick={() => onPageChange(num)}
-                className={`border-l border-slate-200 px-3.5 py-1.5 font-medium ${num === safeProfPage ? 'bg-[#3D4D6B] text-white' : 'text-[#21385C] hover:bg-[#EBF6FC]'}`}>
+                className={`border-l border-slate-200 px-3.5 py-1.5 font-medium ${num === safeProfPage ? 'bg-[#2E8BC0] text-white' : 'text-[#21385C] hover:bg-[#EBF5FB]'}`}>
                 {num}
               </button>
             ))}
@@ -104,7 +122,12 @@ export const ProfessorsTab: React.FC<Props> = ({
                 <div key={prof.id} className="univ-card-hover rounded-[6px] border border-[#CFD9E6] bg-white p-3.5 text-xs space-y-2">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="text-sm font-bold text-[#21385C] leading-snug">{prof.full_name}</div>
+                      <div className="text-sm font-bold text-[#21385C] leading-snug">
+                        {prof.full_name}
+                        {supervisedProject?.supervisor_id === prof.id && (
+                          <Badge variant="green" className="ml-1.5">Votre encadrant</Badge>
+                        )}
+                      </div>
                       <div className="text-[11px] text-slate-500">
                         {prof.academic_grade} · {prof.academic_specialization}
                       </div>
@@ -153,6 +176,11 @@ export const ProfessorsTab: React.FC<Props> = ({
                     <tr key={prof.id} className={idx % 2 === 0 ? 'bg-[#EFEFEF]' : 'bg-white'}>
                       <td className="border-r border-slate-300 px-4 py-4 align-top text-center">
                         <div className="text-sm font-bold text-[#21385C]">{prof.full_name}</div>
+                        {supervisedProject?.supervisor_id === prof.id && (
+                          <div className="mt-1">
+                            <Badge variant="green">Votre encadrant</Badge>
+                          </div>
+                        )}
                         <div className="mt-0.5 text-[11px] italic text-slate-600">{prof.academic_grade}</div>
                         <div className="mt-2.5 flex flex-col items-center gap-1.5">
                           <Badge variant={isOpen ? 'green' : 'red'}>

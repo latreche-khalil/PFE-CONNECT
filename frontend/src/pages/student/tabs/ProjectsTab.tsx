@@ -251,7 +251,7 @@ export const ProjectsTab: React.FC<Props> = ({
                         {p.supervisor_name ? `Encadrant : ${p.supervisor_name}` : 'Sans encadrant'}
                       </span>
                       <div className="flex flex-wrap gap-1.5">
-                        {p.status !== 'ARCHIVED' && (
+                        {!['SCHEDULED', 'DEFENDED', 'ARCHIVED'].includes(p.status) && (
                           <Button size="sm" variant="secondary" onClick={() => onEditProject(p)}>
                             <Pencil className="h-3.5 w-3.5" /> Modifier
                           </Button>

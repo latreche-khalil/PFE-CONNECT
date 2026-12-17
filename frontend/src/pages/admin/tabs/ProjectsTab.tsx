@@ -320,8 +320,8 @@ export const ProjectsTab: React.FC<Props> = ({
                   onClick={() => setActiveSection(tab.id)}
                   className={`admin-subtab-btn ${
                     isActive
-                      ? 'bg-[#3D4D6B] text-white shadow-sm'
-                      : 'bg-[#F1F5F9] text-[#3D4D6B] hover:bg-[#E2E8F0]'
+                      ? 'bg-[#2E8BC0] text-white shadow-sm'
+                      : 'bg-[#F1F5F9] text-[#2E415B] hover:bg-[#E2E8F0]'
                   }`}
                 >
                   <span className="inline-flex items-center gap-2 min-w-0">

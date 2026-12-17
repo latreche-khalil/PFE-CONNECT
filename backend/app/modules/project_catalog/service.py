@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+import re
 from collections import Counter
 from typing import Dict, List, Optional
 
@@ -221,6 +222,46 @@ def _canon_skill(raw: str, alias_map: Dict[str, str]) -> str:
     return alias_map.get(fallback, fallback)
 
 
+def _expand_skill_terms(raw_skills: List[str], alias_map: Dict[str, str]) -> set[str]:
+    """Canonicalize skills and split compound labels like 'C / C++' or 'Arduino / ESP32'."""
+    out: set[str] = set()
+    for raw in raw_skills or []:
+        if not raw or not raw.strip():
+            continue
+        c_full = _canon_skill(raw, alias_map)
+        if c_full:
+            out.add(c_full)
+        if "/" in raw or "&" in raw:
+            for part in re.split(r"[/&]+", raw):
+                c_part = _canon_skill(part.strip(), alias_map)
+                if c_part and len(c_part) >= 2:
+                    out.add(c_part)
+    return out
+
+
+def _build_bridge_lookup(db_bridges: List[tuple[str, str]]) -> Dict[str, set[str]]:
+    """Bidirectional FR <-> EN concept bridge map for cross-lingual skill & research matching."""
+    from app.ai.embeddings import _CONCEPT_BRIDGES
+
+    lookup: Dict[str, set[str]] = {}
+    for raw_src, raw_tgt in list(_CONCEPT_BRIDGES) + list(db_bridges or []):
+        src = normalize_text(raw_src)
+        tgt = normalize_text(raw_tgt)
+        if not src or not tgt:
+            continue
+        lookup.setdefault(src, set()).add(tgt)
+        lookup.setdefault(tgt, set()).add(src)
+    return lookup
+
+
+def _term_variants(term_norm: str, bridge_lookup: Dict[str, set[str]]) -> set[str]:
+    variants = {term_norm}
+    for src, targets in bridge_lookup.items():
+        if src == term_norm or (len(src) >= 5 and (src in term_norm or term_norm in src)):
+            variants.update(targets)
+    return variants
+
+
 def _match_student_levels_and_programs(
     academic_year: str,
     specialization: str,
@@ -306,9 +347,12 @@ def _score_open_topics(
     levels = ctx["levels"]
     programs = ctx["programs"]
 
-    student_skills_norm = {
-        cs for s in (technical_skills or []) if (cs := _canon_skill(s, alias_map))
-    }
+    student_skills_norm = _expand_skill_terms(technical_skills or [], alias_map)
+    bridge_lookup = _build_bridge_lookup(ctx["bridges"])
+    # Expand student skill set with cross-lingual FR<->EN concept equivalents for matching
+    student_skills_expanded: set[str] = set(student_skills_norm)
+    for sk in student_skills_norm:
+        student_skills_expanded.update(_term_variants(sk, bridge_lookup))
     student_ri_norms = [normalize_text(r) for r in (research_interests or []) if normalize_text(r)]
     student_text = " ".join(
         [
@@ -376,8 +420,13 @@ def _score_open_topics(
 
     scored: List[tuple[ProjectTopic, dict]] = []
     for tp, sem_sim in zip(topics, sims):
-        # 1. Smoothed IDF skill score (eliminates few-skills saturation bias)
+        # 1. Smoothed IDF skill score + text/cross-lingual grounding (prevents low recall on short wizards)
         req_all = list(dict.fromkeys((tp.required_skills or []) + (tp.required_technologies or [])))
+        topic_desc_norm = normalize_text(
+            f"{tp.title} {tp.description or ''} {tp.problem_statement or ''} {' '.join(tp.keywords or [])}"
+        )
+        topic_desc_padded = f" {topic_desc_norm} "
+
         matched_sk: List[str] = []
         missing_sk: List[str] = []
         w_hits = 0.0
@@ -387,18 +436,40 @@ def _score_open_topics(
             sk_norm = _canon_skill(s, alias_map)
             w_idf = _idf(sk_norm)
             w_tot += w_idf
-            if sk_norm and sk_norm in student_skills_norm:
+            sk_variants = _term_variants(sk_norm, bridge_lookup) if sk_norm else set()
+            is_direct_match = bool(sk_norm and (sk_norm in student_skills_expanded or (sk_variants & student_skills_expanded)))
+            if is_direct_match:
                 matched_sk.append(s)
                 w_hits += w_idf
                 matched_norms.add(sk_norm)
             else:
                 missing_sk.append(s)
 
+        # Also detect student skills/specialties mentioned directly in the topic title/description/keywords
+        text_hits = 0
+        for raw_st in technical_skills or []:
+            st_norm = _canon_skill(raw_st, alias_map)
+            if not st_norm or st_norm in matched_norms or len(st_norm) < 3:
+                continue
+            st_variants = _term_variants(st_norm, bridge_lookup)
+            if any(
+                (len(v) >= 4 and f" {v} " in topic_desc_padded)
+                or (len(v) >= 6 and v in topic_desc_norm)
+                for v in st_variants
+            ):
+                text_hits += 1
+                if raw_st not in matched_sk:
+                    matched_sk.append(raw_st)
+                matched_norms.add(st_norm)
+
         if w_tot > 0 and student_tot_idf > 0:
-            # Bayesian smoothing prevents 1-generic-skill topics from beating multi-skill specialized matches
-            topic_cov = w_hits / (w_tot + 1.25)
-            student_cov = sum(_idf(sk) for sk in matched_norms) / student_tot_idf
-            skill_ratio = min(1.0, 0.60 * topic_cov + 0.40 * student_cov)
+            # Gentle Bayesian smoothing + focus on covering topic needs without over-penalizing extra student skills
+            topic_cov = w_hits / (w_tot + 0.45)
+            student_cov = min(1.0, sum(_idf(sk) for sk in matched_norms) / student_tot_idf)
+            text_bonus = min(0.28, 0.14 * text_hits)
+            skill_ratio = min(1.0, 0.75 * topic_cov + 0.25 * student_cov + text_bonus)
+        elif text_hits > 0:
+            skill_ratio = min(0.85, 0.35 + 0.18 * text_hits)
         elif w_tot > 0:
             skill_ratio = 0.35
         else:
@@ -490,18 +561,26 @@ def _score_open_topics(
             )
             if normalize_text(k)
         ]
-        topic_full_norm = normalize_text(f"{tp.title} {tp.problem_statement or ''} {' '.join(topic_kw_pool)}")
+        topic_full_norm = normalize_text(
+            f"{tp.title} {tp.description or ''} {tp.problem_statement or ''} {' '.join(topic_kw_pool)}"
+        )
         matched_ri: List[str] = []
         if student_ri_norms:
             for raw_ri, ri_norm in zip(research_interests or [], student_ri_norms):
-                ri_tokens = [tok for tok in ri_norm.split() if len(tok) >= 4]
-                if (
-                    ri_norm in topic_full_norm
-                    or any(ri_norm in kw or kw in ri_norm for kw in topic_kw_pool)
-                    or (ri_tokens and all(tok in topic_full_norm for tok in ri_tokens[:2]))
-                ):
+                ri_variants = _term_variants(ri_norm, bridge_lookup)
+                matched_here = False
+                for v in ri_variants:
+                    v_tokens = [tok for tok in v.split() if len(tok) >= 4]
+                    if (
+                        v in topic_full_norm
+                        or any(v in kw or kw in v for kw in topic_kw_pool)
+                        or (len(v_tokens) >= 2 and all(tok in topic_full_norm for tok in v_tokens[:2]))
+                    ):
+                        matched_here = True
+                        break
+                if matched_here:
                     matched_ri.append(raw_ri)
-            ri_score = min(1.0, len(matched_ri) / len(student_ri_norms))
+            ri_score = min(1.0, len(matched_ri) / max(1, min(len(student_ri_norms), 3)))
             research_fit_score = 0.55 * ri_score + 0.45 * level_score
         else:
             research_fit_score = level_score

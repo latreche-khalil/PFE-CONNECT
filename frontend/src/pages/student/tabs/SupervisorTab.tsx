@@ -2,6 +2,8 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Calendar, ExternalLink } from 'lucide-react';
 import { Badge, Button, Card, EmptyState, ScoreBar, progressBarColor, statusBadgeVariant } from '../../../components/ui';
+import { safeExternalHref } from '../../../utils/url';
+import { cleanDisplayName } from '../../../utils/format';
 import { t } from '../../../i18n/fr';
 import { ProjectItem } from '../../../types';
 
@@ -35,7 +37,7 @@ export const SupervisorTab: React.FC<Props> = ({
       <Card title="Mon encadrant académique">
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <div className="text-lg font-bold text-[#21385C]">{supervisedProject.supervisor_name}</div>
+            <div className="text-lg font-bold text-[#21385C]">{cleanDisplayName(supervisedProject.supervisor_name)}</div>
             <div className="text-sm text-slate-600">{supervisedProject.supervisor_specialization}</div>
             <div className="mt-1 font-mono text-xs text-[#1E75AD]">{supervisedProject.supervisor_email}</div>
           </div>
@@ -56,28 +58,16 @@ export const SupervisorTab: React.FC<Props> = ({
 
       {/* Milestones */}
       <Card
-        title="Avancement détaillé du PFE (7 étapes officielles)"
-        subtitle={`Avancement global : ${supervisedProject.overall_progress_pct ?? 0}% · Jalons en retard : ${supervisedProject.delayed_milestones_count ?? 0}`}
+        title="Avancement du PFE"
+        subtitle={`Avancement global : ${supervisedProject.overall_progress_pct ?? 0}%${(supervisedProject.delayed_milestones_count ?? 0) > 0 ? ` · ${supervisedProject.delayed_milestones_count} jalon(s) en retard` : ''}`}
         actions={
           <Badge variant={supervisedProject.health_status === 'DELAYED' ? 'red' : supervisedProject.health_status === 'AT_RISK' ? 'amber' : 'green'}>
             {supervisedProject.health_status === 'DELAYED' ? 'Retard détecté' : supervisedProject.health_status === 'AT_RISK' ? 'Révision demandée' : 'Dans les délais'}
           </Badge>
         }
       >
-        <div className="mb-4 space-y-2.5 rounded-[5px] border border-[#D8DEE6] bg-[#F8FAFC] p-3.5">
-          <ScoreBar label="Avancement réel (évalué par l'encadrant)" value={supervisedProject.overall_progress_pct ?? 0} />
-          <ScoreBar label="Avancement attendu à ce jour" value={(supervisedProject as any).expected_progress_pct ?? 0} />
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-[11px] text-slate-600">
-            <span>
-              Écart réel vs attendu :{' '}
-              <strong className={((supervisedProject as any).progress_delta_pct ?? 0) < 0 ? 'text-red-700' : 'text-emerald-700'}>
-                {((supervisedProject as any).progress_delta_pct ?? 0) >= 0 ? '+' : ''}{(supervisedProject as any).progress_delta_pct ?? 0}%
-              </strong>
-            </span>
-            <Badge variant={(supervisedProject as any).schedule_pace === 'BEHIND' ? 'red' : (supervisedProject as any).schedule_pace === 'AHEAD' ? 'green' : 'teal'}>
-              {(supervisedProject as any).schedule_pace === 'BEHIND' ? 'En retard sur le planning' : (supervisedProject as any).schedule_pace === 'AHEAD' ? 'En avance sur le planning' : 'Rythme conforme au planning'}
-            </Badge>
-          </div>
+        <div className="mb-4 rounded-[5px] border border-[#D8DEE6] bg-[#F8FAFC] p-3">
+          <ScoreBar label="Avancement global" value={supervisedProject.overall_progress_pct ?? 0} />
         </div>
 
         <div className="space-y-3">
@@ -103,10 +93,10 @@ export const SupervisorTab: React.FC<Props> = ({
                       style={{ width: `${m.progress_pct}%` }}
                     />
                   </div>
-                  {m.deliverable_link && (
+                  {m.deliverable_link && safeExternalHref(m.deliverable_link) && (
                     <div className="mt-1.5 text-xs">
                       <strong>Livrable :</strong>{' '}
-                      <a href={m.deliverable_link} target="_blank" rel="noreferrer" className="text-[#1E75AD] underline">
+                      <a href={safeExternalHref(m.deliverable_link)!} target="_blank" rel="noopener noreferrer" className="text-[#1E75AD] underline">
                         {m.deliverable_link}
                       </a>
                     </div>
@@ -157,7 +147,7 @@ export const SupervisorTab: React.FC<Props> = ({
                   <Badge variant={jm.role === 'PRESIDENT' ? 'navy' : jm.role === 'SUPERVISOR' ? 'green' : 'teal'}>
                     {t.juryRole[jm.role] || jm.role}
                   </Badge>
-                  <span className="font-semibold text-[#21385C]">{jm.professor_name}</span>
+                  <span className="font-semibold text-[#21385C]">{cleanDisplayName(jm.professor_name)}</span>
                 </div>
               ))}
             </div>
@@ -190,7 +180,7 @@ export const SupervisorTab: React.FC<Props> = ({
                 {publishedGrade.defense_result.organized_feedback.map((fb: any, i: number) => (
                   <div key={i} className="rounded border border-[#D8DEE6] bg-[#F8FAFC] p-3 text-xs">
                     <div className="flex items-center justify-between">
-                      <span className="font-bold text-[#21385C]">{t.juryRole[fb.role] || fb.role} — {fb.professor_name}</span>
+                      <span className="font-bold text-[#21385C]">{t.juryRole[fb.role] || fb.role} — {cleanDisplayName(fb.professor_name)}</span>
                       <Badge variant="navy">{fb.score}/20</Badge>
                     </div>
                     <p className="mt-1 text-slate-700">{fb.comment}</p>

@@ -125,6 +125,8 @@ export const AppShell: React.FC<{
     setSwitching(true);
     try {
       await demoLogin(email);
+    } catch {
+      // Errors are surfaced by AuthContext / API interceptor
     } finally {
       setSwitching(false);
     }
@@ -205,7 +207,9 @@ export const AppShell: React.FC<{
                     {unreadCount > 0 && (
                       <button
                         type="button"
-                        onClick={markAllRead}
+                        onClick={() => {
+                          void markAllRead().catch(() => {});
+                        }}
                         className="text-[11px] font-semibold text-[#1E75AD] hover:underline"
                       >
                         Tout marquer lu
@@ -219,10 +223,15 @@ export const AppShell: React.FC<{
                       </div>
                     ) : (
                       notifications.map((n) => (
-                        <div
+                        <button
                           key={n.id}
-                          onClick={() => !n.is_read && markNotificationRead(n.id)}
-                          className={`cursor-pointer px-4 py-2.5 text-xs transition-colors hover:bg-slate-50 ${
+                          type="button"
+                          onClick={() => {
+                            if (!n.is_read) {
+                              void markNotificationRead(n.id).catch(() => {});
+                            }
+                          }}
+                          className={`block w-full text-left cursor-pointer px-4 py-2.5 text-xs transition-colors hover:bg-slate-50 ${
                             n.is_read ? 'bg-white text-slate-500' : 'bg-[#EBF6FC]/70 text-[#1E2D44]'
                           }`}
                         >
@@ -233,7 +242,7 @@ export const AppShell: React.FC<{
                             )}
                           </div>
                           <div className="mt-0.5 text-[11px] leading-relaxed">{n.message}</div>
-                        </div>
+                        </button>
                       ))
                     )}
                   </div>
@@ -268,6 +277,7 @@ export const AppShell: React.FC<{
                   setPwModalOpen(true);
                 }}
                 title="Changer mon mot de passe"
+                aria-label="Changer mon mot de passe"
                 className="rounded-[5px] border border-white/25 bg-white/10 p-1.5 text-white transition-colors hover:bg-white/20"
               >
                 <KeyRound className="h-3.5 w-3.5" />
@@ -276,6 +286,7 @@ export const AppShell: React.FC<{
                 type="button"
                 onClick={logout}
                 title="Déconnexion"
+                aria-label="Déconnexion"
                 className="rounded-[5px] border border-white/25 bg-white/10 p-1.5 text-white transition-colors hover:bg-white/20"
               >
                 <LogOut className="h-3.5 w-3.5" />

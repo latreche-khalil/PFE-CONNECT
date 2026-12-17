@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import logging
 from typing import List, Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
@@ -30,9 +31,11 @@ from app.modules.jury_management.service import (
     _detect_academic_level,
     _load_solver_inputs,
     _project_student_ids_map,
+    clear_persisted_schedule,
     execute_jury_optimization_task,
     get_persisted_schedule,
     load_jury_config,
+    persist_exact_schedule,
 )
 from app.modules.supervisor_matching.service import (
     get_matching_weights,
@@ -41,9 +44,12 @@ from app.modules.supervisor_matching.service import (
 )
 from app.optimization_engine.models import JuryMemberAssignmentOut, ScheduledDefenseOut
 from app.optimization_engine.validator import validate_jury_schedule
+from app.modules.jury_management.standalone_router import standalone_router
 
 router = APIRouter(prefix="/jury", tags=["Jurys & Soutenances (OR-Tools)"])
+router.include_router(standalone_router)
 job_runner = FastAPIJobRunner(SessionLocal)
+logger = logging.getLogger("pfe_connect.jury")
 
 
 class JuryConfigUpdate(BaseModel):
@@ -51,6 +57,8 @@ class JuryConfigUpdate(BaseModel):
     licence_evaluators_count: int = Field(default=1, ge=1, le=4)
     master_evaluators_count: int = Field(default=2, ge=1, le=4)
     max_defenses_per_room_slot: int = Field(default=1, ge=1, le=3)
+    licence_max_defenses_per_room_slot: Optional[int] = Field(default=None, ge=1, le=3)
+    master_max_defenses_per_room_slot: Optional[int] = Field(default=None, ge=1, le=3)
     exclude_supervisor: bool = True
     check_supervisor_slot_conflict: bool = True
     enforce_department_match: bool = False
@@ -66,6 +74,8 @@ class RunJuryOptimizationRequest(BaseModel):
     licence_evaluators_count: Optional[int] = Field(default=None, ge=1, le=4)
     master_evaluators_count: Optional[int] = Field(default=None, ge=1, le=4)
     max_defenses_per_room_slot: Optional[int] = Field(default=None, ge=1, le=3)
+    licence_max_defenses_per_room_slot: Optional[int] = Field(default=None, ge=1, le=3)
+    master_max_defenses_per_room_slot: Optional[int] = Field(default=None, ge=1, le=3)
     exclude_supervisor: Optional[bool] = None
     time_limit_seconds: Optional[int] = Field(default=None, ge=1, le=120)
     persist: bool = True
@@ -83,6 +93,25 @@ class ManualDefenseScheduleUpdate(BaseModel):
     jury_members: List[ManualDefenseMemberInput] = Field(min_length=1, max_length=4)
 
 
+class PublishPreviewMemberInput(BaseModel):
+    professor_id: int
+    role: str = Field(min_length=2, max_length=32)
+    compatibility_score: float = Field(default=50.0, ge=0.0, le=100.0)
+    explanation: List[str] = Field(default_factory=list)
+
+
+class PublishPreviewDefenseInput(BaseModel):
+    project_id: int
+    room_id: int
+    slot_id: int
+    jury_members: List[PublishPreviewMemberInput] = Field(min_length=1, max_length=4)
+
+
+class PublishPreviewScheduleRequest(BaseModel):
+    scheduled_defenses: List[PublishPreviewDefenseInput] = Field(min_length=1, max_length=2000)
+    job_id: Optional[int] = None
+
+
 @router.get("/config")
 def read_jury_config(
     db: Session = Depends(get_db),
@@ -94,6 +123,16 @@ def read_jury_config(
         "licence_evaluators_count": cfg.licence_evaluators_count if cfg.licence_evaluators_count is not None else 1,
         "master_evaluators_count": cfg.master_evaluators_count if cfg.master_evaluators_count is not None else 2,
         "max_defenses_per_room_slot": cfg.max_defenses_per_room_slot,
+        "licence_max_defenses_per_room_slot": (
+            cfg.licence_max_defenses_per_room_slot
+            if cfg.licence_max_defenses_per_room_slot is not None
+            else cfg.max_defenses_per_room_slot
+        ),
+        "master_max_defenses_per_room_slot": (
+            cfg.master_max_defenses_per_room_slot
+            if cfg.master_max_defenses_per_room_slot is not None
+            else 1
+        ),
         "exclude_supervisor": cfg.exclude_supervisor,
         "check_supervisor_slot_conflict": cfg.check_supervisor_slot_conflict,
         "enforce_department_match": cfg.enforce_department_match,
@@ -137,9 +176,131 @@ def update_jury_config(
 @router.get("/schedule")
 def read_current_schedule(
     db: Session = Depends(get_db),
-    _user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
 ) -> dict:
-    return get_persisted_schedule(db)
+    data = get_persisted_schedule(db)
+    if current_user.role != UserRole.ADMIN.value:
+        return {
+            "scheduled_count": data["scheduled_count"],
+            "scheduled_defenses": data["scheduled_defenses"],
+            "workload_distribution": [],
+            "validation_report": None,
+            "latest_job": None,
+        }
+    return data
+
+
+@router.delete("/schedule")
+def delete_persisted_schedule(
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_roles(UserRole.ADMIN)),
+) -> dict:
+    """Clear all persisted jury assignments so the department can restart scheduling cleanly."""
+    assert_phase_open(db, "defense_scheduling")
+    deleted = clear_persisted_schedule(db, triggered_by=admin.id)
+    return {"cleared_assignments": deleted, "scheduled_count": 0}
+
+
+@router.post("/schedule/publish-preview")
+def publish_preview_schedule(
+    payload: PublishPreviewScheduleRequest,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_roles(UserRole.ADMIN)),
+) -> dict:
+    """Validate and atomically publish the exact simulation preview reviewed by the administrator."""
+    assert_phase_open(db, "defense_scheduling")
+    cfg = load_jury_config(db)
+    projects_in, profs_in, rooms_in, slots_in, avail_set, conflicts_in, _occ_r, _occ_p, _occ_rd = _load_solver_inputs(db)
+
+    proj_map = {p.project_id: p for p in projects_in}
+    prof_map = {p.professor_id: p for p in profs_in}
+    room_map = {r.room_id: r for r in rooms_in}
+    slot_map = {s.slot_id: s for s in slots_in}
+
+    candidate_defenses: List[ScheduledDefenseOut] = []
+    for item in payload.scheduled_defenses:
+        proj = proj_map.get(item.project_id)
+        if not proj:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Projet #{item.project_id} introuvable ou non éligible à la soutenance.",
+            )
+        rm = room_map.get(item.room_id)
+        if not rm:
+            raise HTTPException(status_code=400, detail=f"Salle #{item.room_id} introuvable ou inactive.")
+        sl = slot_map.get(item.slot_id)
+        if not sl:
+            raise HTTPException(status_code=400, detail=f"Créneau #{item.slot_id} introuvable.")
+
+        members_out: List[JuryMemberAssignmentOut] = []
+        for m in item.jury_members:
+            prof = prof_map.get(m.professor_id)
+            if not prof:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Enseignant #{m.professor_id} introuvable ou inactif.",
+                )
+            members_out.append(
+                JuryMemberAssignmentOut(
+                    professor_id=prof.professor_id,
+                    professor_name=prof.full_name,
+                    role=m.role.strip().upper(),
+                    compatibility_score=round(float(m.compatibility_score), 1),
+                    explanation=m.explanation or [],
+                )
+            )
+
+        sup_name = prof_map[proj.supervisor_id].full_name if proj.supervisor_id in prof_map else None
+        candidate_defenses.append(
+            ScheduledDefenseOut(
+                project_id=proj.project_id,
+                project_title=proj.title,
+                student_name=proj.student_name,
+                academic_level=proj.academic_level,
+                program_name=proj.program_name,
+                program_code=proj.program_code,
+                team_member_names=list(proj.team_member_names),
+                domain=proj.domain,
+                supervisor_id=proj.supervisor_id,
+                supervisor_name=sup_name,
+                room_id=rm.room_id,
+                room_name=rm.name,
+                slot_id=sl.slot_id,
+                date=sl.date.isoformat(),
+                start_time=sl.start_time.strftime("%H:%M"),
+                end_time=sl.end_time.strftime("%H:%M"),
+                slot_label=sl.label or f"{sl.date.isoformat()} {sl.start_time.strftime('%H:%M')}",
+                jury_members=members_out,
+                student_ids=list(proj.student_ids),
+            )
+        )
+
+    val_report = validate_jury_schedule(
+        scheduled_defenses=candidate_defenses,
+        projects=projects_in,
+        professors=profs_in,
+        rooms=rooms_in,
+        slots=slots_in,
+        available_prof_slots=avail_set,
+        conflicts=conflicts_in,
+        config=cfg,
+    )
+    if not val_report.is_valid:
+        violations: List[str] = []
+        for chk in val_report.checks:
+            if not chk.passed:
+                violations.extend(chk.violations)
+        raise HTTPException(
+            status_code=409,
+            detail="Publication refusée (contraintes non respectées) : " + " | ".join(violations[:3]),
+        )
+
+    return persist_exact_schedule(
+        db=db,
+        defenses=candidate_defenses,
+        triggered_by=admin.id,
+        job_id=payload.job_id,
+    )
 
 
 @router.put("/projects/{project_id}")
@@ -191,9 +352,13 @@ def manually_update_project_defense(
     prof_by_id = {p.id: p for p in profs}
 
     # Build candidate schedule (existing other defenses + proposed updated defense) and validate ALL 9 hard constraints
-    projects_in, profs_in, rooms_in, slots_in, avail_set, conflicts_in, _occ_r, _occ_p = _load_solver_inputs(db)
+    projects_in, profs_in, rooms_in, slots_in, avail_set, conflicts_in, _occ_r, _occ_p, _occ_rd = _load_solver_inputs(db)
     existing_sched = get_persisted_schedule(db)["scheduled_defenses"]
-    sids_map = _project_student_ids_map(db, [proj])
+    other_project_ids = [d["project_id"] for d in existing_sched if d["project_id"] != project_id]
+    other_projects = (
+        db.query(Project).filter(Project.id.in_(other_project_ids)).all() if other_project_ids else []
+    )
+    sids_map = _project_student_ids_map(db, [proj, *other_projects])
     candidate_defenses: List[ScheduledDefenseOut] = []
     for d in existing_sched:
         if d["project_id"] == project_id:
@@ -224,6 +389,7 @@ def manually_update_project_defense(
                     )
                     for m in d["jury_members"]
                 ],
+                student_ids=sids_map.get(d["project_id"], []),
             )
         )
 
@@ -248,6 +414,7 @@ def manually_update_project_defense(
         ],
         candidates,
         weights=weights,
+        jury_mode=True,
     )
 
     candidate_defenses.append(
@@ -353,6 +520,10 @@ def trigger_jury_optimization(
         overrides["master_evaluators_count"] = payload.master_evaluators_count
     if payload.max_defenses_per_room_slot is not None:
         overrides["max_defenses_per_room_slot"] = payload.max_defenses_per_room_slot
+    if payload.licence_max_defenses_per_room_slot is not None:
+        overrides["licence_max_defenses_per_room_slot"] = payload.licence_max_defenses_per_room_slot
+    if payload.master_max_defenses_per_room_slot is not None:
+        overrides["master_max_defenses_per_room_slot"] = payload.master_max_defenses_per_room_slot
     if payload.exclude_supervisor is not None:
         overrides["exclude_supervisor"] = payload.exclude_supervisor
     if payload.time_limit_seconds is not None:
@@ -408,14 +579,18 @@ def trigger_jury_optimization(
             "result": result,
         }
     except Exception as exc:
+        logger.exception("Jury optimization job #%s failed", job.id)
         db.rollback()
         job = db.query(OptimizationJob).filter(OptimizationJob.id == job.id).first()
         if job:
             job.status = JobStatus.FAILED.value
-            job.error_message = str(exc)
+            job.error_message = str(exc)[:1000]
             job.completed_at = datetime.now(timezone.utc)
             db.commit()
-        raise HTTPException(status_code=500, detail=f"Erreur lors de l'optimisation : {exc}")
+        raise HTTPException(
+            status_code=500,
+            detail="Erreur interne lors de l'optimisation du planning des jurys. Consultez l'historique des tâches.",
+        )
 
 
 @router.get("/jobs")

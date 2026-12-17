@@ -15,6 +15,8 @@ class JuryConfig:
     licence_evaluators_count: Optional[int] = None
     master_evaluators_count: Optional[int] = None
     max_defenses_per_room_slot: int = 1
+    licence_max_defenses_per_room_slot: Optional[int] = None
+    master_max_defenses_per_room_slot: Optional[int] = None
     exclude_supervisor: bool = True
     check_supervisor_slot_conflict: bool = True
     enforce_department_match: bool = False
@@ -22,6 +24,20 @@ class JuryConfig:
     weight_compatibility: int = 100
     weight_workload_balance: int = 40
     weight_slot_compactness: int = 5
+
+
+def resolve_level_max_per_room(config: JuryConfig, academic_level: str = "M2") -> int:
+    """Return max simultaneous defenses allowed per room/slot for a given academic level (L3 vs M2)."""
+    lvl = (academic_level or "M2").upper()
+    fallback = max(1, min(3, int(getattr(config, "max_defenses_per_room_slot", 1) or 1)))
+    raw = (
+        getattr(config, "licence_max_defenses_per_room_slot", None)
+        if lvl == "L3"
+        else getattr(config, "master_max_defenses_per_room_slot", None)
+    )
+    if raw is None:
+        return fallback
+    return max(1, min(3, int(raw)))
 
 
 def resolve_project_roles(config: JuryConfig, academic_level: str = "M2") -> List[str]:
@@ -49,6 +65,9 @@ class ProjectForJury:
     department_id: int
     student_name: str = ""
     academic_level: str = "M2"
+    program_name: str = ""
+    program_code: str = ""
+    team_member_names: List[str] = field(default_factory=list)
     student_ids: List[int] = field(default_factory=list)
 
 
@@ -121,6 +140,9 @@ class ScheduledDefenseOut:
     slot_label: str
     jury_members: List[JuryMemberAssignmentOut]
     academic_level: str = "M2"
+    program_name: str = ""
+    program_code: str = ""
+    team_member_names: List[str] = field(default_factory=list)
     student_ids: List[int] = field(default_factory=list)
 
 
@@ -180,6 +202,9 @@ class JurySolveResult:
                     "project_title": d.project_title,
                     "student_name": d.student_name,
                     "academic_level": d.academic_level,
+                    "program_name": d.program_name,
+                    "program_code": d.program_code,
+                    "team_member_names": d.team_member_names,
                     "domain": d.domain,
                     "supervisor_id": d.supervisor_id,
                     "supervisor_name": d.supervisor_name,

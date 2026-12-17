@@ -20,6 +20,9 @@ const LoginPage = lazy(() =>
 const RegisterPage = lazy(() =>
   import('./pages/RegisterPage').then((m) => ({ default: m.RegisterPage }))
 );
+const ProfessorRegisterPage = lazy(() =>
+  import('./pages/ProfessorRegisterPage').then((m) => ({ default: m.ProfessorRegisterPage }))
+);
 const ProjectWorkspacePage = lazy(() =>
   import('./pages/ProjectWorkspacePage').then((m) => ({ default: m.ProjectWorkspacePage }))
 );
@@ -72,6 +75,10 @@ const AppRoutes: React.FC = () => {
         />
         <Route path="/login" element={user ? <Navigate to={homeByRole} replace /> : <LoginPage />} />
         <Route path="/register" element={user ? <Navigate to={homeByRole} replace /> : <RegisterPage />} />
+        <Route
+          path="/register/professor"
+          element={user ? <Navigate to={homeByRole} replace /> : <ProfessorRegisterPage />}
+        />
         <Route
           path="/student/*"
           element={

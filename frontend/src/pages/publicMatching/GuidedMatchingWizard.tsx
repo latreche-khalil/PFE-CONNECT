@@ -12,6 +12,7 @@ import {
   GraduationCap,
   Layers,
   LogIn,
+  Plus,
   RotateCcw,
   Shield,
   Smartphone,
@@ -30,6 +31,7 @@ import {
   buildWizardMatchPayload,
   getOrderedDomainsForProjectType,
   getTechnologiesForChoice,
+  getThemesForChoice,
 } from './wizardConfig';
 
 interface GuidedMatchingWizardProps {
@@ -62,7 +64,9 @@ export const GuidedMatchingWizard: React.FC<GuidedMatchingWizardProps> = ({
   const [selectedLevel, setSelectedLevel] = useState<WizardLevelId | null>(null);
   const [selectedProjectType, setSelectedProjectType] = useState<WizardProjectTypeId | null>(null);
   const [selectedDomain, setSelectedDomain] = useState<string | null>(null);
+  const [selectedThemes, setSelectedThemes] = useState<string[]>([]);
   const [selectedTechs, setSelectedTechs] = useState<string[]>([]);
+  const [customIdea, setCustomIdea] = useState('');
   const [showAllDomains, setShowAllDomains] = useState(false);
 
   const [loading, setLoading] = useState(false);
@@ -76,6 +80,11 @@ export const GuidedMatchingWizard: React.FC<GuidedMatchingWizardProps> = ({
   );
 
   const visibleDomains = showAllDomains ? orderedDomains : orderedDomains.slice(0, 6);
+
+  const suggestedThemes = useMemo(
+    () => getThemesForChoice(selectedDomain),
+    [selectedDomain]
+  );
 
   const suggestedTechs = useMemo(
     () => getTechnologiesForChoice(selectedProjectType, selectedDomain),
@@ -100,9 +109,16 @@ export const GuidedMatchingWizard: React.FC<GuidedMatchingWizardProps> = ({
 
   const handleSelectDomain = (domainId: string) => {
     setSelectedDomain(domainId);
+    setSelectedThemes([]);
     setSelectedTechs([]);
     setErrorMsg(null);
     setStep(4);
+  };
+
+  const toggleTheme = (theme: string) => {
+    setSelectedThemes((prev) =>
+      prev.includes(theme) ? prev.filter((item) => item !== theme) : [...prev, theme]
+    );
   };
 
   const toggleTech = (tech: string) => {
@@ -120,7 +136,9 @@ export const GuidedMatchingWizard: React.FC<GuidedMatchingWizardProps> = ({
         level: selectedLevel,
         projectTypeId: selectedProjectType,
         domainId: selectedDomain,
+        themes: selectedThemes,
         skills: selectedTechs,
+        customIdea,
       });
       const res = await api.post<PublicTopicMatchResponse>('/public/matching/topics', payload);
       setResult(res.data);
@@ -149,7 +167,9 @@ export const GuidedMatchingWizard: React.FC<GuidedMatchingWizardProps> = ({
     setSelectedLevel(null);
     setSelectedProjectType(null);
     setSelectedDomain(null);
+    setSelectedThemes([]);
     setSelectedTechs([]);
+    setCustomIdea('');
     setShowAllDomains(false);
     setResult(null);
     setErrorMsg(null);
@@ -311,11 +331,11 @@ export const GuidedMatchingWizard: React.FC<GuidedMatchingWizardProps> = ({
                 onClick={() => handleSelectProjectType(item.id)}
                 className={`univ-card-hover group flex items-start gap-3.5 rounded-[6px] border p-5 text-left bg-white ${
                   selectedProjectType === item.id
-                    ? 'border-[#3D4D6B] shadow-[3px_3px_0px_0px_#3D4D6B]'
-                    : 'border-[#CFD9E6]'
+                    ? 'border-[#3D4D6B] ring-1 ring-[#3D4D6B]/15'
+                    : 'border-[#DCE3EC]'
                 }`}
               >
-                <span className="mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[5px] bg-[#EBF6FC]">
+                <span className="mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[5px] bg-[#F1F5F9]">
                   {renderProjectTypeIcon(item.id)}
                 </span>
                 <div className="min-w-0 flex-1">
@@ -357,8 +377,8 @@ export const GuidedMatchingWizard: React.FC<GuidedMatchingWizardProps> = ({
                 onClick={() => handleSelectDomain(dom.id)}
                 className={`univ-card-hover group flex flex-col justify-between rounded-[6px] border p-5 text-left bg-white ${
                   selectedDomain === dom.id
-                    ? 'border-[#3D4D6B] shadow-[3px_3px_0px_0px_#3D4D6B]'
-                    : 'border-[#CFD9E6]'
+                    ? 'border-[#3D4D6B] ring-1 ring-[#3D4D6B]/15'
+                    : 'border-[#DCE3EC]'
                 }`}
               >
                 <div>
@@ -390,66 +410,134 @@ export const GuidedMatchingWizard: React.FC<GuidedMatchingWizardProps> = ({
         </section>
       )}
 
-      {/* STEP 4: Tailored Languages & Technologies */}
+      {/* STEP 4: Domain-Adaptive Specialties + Technologies + Optional Idea */}
       {step === 4 && (
-        <section className="space-y-6 py-2 text-center">
+        <section className="space-y-5 py-2 text-center">
           <div>
             <h1 className="font-heading text-[22px] font-bold uppercase tracking-[0.02em] text-[#21385C] sm:text-[26px]">
-              Quels langages ou technologies préférez-vous ?
+              Précisez vos thématiques et technologies
             </h1>
             <div className="mx-auto my-3 flex w-28 items-center justify-center">
               <span className="h-px flex-1 bg-[#B8C6D9]" />
               <span className="h-[3px] w-9 bg-[#34A4DF]" />
               <span className="h-px flex-1 bg-[#B8C6D9]" />
             </div>
-            <p className="mx-auto max-w-lg text-[13.5px] font-medium text-[#2E415B]">
-              Sélection adaptée à <strong>{selectedProjectLabel}</strong> · <strong>{selectedDomain}</strong>. Choisissez ceux que vous connaissez ou souhaitez utiliser.
+            <p className="mx-auto max-w-xl text-[13px] font-medium text-[#2E415B]">
+              Propositions adaptées à <strong>{selectedDomain}</strong> · <strong>{selectedProjectLabel}</strong>. Plus vous sélectionnez de spécialités, plus le classement IA est précis.
             </p>
           </div>
 
-          <div className="rounded-[6px] border border-[#CFD9E6] bg-white p-6">
-            <div className="flex flex-wrap justify-center gap-2.5">
-              {suggestedTechs.map((tech) => {
-                const active = selectedTechs.includes(tech);
-                return (
-                  <button
-                    key={tech}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => toggleTech(tech)}
-                    className={`inline-flex items-center gap-1.5 rounded-[5px] border px-3.5 py-2 text-[13px] font-semibold transition-all ${
-                      active
-                        ? 'border-[#3D4D6B] bg-[#3D4D6B] text-white shadow-[2px_2px_0px_0px_#21385C]'
-                        : 'border-[#CFD9E6] bg-[#F8FAFC] text-[#21385C] hover:border-[#3D4D6B] hover:bg-white'
-                    }`}
-                  >
-                    {active && <Check className="h-3.5 w-3.5 text-[#F5C518]" />}
-                    {tech}
-                  </button>
-                );
-              })}
+          <div className="rounded-[6px] border border-[#CFD9E6] bg-white p-5 sm:p-6 text-left space-y-5">
+            {/* 4A. Domain Specialties & Research Axes */}
+            {suggestedThemes.length > 0 && (
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold uppercase tracking-wide text-[#21385C]">
+                    1. Thématiques &amp; axes ({selectedDomain})
+                  </span>
+                  {selectedThemes.length > 0 && (
+                    <span className="text-[11px] font-semibold text-[#2E8BC0]">
+                      {selectedThemes.length} sélectionnée(s)
+                    </span>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {suggestedThemes.map((theme) => {
+                    const active = selectedThemes.includes(theme);
+                    return (
+                      <button
+                        key={theme}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => toggleTheme(theme)}
+                        className={`inline-flex items-center gap-1.5 rounded-[5px] border px-3 py-1.5 text-[12.5px] font-semibold transition-colors ${
+                          active
+                            ? 'border-[#2E8BC0] bg-[#2E8BC0] text-white'
+                            : 'border-[#DCE3EC] bg-[#F8FAFC] text-[#21385C] hover:border-[#2E8BC0] hover:bg-white'
+                        }`}
+                      >
+                        {active ? (
+                          <Check className="h-3.5 w-3.5 text-white/95" />
+                        ) : (
+                          <Plus className="h-3.5 w-3.5 text-[#2E8BC0]" />
+                        )}
+                        {theme}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* 4B. Languages & Technical Stack */}
+            <div className="space-y-2.5 border-t border-[#E2E8F0] pt-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold uppercase tracking-wide text-[#21385C]">
+                  2. Langages &amp; technologies
+                </span>
+                {selectedTechs.length > 0 && (
+                  <span className="text-[11px] font-semibold text-[#2E8BC0]">
+                    {selectedTechs.length} sélectionné(s)
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {suggestedTechs.map((tech) => {
+                  const active = selectedTechs.includes(tech);
+                  return (
+                    <button
+                      key={tech}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => toggleTech(tech)}
+                      className={`inline-flex items-center gap-1.5 rounded-[5px] border px-3 py-1.5 text-[12.5px] font-semibold transition-colors ${
+                        active
+                          ? 'border-[#2E8BC0] bg-[#2E8BC0] text-white'
+                          : 'border-[#DCE3EC] bg-[#F8FAFC] text-[#21385C] hover:border-[#2E8BC0] hover:bg-white'
+                      }`}
+                    >
+                      {active ? (
+                        <Check className="h-3.5 w-3.5 text-white/95" />
+                      ) : (
+                        <Plus className="h-3.5 w-3.5 text-slate-400" />
+                      )}
+                      {tech}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
-            <div className="mt-6 flex flex-wrap items-center justify-center gap-3 border-t border-[#E2E8F0] pt-5">
+            {/* 4C. Optional 1-line idea for Neural Semantic Matching */}
+            <div className="space-y-1.5 border-t border-[#E2E8F0] pt-4">
+              <label htmlFor="wizard-custom-idea" className="text-xs font-bold uppercase tracking-wide text-[#21385C] block">
+                3. Une idée ou précision (optionnel — FR / EN / العربية)
+              </label>
+              <input
+                id="wizard-custom-idea"
+                type="text"
+                maxLength={300}
+                value={customIdea}
+                onChange={(e) => setCustomIdea(e.target.value)}
+                placeholder="Ex. diagnostic médical par imagerie, détection d'intrusions IoT, plateforme e-learning..."
+                className="input-field text-xs bg-[#F8FAFC] focus:bg-white"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-center gap-3 border-t border-[#E2E8F0] pt-5">
               <button
                 type="button"
                 disabled={loading}
                 onClick={() => void handleRunMatching()}
-                className="inline-flex items-center gap-2 rounded-[5px] bg-[#3D4D6B] px-6 py-2.5 text-[13.5px] font-semibold text-white shadow-sm transition-colors hover:bg-[#24344D] disabled:opacity-60"
+                className="inline-flex items-center gap-2 rounded-[5px] bg-[#2E8BC0] px-6 py-2.5 text-[13.5px] font-semibold text-white shadow-sm transition-colors hover:bg-[#2374A3] disabled:opacity-60"
               >
-                <Sparkles className="h-4 w-4 text-[#F5C518]" />
+                <Sparkles className="h-4 w-4" />
                 {loading
                   ? 'Analyse IA en cours...'
                   : 'Afficher mes sujets PFE recommandés'}
                 {!loading && <ArrowRight className="h-4 w-4" />}
               </button>
             </div>
-
-            {selectedTechs.length === 0 && (
-              <p className="mt-3 text-[11.5px] font-medium text-[#2E415B]">
-                Sélection optionnelle : vous pouvez aussi lancer directement selon votre spécialité.
-              </p>
-            )}
           </div>
         </section>
       )}
@@ -474,13 +562,13 @@ export const GuidedMatchingWizard: React.FC<GuidedMatchingWizardProps> = ({
                 <Badge variant="navy">{selectedLevel}</Badge>
                 <Badge variant="teal">{selectedProjectLabel}</Badge>
                 <Badge variant="teal">{selectedDomain}</Badge>
-                {selectedTechs.slice(0, 4).map((t) => (
-                  <Badge key={t} variant="neutral">
-                    {t}
+                {[...selectedThemes, ...selectedTechs].slice(0, 5).map((item) => (
+                  <Badge key={item} variant="neutral">
+                    {item}
                   </Badge>
                 ))}
-                {selectedTechs.length > 4 && (
-                  <Badge variant="neutral">+{selectedTechs.length - 4}</Badge>
+                {selectedThemes.length + selectedTechs.length > 5 && (
+                  <Badge variant="neutral">+{selectedThemes.length + selectedTechs.length - 5}</Badge>
                 )}
               </div>
             </div>
@@ -517,7 +605,7 @@ export const GuidedMatchingWizard: React.FC<GuidedMatchingWizardProps> = ({
                 <button
                   type="button"
                   onClick={() => setStep(3)}
-                  className="rounded-[5px] bg-[#3D4D6B] px-4 py-2 text-xs font-semibold text-white hover:bg-[#24344D]"
+                  className="rounded-[5px] bg-[#2E8BC0] px-4 py-2 text-xs font-semibold text-white hover:bg-[#2374A3]"
                 >
                   Changer de domaine
                 </button>
@@ -641,8 +729,8 @@ export const GuidedMatchingWizard: React.FC<GuidedMatchingWizardProps> = ({
 
                       {isAuthenticated ? (
                         <Link
-                          to={dashboardPath}
-                          className="inline-flex items-center gap-1.5 rounded-[5px] bg-[#3D4D6B] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#24344D]"
+                          to={`${dashboardPath}${buildTopicAuthQuery(item.code)}`}
+                          className="inline-flex items-center gap-1.5 rounded-[5px] bg-[#2E8BC0] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#2374A3]"
                         >
                           <BookOpen className="h-3.5 w-3.5" />
                           Postuler dans mon espace
@@ -650,7 +738,7 @@ export const GuidedMatchingWizard: React.FC<GuidedMatchingWizardProps> = ({
                       ) : (
                         <Link
                           to={`/register${buildTopicAuthQuery(item.code)}`}
-                          className="inline-flex items-center gap-1.5 rounded-[5px] bg-[#3D4D6B] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#24344D]"
+                          className="inline-flex items-center gap-1.5 rounded-[5px] bg-[#2E8BC0] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#2374A3]"
                         >
                           <UserPlus className="h-3.5 w-3.5" />
                           Créer un compte pour choisir

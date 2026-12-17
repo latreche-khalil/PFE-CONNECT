@@ -1,31 +1,84 @@
 import React, { useState } from 'react';
-import { ChevronDown, ChevronUp, Scale, Send, ThumbsDown, ThumbsUp } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { CheckCircle2, ChevronDown, ChevronUp, ExternalLink, Lock, Scale, Send, UserCheck } from 'lucide-react';
 import { Badge, Button, Card, EmptyState, ScoreBar, Spinner } from '../../../components/ui';
+import { cleanDisplayName } from '../../../utils/format';
 import { MatchingResponse, ProjectItem, SupervisorRecommendation, SupervisionRequestItem } from '../../../types';
 
 interface Props {
   projects: ProjectItem[];
   requests: SupervisionRequestItem[];
+  supervisedProject: ProjectItem | null;
   selectedProjectId: number | null;
   matchingData: MatchingResponse | null;
   matchingLoading: boolean;
   compareIds: number[];
-  feedbackSent: Record<number, string>;
   onProjectSelect: (id: number) => void;
   onCompareToggle: (professorId: number) => void;
   onShowCompareModal: () => void;
   onOpenRequestModal: (rec: SupervisorRecommendation) => void;
-  onSendFeedback: (profId: number, rating: string, score: number) => void;
   onNavigate: (tab: string) => void;
 }
 
 export const MatchingTab: React.FC<Props> = ({
-  projects, requests, selectedProjectId, matchingData, matchingLoading,
-  compareIds, feedbackSent,
+  projects, requests, supervisedProject, selectedProjectId, matchingData, matchingLoading,
+  compareIds,
   onProjectSelect, onCompareToggle, onShowCompareModal,
-  onOpenRequestModal, onSendFeedback, onNavigate,
+  onOpenRequestModal, onNavigate,
 }) => {
+  const navigate = useNavigate();
   const [expandedIds, setExpandedIds] = useState<Record<number, boolean>>({});
+
+  // Hard guard: student already has a supervised PFE project -> block access to requesting another supervisor
+  if (supervisedProject) {
+    return (
+      <Card>
+        <div className="mx-auto max-w-2xl py-6 text-center space-y-4">
+          <div className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 text-emerald-700">
+            <UserCheck className="h-6 w-6" />
+          </div>
+          <div className="space-y-1.5">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-[#DCE3EC] bg-[#F8FAFC] px-3 py-1 text-[11px] font-semibold text-[#2E415B]">
+              <Lock className="h-3 w-3 text-[#2E8BC0]" /> Accès restreint — Encadrement déjà attribué
+            </div>
+            <h3 className="font-heading text-lg font-bold text-[#21385C]">
+              Vous avez déjà un projet PFE et un encadrant
+            </h3>
+            <p className="text-sm leading-relaxed text-[#2E415B]">
+              Votre projet <strong className="text-[#1E2D44]">« {supervisedProject.title} »</strong> est déjà encadré par{' '}
+              <strong className="text-[#1E2D44]">{cleanDisplayName(supervisedProject.supervisor_name)}</strong>. Vous ne pouvez donc pas rechercher ni demander un autre encadrant.
+            </p>
+          </div>
+
+          <div className="mx-auto max-w-lg rounded-[6px] border border-[#DCE3EC] bg-[#F8FAFC] p-3.5 text-left text-xs space-y-1">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-semibold text-[#2E415B]">Encadrant assigné</span>
+              <span className="font-bold text-[#21385C]">{cleanDisplayName(supervisedProject.supervisor_name)}</span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-semibold text-[#2E415B]">Domaine</span>
+              <span className="font-medium text-[#1E2D44]">{supervisedProject.domain}</span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-semibold text-[#2E415B]">Avancement actuel</span>
+              <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">
+                <CheckCircle2 className="h-3.5 w-3.5" /> {supervisedProject.overall_progress_pct ?? 0}%
+              </span>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+            <Button onClick={() => onNavigate('supervisor')}>
+              <UserCheck className="h-4 w-4" /> Accéder à mon suivi &amp; soutenance
+            </Button>
+            <Button variant="secondary" onClick={() => navigate(`/projects/${supervisedProject.id}`)}>
+              <ExternalLink className="h-4 w-4" /> Ouvrir l&apos;espace projet
+            </Button>
+          </div>
+        </div>
+      </Card>
+    );
+  }
 
   if (projects.length === 0) {
     return (
@@ -37,15 +90,10 @@ export const MatchingTab: React.FC<Props> = ({
     );
   }
 
-  const weightsSubtitle = matchingData
-    ? `Pondérations : Compétences ${Math.round(matchingData.weights_used.technical_skills * 100)}% · Sémantique ${Math.round(matchingData.weights_used.semantic_similarity * 100)}% · Domaine ${Math.round(matchingData.weights_used.academic_domain * 100)}% · Recherche ${Math.round(matchingData.weights_used.research_interests * 100)}%`
-    : undefined;
-
   return (
     <div className="space-y-4">
       <Card
         title="Encadrants recommandés par l'IA"
-        subtitle={weightsSubtitle}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {projects.length > 1 && (
@@ -96,7 +144,7 @@ export const MatchingTab: React.FC<Props> = ({
                         <div className="flex flex-wrap items-center gap-2">
                           <Badge variant={index === 0 ? 'navy' : 'teal'}>#{index + 1}</Badge>
                           <h4 className="font-heading text-base font-bold text-[#21385C]">
-                            {rec.full_name}
+                            {cleanDisplayName(rec.full_name)}
                           </h4>
                           <span className="text-xs font-medium text-[#2E415B]">
                             ({rec.academic_grade})
@@ -165,36 +213,6 @@ export const MatchingTab: React.FC<Props> = ({
                             ))}
                           </ul>
                         )}
-                        <div className="flex items-center gap-2 border-t border-[#E2E8F0] pt-2.5 text-xs text-[#2E415B]">
-                          <span>Pertinence :</span>
-                          {[
-                            {
-                              rating: 'RELEVANT',
-                              label: 'Pertinent',
-                              icon: <ThumbsUp className="h-3 w-3" />,
-                              activeClass: 'border-emerald-400 bg-emerald-50 text-emerald-800',
-                            },
-                            {
-                              rating: 'NOT_RELEVANT',
-                              label: 'Peu pertinent',
-                              icon: <ThumbsDown className="h-3 w-3" />,
-                              activeClass: 'border-red-300 bg-red-50 text-red-800',
-                            },
-                          ].map(({ rating, label, icon, activeClass }) => (
-                            <button
-                              key={rating}
-                              type="button"
-                              onClick={() => onSendFeedback(rec.professor_id, rating, rec.overall_score)}
-                              className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 ${
-                                feedbackSent[rec.professor_id] === rating
-                                  ? activeClass
-                                  : 'border-slate-200 bg-white hover:bg-slate-50'
-                              }`}
-                            >
-                              {icon} {label}
-                            </button>
-                          ))}
-                        </div>
                       </div>
                     )}
 
@@ -230,7 +248,7 @@ export const MatchingTab: React.FC<Props> = ({
                         </Button>
                         <Button
                           size="sm"
-                          disabled={alreadyRequested || isSupervised}
+                          disabled={alreadyRequested || isSupervised || rec.remaining_capacity <= 0}
                           onClick={() => onOpenRequestModal(rec)}
                         >
                           <Send className="h-3.5 w-3.5" />
@@ -238,6 +256,8 @@ export const MatchingTab: React.FC<Props> = ({
                             ? 'Déjà encadré'
                             : alreadyRequested
                             ? 'Demande envoyée'
+                            : rec.remaining_capacity <= 0
+                            ? 'Capacité complète'
                             : "Demander l'encadrement"}
                         </Button>
                       </div>

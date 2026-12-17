@@ -6,7 +6,7 @@ import re
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import update
 from sqlalchemy.orm import Session, joinedload
 
@@ -95,6 +95,19 @@ class MilestoneUpdateRequest(BaseModel):
     title: Optional[str] = Field(default=None, min_length=2, max_length=160)
     description: Optional[str] = Field(default=None, max_length=600)
     due_date: Optional[date] = None
+
+    @field_validator("deliverable_link")
+    @classmethod
+    def validate_safe_deliverable_link(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        clean = v.strip()
+        if not clean:
+            return ""
+        lower = clean.lower()
+        if not (lower.startswith("https://") or lower.startswith("http://") or lower.startswith("/api/v1/")):
+            raise ValueError("Le lien du livrable doit commencer par https:// ou http://.")
+        return clean
 
 
 class MilestoneCreateRequest(BaseModel):
@@ -227,12 +240,24 @@ def _serialize_project(p: Project) -> dict:
     else:
         health_status = "ON_TRACK"
 
+    level_code = None
+    if getattr(p, "level", None) is not None and p.level.code:
+        level_code = p.level.code.upper()
+    elif p.student is not None and getattr(p.student, "level", None) is not None and p.student.level.code:
+        level_code = p.student.level.code.upper()
+    else:
+        st_txt = f"{p.student.academic_year or ''} {p.student.specialization or ''}".lower() if p.student else ""
+        level_code = "L3" if ("licence" in st_txt or "l3" in st_txt) else "M2"
+
     return {
         "id": p.id,
         "student_id": p.student_id,
         "team_id": p.team_id,
         "student_name": p.student.user.full_name if p.student and p.student.user else "",
         "student_number": p.student.student_number if p.student else "",
+        "student_academic_year": p.student.academic_year if p.student else "",
+        "level_code": level_code,
+        "academic_level": level_code,
         "title": p.title,
         "description": p.description,
         "domain": p.domain,
@@ -572,6 +597,8 @@ def list_projects(
 ) -> list:
     q = db.query(Project).options(
         joinedload(Project.student).joinedload(Student.user),
+        joinedload(Project.student).joinedload(Student.level),
+        joinedload(Project.level),
         joinedload(Project.supervisor).joinedload(Professor.user),
         joinedload(Project.milestones),
     )
@@ -668,6 +695,15 @@ def update_project(
         student = db.query(Student).filter(Student.user_id == current_user.id).first()
         if not student or not student_can_access_project(db, student.id, proj):
             raise HTTPException(status_code=403, detail="Vous ne pouvez modifier que vos propres projets ou celui de votre groupe.")
+        if proj.status in (
+            ProjectStatus.SCHEDULED.value,
+            ProjectStatus.DEFENDED.value,
+            ProjectStatus.ARCHIVED.value,
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail="Ce projet est déjà planifié, soutenu ou archivé et ne peut plus être modifié.",
+            )
 
     for field_name in [
         "title",
@@ -686,6 +722,8 @@ def update_project(
     if payload.project_type is not None:
         proj.project_type = payload.project_type.value
 
+    db.flush()
+    sync_project_taxonomies(db, proj)
     db.commit()
     return get_project_detail(project_id=project_id, db=db, current_user=current_user)
 

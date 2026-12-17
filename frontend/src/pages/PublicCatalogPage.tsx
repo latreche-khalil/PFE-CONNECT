@@ -178,7 +178,7 @@ export const PublicCatalogPage: React.FC = () => {
             {user ? (
               <Link
                 to={dashboardPath}
-                className="inline-flex items-center gap-1.5 rounded-[4px] bg-[#3D4D6B] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#24344D]"
+                className="inline-flex items-center gap-1.5 rounded-[4px] bg-[#2E8BC0] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#2374A3]"
               >
                 Mon espace ({t.roles[user.role]})
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -193,7 +193,7 @@ export const PublicCatalogPage: React.FC = () => {
                 </Link>
                 <Link
                   to="/register"
-                  className="inline-flex items-center gap-1.5 rounded-[4px] bg-[#3D4D6B] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#24344D]"
+                  className="inline-flex items-center gap-1.5 rounded-[4px] bg-[#2E8BC0] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#2374A3]"
                 >
                   <UserPlus className="h-3.5 w-3.5" />
                   Créer un compte
@@ -442,7 +442,7 @@ export const PublicCatalogPage: React.FC = () => {
                                       pendingTopicTitle: tp.title,
                                     })
                                   }
-                                  className="inline-flex items-center gap-1.5 rounded-[5px] bg-[#3D4D6B] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#24344D]"
+                                  className="inline-flex items-center gap-1.5 rounded-[5px] bg-[#2E8BC0] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#2374A3]"
                                 >
                                   <BookOpen className="h-3.5 w-3.5" />
                                   Ouvrir dans mon espace
@@ -496,7 +496,7 @@ export const PublicCatalogPage: React.FC = () => {
                       onClick={() => setPage(num)}
                       className={`rounded px-2.5 py-1 text-xs font-semibold ${
                         num === page
-                          ? 'bg-[#3D4D6B] text-white'
+                          ? 'bg-[#2E8BC0] text-white'
                           : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                       }`}
                     >
@@ -671,7 +671,7 @@ export const PublicCatalogPage: React.FC = () => {
                         pendingTopicTitle: detailTopic.title,
                       })
                     }
-                    className="inline-flex items-center gap-1.5 rounded-[5px] bg-[#3D4D6B] px-4 py-2 text-xs font-semibold text-white hover:bg-[#24344D]"
+                    className="inline-flex items-center gap-1.5 rounded-[5px] bg-[#2E8BC0] px-4 py-2 text-xs font-semibold text-white hover:bg-[#2374A3]"
                   >
                     Ouvrir dans mon espace
                     <ArrowRight className="h-3.5 w-3.5" />
@@ -737,7 +737,7 @@ export const PublicCatalogPage: React.FC = () => {
               </Link>
               <Link
                 to={`/register${buildTopicAuthQuery(authGateTopic.code)}`}
-                className="inline-flex items-center gap-1.5 rounded-[5px] bg-[#3D4D6B] px-4 py-2 text-xs font-semibold text-white hover:bg-[#24344D]"
+                className="inline-flex items-center gap-1.5 rounded-[5px] bg-[#2E8BC0] px-4 py-2 text-xs font-semibold text-white hover:bg-[#2374A3]"
               >
                 <UserPlus className="h-3.5 w-3.5" />
                 Créer un compte

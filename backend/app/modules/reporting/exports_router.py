@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import csv
 import io
+import re
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, Query
@@ -13,6 +14,7 @@ from app.core.database import get_db
 from app.core.security import require_roles
 from app.domain.enums import ProjectStatus, TopicStatus, UserRole
 from app.models.entities import (
+    AuditLog,
     DefenseResult,
     Department,
     JuryAssignment,
@@ -25,7 +27,7 @@ from app.models.entities import (
 )
 from app.modules.jury_management.service import get_persisted_schedule
 from app.modules.reporting.csv_utils import clean_name
-from app.modules.reporting.excel_utils import style_xlsx_sheet
+from app.modules.reporting.excel_utils import sanitize_spreadsheet_cell, style_xlsx_sheet
 
 router = APIRouter()
 
@@ -34,59 +36,122 @@ def _clean_name(name: Optional[str]) -> str:
     return clean_name(name)
 
 
+def _safe_row(values: list) -> list:
+    return [sanitize_spreadsheet_cell(v) for v in values]
+
+
+_JURY_ROLE_FR = {
+    "PRESIDENT": "Président",
+    "EXAMINER": "Examinateur",
+    "RAPPORTEUR": "Rapporteur",
+    "SUPERVISOR": "Encadrant",
+    "MEMBER": "Membre",
+}
+
+
+def _filter_and_sort_schedule(
+    defenses: List[dict],
+    level: str = "ALL",
+    program: Optional[str] = None,
+) -> List[dict]:
+    """Filter scheduled defenses by academic level (ALL|L3|M2) and optional program,
+    then sort cleanly by Level (M2 then L3) -> Program/Specialization -> Date -> Time -> Room."""
+    lvl = (level or "ALL").upper()
+    prog_q = (program or "").strip().lower()
+    filtered = []
+    for item in defenses:
+        item_lvl = (item.get("academic_level") or "M2").upper()
+        if lvl == "L3" and item_lvl != "L3":
+            continue
+        if lvl == "M2" and item_lvl != "M2":
+            continue
+        if prog_q:
+            p_name = (item.get("program_name") or "").lower()
+            p_code = (item.get("program_code") or "").lower()
+            if prog_q != p_code and prog_q not in p_name:
+                continue
+        filtered.append(item)
+    filtered.sort(
+        key=lambda d: (
+            0 if (d.get("academic_level") or "M2").upper() == "M2" else 1,
+            (d.get("program_name") or "").lower(),
+            d.get("date") or "",
+            d.get("start_time") or "",
+            d.get("room_name") or "",
+        )
+    )
+    return filtered
+
+
+def _format_students_cell(item: dict) -> str:
+    members = item.get("team_member_names") or []
+    if members:
+        return " / ".join(_clean_name(m) for m in members if m)
+    return _clean_name(item.get("student_name") or "")
+
+
 @router.get("/schedule.csv")
 def export_defense_schedule_csv(
+    level: str = Query(default="ALL", pattern="^(ALL|L3|M2)$"),
+    program: Optional[str] = Query(default=None),
     db: Session = Depends(get_db),
     _admin: User = Depends(require_roles(UserRole.ADMIN)),
 ) -> StreamingResponse:
-    """Export defense schedule as CSV (Excel-compatible with UTF-8 BOM).
-    
-    Returns:
-        CSV file with defense date, time, room, project, student, supervisor, and jury
-    """
+    """Export defense schedule as CSV (Excel-compatible with UTF-8 BOM),
+    filterable by level (ALL, M2, L3) and grouped/ordered by program/specialization."""
     schedule_data = get_persisted_schedule(db)
+    items = _filter_and_sort_schedule(schedule_data["scheduled_defenses"], level=level, program=program)
     output = io.StringIO()
     # UTF-8 BOM for clean French accents in Excel
     output.write("\ufeff")
     writer = csv.writer(output, delimiter=";")
     writer.writerow(
         [
+            "Niveau",
+            "Filière / Spécialité",
             "Date",
             "Début",
             "Fin",
             "Salle",
-            "ID Projet",
+            "Code Projet",
             "Titre du Projet",
-            "Étudiant",
+            "Étudiant(s)",
             "Domaine",
             "Encadrant",
             "Membres du Jury",
         ]
     )
-    for item in schedule_data["scheduled_defenses"]:
+    for item in items:
+        item_lvl = "Licence 3" if (item.get("academic_level") or "M2").upper() == "L3" else "Master 2"
+        prog_label = item.get("program_name") or item_lvl
         jury_str = " | ".join(
-            f"{m['role']}: {m['professor_name']} ({m['compatibility_score']}%)"
+            f"{_JURY_ROLE_FR.get(m['role'], m['role'])}: {_clean_name(m['professor_name'])} ({m['compatibility_score']}%)"
             for m in item["jury_members"]
         )
         writer.writerow(
-            [
-                item["date"],
-                item["start_time"],
-                item["end_time"],
-                item["room_name"],
-                item["project_id"],
-                item["project_title"],
-                item["student_name"],
-                item["domain"],
-                item["supervisor_name"] or "Non assigné",
-                jury_str,
-            ]
+            _safe_row(
+                [
+                    item_lvl,
+                    prog_label,
+                    item["date"],
+                    item["start_time"],
+                    item["end_time"],
+                    item["room_name"],
+                    f"PFE-{item['project_id']:03d}",
+                    item["project_title"],
+                    _format_students_cell(item),
+                    item["domain"],
+                    _clean_name(item["supervisor_name"]) or "Non assigné",
+                    jury_str,
+                ]
+            )
         )
     output.seek(0)
+    suffix = "_master2" if level == "M2" else "_licence3" if level == "L3" else "_pfe"
     return StreamingResponse(
         iter([output.getvalue()]),
         media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": 'attachment; filename="planning_soutenances_pfe.csv"'},
+        headers={"Content-Disposition": f'attachment; filename="planning_soutenances{suffix}.csv"'},
     )
 
 
@@ -128,16 +193,18 @@ def export_supervision_summary_csv(
     )
     for p in projects:
         writer.writerow(
-            [
-                p.id,
-                p.title,
-                p.domain,
-                p.student.user.full_name,
-                p.student.student_number,
-                p.supervisor.user.full_name if p.supervisor else "En attente",
-                p.status,
-                "Oui" if p.defense_eligible else "Non",
-            ]
+            _safe_row(
+                [
+                    p.id,
+                    p.title,
+                    p.domain,
+                    p.student.user.full_name if (p.student and p.student.user) else "—",
+                    p.student.student_number if p.student else "",
+                    p.supervisor.user.full_name if (p.supervisor and p.supervisor.user) else "En attente",
+                    p.status,
+                    "Oui" if p.defense_eligible else "Non",
+                ]
+            )
         )
     output.seek(0)
     return StreamingResponse(
@@ -145,10 +212,6 @@ def export_supervision_summary_csv(
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": 'attachment; filename="synthese_encadrements_pfe.csv"'},
     )
-
-
-def _clean_name(name: Optional[str]) -> str:
-    return (name or "").replace(" [Fictif]", "").strip()
 
 
 def _detect_level(student: Optional[Student]) -> str:
@@ -230,11 +293,13 @@ def export_all_projects_complete_csv(
 
         if p.team_id and p.team_id in team_members_by_team:
             members = team_members_by_team[p.team_id]
-            student_names = " / ".join(_clean_name(m.student.user.full_name) for m in members)
-            matricules = " / ".join(m.student.student_number for m in members)
+            student_names = " / ".join(
+                _clean_name(m.student.user.full_name) for m in members if m.student and m.student.user
+            )
+            matricules = " / ".join(m.student.student_number for m in members if m.student and m.student.student_number)
             proj_type_label = f"Groupe ({len(members)})"
         else:
-            student_names = _clean_name(p.student.user.full_name) if p.student else ""
+            student_names = _clean_name(p.student.user.full_name) if (p.student and p.student.user) else ""
             matricules = p.student.student_number if p.student else ""
             proj_type_label = "Individuel"
 
@@ -243,7 +308,7 @@ def export_all_projects_complete_csv(
             if p.milestones
             else 0
         )
-        sup_name = _clean_name(p.supervisor.user.full_name) if p.supervisor else "En attente"
+        sup_name = _clean_name(p.supervisor.user.full_name) if (p.supervisor and p.supervisor.user) else "En attente"
         sup_load = (
             f"{p.supervisor.current_supervision_count} / {p.supervisor.maximum_supervision_capacity}"
             if p.supervisor
@@ -282,7 +347,7 @@ def export_all_projects_complete_csv(
         if level == "M2"
         else "LICENCE 3 & MASTER 2"
     )
-    writer.writerow([f"=== LISTE COMPLÈTE DES PROJETS PFE ({section_label}) — TOTAL: {len(enriched_rows)} ==="])
+    writer.writerow([f"▸ LISTE COMPLÈTE DES PROJETS PFE ({section_label}) — TOTAL: {len(enriched_rows)}"])
     writer.writerow(
         [
             "Code Projet",
@@ -302,26 +367,28 @@ def export_all_projects_complete_csv(
     )
     for r in enriched_rows:
         writer.writerow(
-            [
-                r["code"],
-                r["level"],
-                r["specialization"],
-                r["title"],
-                r["domain"],
-                r["students"],
-                r["matricules"],
-                r["type"],
-                r["supervisor"],
-                r["sup_load"],
-                r["progress"],
-                r["status"],
-                r["eligible"],
-            ]
+            _safe_row(
+                [
+                    r["code"],
+                    r["level"],
+                    r["specialization"],
+                    r["title"],
+                    r["domain"],
+                    r["students"],
+                    r["matricules"],
+                    r["type"],
+                    r["supervisor"],
+                    r["sup_load"],
+                    r["progress"],
+                    r["status"],
+                    r["eligible"],
+                ]
+            )
         )
 
     # Section 2: Complete per-professor project counts (L3, M2, Total / Max Capacity, Codes)
     writer.writerow([])
-    writer.writerow([f"=== RÉCAPITULATIF PAR ENSEIGNANT — NOMBRE DE PROJETS ENCADRÉS ({len(professors)} ENSEIGNANTS) ==="])
+    writer.writerow([f"▸ RÉCAPITULATIF PAR ENSEIGNANT — NOMBRE DE PROJETS ENCADRÉS ({len(professors)} ENSEIGNANTS)"])
     writer.writerow(
         [
             "Enseignant",
@@ -338,7 +405,10 @@ def export_all_projects_complete_csv(
     )
     sorted_profs = sorted(
         professors,
-        key=lambda pr: (-(prof_l3_counts.get(pr.id, 0) + prof_m2_counts.get(pr.id, 0)), _clean_name(pr.user.full_name)),
+        key=lambda pr: (
+            -(prof_l3_counts.get(pr.id, 0) + prof_m2_counts.get(pr.id, 0)),
+            _clean_name(pr.user.full_name) if pr.user else "",
+        ),
     )
     for pr in sorted_profs:
         c_l3 = prof_l3_counts.get(pr.id, 0)
@@ -347,18 +417,20 @@ def export_all_projects_complete_csv(
         rem = max(0, pr.maximum_supervision_capacity - tot)
         codes_str = ", ".join(prof_codes.get(pr.id, [])) or "Aucun"
         writer.writerow(
-            [
-                _clean_name(pr.user.full_name),
-                pr.academic_grade,
-                pr.academic_specialization,
-                c_l3,
-                c_m2,
-                tot,
-                pr.maximum_supervision_capacity,
-                rem,
-                codes_str,
-                "Oui" if pr.availability else "Non",
-            ]
+            _safe_row(
+                [
+                    _clean_name(pr.user.full_name) if pr.user else "—",
+                    pr.academic_grade,
+                    pr.academic_specialization,
+                    c_l3,
+                    c_m2,
+                    tot,
+                    pr.maximum_supervision_capacity,
+                    rem,
+                    codes_str,
+                    "Oui" if pr.availability else "Non",
+                ]
+            )
         )
 
     db.add(
@@ -486,11 +558,13 @@ def export_all_projects_complete_xlsx(
 
         if p.team_id and p.team_id in team_members_by_team:
             members = team_members_by_team[p.team_id]
-            student_names = " / ".join(_clean_name(m.student.user.full_name) for m in members)
-            matricules = " / ".join(m.student.student_number for m in members)
+            student_names = " / ".join(
+                _clean_name(m.student.user.full_name) for m in members if m.student and m.student.user
+            )
+            matricules = " / ".join(m.student.student_number for m in members if m.student and m.student.student_number)
             proj_type_label = f"Groupe ({len(members)})"
         else:
-            student_names = _clean_name(p.student.user.full_name) if p.student else ""
+            student_names = _clean_name(p.student.user.full_name) if (p.student and p.student.user) else ""
             matricules = p.student.student_number if p.student else ""
             proj_type_label = "Individuel"
 
@@ -499,7 +573,7 @@ def export_all_projects_complete_xlsx(
             if p.milestones
             else 0
         )
-        sup_name = _clean_name(p.supervisor.user.full_name) if p.supervisor else "En attente"
+        sup_name = _clean_name(p.supervisor.user.full_name) if (p.supervisor and p.supervisor.user) else "En attente"
         sup_load = (
             f"{p.supervisor.current_supervision_count} / {p.supervisor.maximum_supervision_capacity}"
             if p.supervisor
@@ -567,7 +641,10 @@ def export_all_projects_complete_xlsx(
     ws2 = wb.create_sheet(title="Charge Enseignants")
     sorted_profs = sorted(
         professors,
-        key=lambda pr: (-(prof_l3_counts.get(pr.id, 0) + prof_m2_counts.get(pr.id, 0)), _clean_name(pr.user.full_name)),
+        key=lambda pr: (
+            -(prof_l3_counts.get(pr.id, 0) + prof_m2_counts.get(pr.id, 0)),
+            _clean_name(pr.user.full_name) if pr.user else "",
+        ),
     )
     prof_rows = []
     for pr in sorted_profs:
@@ -578,7 +655,7 @@ def export_all_projects_complete_xlsx(
         codes_str = ", ".join(prof_codes.get(pr.id, [])) or "Aucun"
         prof_rows.append(
             [
-                _clean_name(pr.user.full_name),
+                _clean_name(pr.user.full_name) if pr.user else "—",
                 pr.academic_grade,
                 pr.academic_specialization,
                 c_l3,
@@ -592,18 +669,21 @@ def export_all_projects_complete_xlsx(
         )
 
     last_prof_row = 3 + len(prof_rows)
-    totals = [
-        "TOTAL DÉPARTEMENT",
-        f"{len(prof_rows)} enseignants",
-        "",
-        f"=SUM(D4:D{last_prof_row})",
-        f"=SUM(E4:E{last_prof_row})",
-        f"=SUM(F4:F{last_prof_row})",
-        f"=SUM(G4:G{last_prof_row})",
-        f"=SUM(H4:H{last_prof_row})",
-        "",
-        "",
-    ]
+    if prof_rows:
+        totals = [
+            "TOTAL DÉPARTEMENT",
+            f"{len(prof_rows)} enseignants",
+            "",
+            f"=SUM(D4:D{last_prof_row})",
+            f"=SUM(E4:E{last_prof_row})",
+            f"=SUM(F4:F{last_prof_row})",
+            f"=SUM(G4:G{last_prof_row})",
+            f"=SUM(H4:H{last_prof_row})",
+            "",
+            "",
+        ]
+    else:
+        totals = ["TOTAL DÉPARTEMENT", "0 enseignants", "", 0, 0, 0, 0, 0, "", ""]
     _style_xlsx_sheet(
         ws2,
         title_text="PFE CONNECT — RÉCAPITULATIF DES PROJETS PAR ENSEIGNANT",
@@ -651,61 +731,161 @@ def export_all_projects_complete_xlsx(
 
 @router.get("/schedule.xlsx")
 def export_defense_schedule_xlsx(
+    level: str = Query(default="ALL", pattern="^(ALL|L3|M2)$"),
+    program: Optional[str] = Query(default=None),
     db: Session = Depends(get_db),
     _admin: User = Depends(require_roles(UserRole.ADMIN)),
 ) -> StreamingResponse:
-    """Styled native Excel (.xlsx) export of the defense schedule."""
+    """Styled native Excel (.xlsx) export of the defense schedule, filterable by level (ALL|M2|L3)
+    and grouped cleanly by academic program / specialization."""
+    from collections import OrderedDict
     from openpyxl import Workbook
+    from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+    from openpyxl.utils import get_column_letter
 
     schedule_data = get_persisted_schedule(db)
-    rows = []
-    for item in schedule_data["scheduled_defenses"]:
-        jury_str = " | ".join(
-            f"{m['role']}: {_clean_name(m['professor_name'])} ({m['compatibility_score']}%)"
-            for m in item["jury_members"]
+    items = _filter_and_sort_schedule(schedule_data["scheduled_defenses"], level=level, program=program)
+
+    scope_label = (
+        "MASTER 2 UNIQUEMENT"
+        if level == "M2"
+        else "LICENCE 3 UNIQUEMENT"
+        if level == "L3"
+        else "TOUS NIVEAUX (MASTER 2 & LICENCE 3)"
+    )
+
+    headers = [
+        "Niveau",
+        "Filière / Spécialité",
+        "Date",
+        "Créneau",
+        "Salle",
+        "Code Projet",
+        "Titre du Projet",
+        "Étudiant(s)",
+        "Encadrant",
+        "Commission du Jury",
+    ]
+    col_widths = [13, 34, 13, 15, 16, 13, 40, 28, 22, 44]
+    center_cols = {1, 3, 4, 5, 6}
+
+    # Group items by (level_label, program_name) preserving sorted order
+    grouped: OrderedDict[tuple[str, str], list[dict]] = OrderedDict()
+    for item in items:
+        item_lvl = "Licence 3" if (item.get("academic_level") or "M2").upper() == "L3" else "Master 2"
+        prog_label = item.get("program_name") or item_lvl
+        grouped.setdefault((item_lvl, prog_label), []).append(item)
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Planning Master 2" if level == "M2" else "Planning Licence 3" if level == "L3" else "Planning Soutenances"
+
+    n_cols = len(headers)
+    last_col = get_column_letter(n_cols)
+    navy_fill = PatternFill("solid", fgColor="3D4D6B")
+    sub_fill = PatternFill("solid", fgColor="EFF6FF")
+    head_fill = PatternFill("solid", fgColor="3B4C66")
+    group_fill = PatternFill("solid", fgColor="DCEAF7")
+    zebra_fill = PatternFill("solid", fgColor="F8FAFC")
+    white_fill = PatternFill("solid", fgColor="FFFFFF")
+    blue_fill = PatternFill("solid", fgColor="DBEAFE")
+    purple_fill = PatternFill("solid", fgColor="EDE9FE")
+    thin_side = Side(style="thin", color="CBD5E1")
+    border = Border(left=thin_side, right=thin_side, top=thin_side, bottom=thin_side)
+
+    ws.merge_cells(f"A1:{last_col}1")
+    ws["A1"].value = f"PFE CONNECT — PLANNING OFFICIEL DES SOUTENANCES ({scope_label})"
+    ws["A1"].font = Font(name="Calibri", size=13, bold=True, color="FFFFFF")
+    ws["A1"].fill = navy_fill
+    ws["A1"].alignment = Alignment(horizontal="center", vertical="center")
+    ws.row_dimensions[1].height = 30
+
+    ws.merge_cells(f"A2:{last_col}2")
+    ws["A2"].value = (
+        f"Université 20 Août 1955 Skikda · Département d'Informatique · "
+        f"{len(items)} soutenance(s) · {len(grouped)} filière(s) regroupées par spécialité"
+    )
+    ws["A2"].font = Font(name="Calibri", size=10, italic=True, color="1E3A5F")
+    ws["A2"].fill = sub_fill
+    ws["A2"].alignment = Alignment(horizontal="center", vertical="center")
+    ws.row_dimensions[2].height = 22
+
+    ws.row_dimensions[3].height = 26
+    for idx, h in enumerate(headers, 1):
+        cell = ws.cell(row=3, column=idx, value=h)
+        cell.font = Font(name="Calibri", size=10, bold=True, color="FFFFFF")
+        cell.fill = head_fill
+        cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+        cell.border = border
+
+    cur_row = 4
+    for (lvl_label, prog_label), grp_items in grouped.items():
+        # Section banner row for each specialization/program
+        ws.merge_cells(f"A{cur_row}:{last_col}{cur_row}")
+        gcell = ws.cell(
+            row=cur_row,
+            column=1,
+            value=f"▸ {prog_label}  —  {len(grp_items)} soutenance(s)",
         )
-        rows.append(
-            [
+        gcell.font = Font(name="Calibri", size=11, bold=True, color="1E3A5F")
+        gcell.fill = group_fill
+        gcell.alignment = Alignment(horizontal="left", vertical="center")
+        for c_i in range(1, n_cols + 1):
+            ws.cell(row=cur_row, column=c_i).fill = group_fill
+            ws.cell(row=cur_row, column=c_i).border = border
+        ws.row_dimensions[cur_row].height = 24
+        cur_row += 1
+
+        for idx_in_grp, item in enumerate(grp_items):
+            jury_str = " | ".join(
+                f"{_JURY_ROLE_FR.get(m['role'], m['role'])}: {_clean_name(m['professor_name'])} ({m['compatibility_score']}%)"
+                for m in item["jury_members"]
+            )
+            row_vals = [
+                lvl_label,
+                prog_label,
                 item["date"],
                 f"{item['start_time']} - {item['end_time']}",
                 item["room_name"],
                 f"PFE-{item['project_id']:03d}",
                 item["project_title"],
-                _clean_name(item["student_name"]),
-                item["domain"],
+                _format_students_cell(item),
                 _clean_name(item["supervisor_name"]) or "Non assigné",
                 jury_str,
             ]
-        )
-    wb = Workbook()
-    ws = wb.active
-    ws.title = "Planning Soutenances"
-    _style_xlsx_sheet(
-        ws,
-        title_text="PFE CONNECT — PLANNING OFFICIEL DES SOUTENANCES & JURYS",
-        subtitle_text=f"Total soutenances planifiées : {len(rows)}",
-        headers=[
-            "Date",
-            "Créneau",
-            "Salle",
-            "Code Projet",
-            "Titre du Projet",
-            "Étudiant",
-            "Domaine",
-            "Encadrant",
-            "Commission du Jury",
-        ],
-        rows=rows,
-        col_widths=[14, 16, 18, 14, 42, 24, 24, 24, 46],
-        center_cols={1, 2, 3, 4},
-    )
+            row_fill = zebra_fill if idx_in_grp % 2 == 1 else white_fill
+            ws.row_dimensions[cur_row].height = 26
+            for c_idx, val in enumerate(row_vals, 1):
+                cell = ws.cell(row=cur_row, column=c_idx, value=sanitize_spreadsheet_cell(val))
+                cell.font = Font(name="Calibri", size=10, color="1E293B")
+                cell.fill = row_fill
+                cell.border = border
+                cell.alignment = Alignment(
+                    horizontal="center" if c_idx in center_cols else "left",
+                    vertical="center",
+                    wrap_text=True,
+                )
+                if c_idx == 1 and val == "Licence 3":
+                    cell.fill = blue_fill
+                    cell.font = Font(name="Calibri", size=10, bold=True, color="1D4ED8")
+                elif c_idx == 1 and val == "Master 2":
+                    cell.fill = purple_fill
+                    cell.font = Font(name="Calibri", size=10, bold=True, color="5B21B6")
+            cur_row += 1
+
+    for idx, w in enumerate(col_widths, 1):
+        ws.column_dimensions[get_column_letter(idx)].width = w
+    ws.freeze_panes = "A4"
+    ws.views.sheetView[0].showGridLines = True
+
     buf = io.BytesIO()
     wb.save(buf)
     buf.seek(0)
+    suffix = "_master2" if level == "M2" else "_licence3" if level == "L3" else "_pfe"
     return StreamingResponse(
         buf,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={"Content-Disposition": 'attachment; filename="planning_soutenances_pfe.xlsx"'},
+        headers={"Content-Disposition": f'attachment; filename="planning_soutenances{suffix}.xlsx"'},
     )
 
 
@@ -726,17 +906,40 @@ def export_official_grades_pv_xlsx(
         .order_by(DefenseResult.project_id)
         .all()
     )
+    team_ids = list({r.project.team_id for r in results if r.project and r.project.team_id is not None})
+    team_members_by_team: dict[int, list[TeamMember]] = {}
+    if team_ids:
+        for tm in (
+            db.query(TeamMember)
+            .options(joinedload(TeamMember.student).joinedload(Student.user))
+            .filter(TeamMember.team_id.in_(team_ids))
+            .order_by(TeamMember.joined_at)
+            .all()
+        ):
+            team_members_by_team.setdefault(tm.team_id, []).append(tm)
+
     rows = []
     for r in results:
         p = r.project
+        if not p:
+            continue
+        if p.team_id and p.team_id in team_members_by_team:
+            members = team_members_by_team[p.team_id]
+            students_str = " / ".join(
+                _clean_name(m.student.user.full_name) for m in members if m.student and m.student.user
+            )
+            matricules_str = " / ".join(m.student.student_number for m in members if m.student and m.student.student_number)
+        else:
+            students_str = _clean_name(p.student.user.full_name) if (p.student and p.student.user) else ""
+            matricules_str = p.student.student_number if p.student else ""
         rows.append(
             [
                 f"PFE-{p.id:03d}",
                 p.title,
-                _clean_name(p.student.user.full_name) if p.student else "",
-                p.student.student_number if p.student else "",
+                students_str,
+                matricules_str,
                 p.student.specialization if p.student else "",
-                _clean_name(p.supervisor.user.full_name) if p.supervisor else "—",
+                _clean_name(p.supervisor.user.full_name) if (p.supervisor and p.supervisor.user) else "—",
                 round(r.final_score, 2),
                 r.mention,
                 "Validé & Publié" if r.status == "APPROVED" else "Provisoire",
@@ -1081,22 +1284,45 @@ def export_official_grades_pv_csv(
             "Statut Validation",
         ]
     )
+    team_ids_csv = list({res.project.team_id for res in results if res.project and res.project.team_id is not None})
+    team_members_csv: dict[int, list[TeamMember]] = {}
+    if team_ids_csv:
+        for tm in (
+            db.query(TeamMember)
+            .options(joinedload(TeamMember.student).joinedload(Student.user))
+            .filter(TeamMember.team_id.in_(team_ids_csv))
+            .order_by(TeamMember.joined_at)
+            .all()
+        ):
+            team_members_csv.setdefault(tm.team_id, []).append(tm)
+
     for res in results:
         p = res.project
+        if not p:
+            continue
         assign = slot_by_proj.get(p.id)
-        students_str = ", ".join(p.team_member_names) if p.team_member_names else p.student.user.full_name
+        if p.team_id and p.team_id in team_members_csv:
+            students_str = ", ".join(
+                _clean_name(m.student.user.full_name) for m in team_members_csv[p.team_id] if m.student and m.student.user
+            )
+        elif p.student and p.student.user:
+            students_str = _clean_name(p.student.user.full_name)
+        else:
+            students_str = "—"
         writer.writerow(
-            [
-                p.id,
-                p.title,
-                students_str,
-                p.supervisor.user.full_name if p.supervisor else "—",
-                assign.defense_slot.date.isoformat() if assign else "—",
-                assign.room.name if assign else "—",
-                f"{res.final_score:.2f}",
-                res.mention,
-                res.status,
-            ]
+            _safe_row(
+                [
+                    p.id,
+                    p.title,
+                    students_str,
+                    _clean_name(p.supervisor.user.full_name) if (p.supervisor and p.supervisor.user) else "—",
+                    assign.defense_slot.date.isoformat() if (assign and assign.defense_slot) else "—",
+                    assign.room.name if (assign and assign.room) else "—",
+                    f"{res.final_score:.2f}",
+                    res.mention,
+                    res.status,
+                ]
+            )
         )
     output.seek(0)
     return StreamingResponse(

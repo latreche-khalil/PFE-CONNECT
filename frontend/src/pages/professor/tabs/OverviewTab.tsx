@@ -34,17 +34,23 @@ export const ProfessorOverviewTab: React.FC<ProfessorOverviewTabProps> = ({
       <button
         type="button"
         onClick={() => onSelectTab('supervised')}
-        className="univ-card-hover rounded-[6px] border border-[#CFD9E6] border-t-[3px] border-t-[#3D4D6B] bg-white p-4 text-left cursor-pointer"
+        className="univ-card-hover rounded-[6px] border border-[#DCE3EC] bg-white p-4 text-left cursor-pointer"
       >
         <div className="text-[11px] font-bold uppercase tracking-wide text-[#2E415B]">
           Charge d&apos;encadrement
         </div>
-        <div className="font-heading mt-1.5 text-xl sm:text-2xl font-bold text-[#21385C]">
+        <div
+          className={`font-heading mt-1.5 text-xl sm:text-2xl font-bold ${
+            capPct >= 100 ? 'text-red-600' : capPct >= 80 ? 'text-amber-600' : 'text-emerald-700'
+          }`}
+        >
           {profile.current_supervision_count} / {profile.maximum_supervision_capacity}
         </div>
         <div className="mt-2 h-1.5 w-full rounded bg-slate-200">
           <div
-            className={`h-full rounded ${capPct >= 100 ? 'bg-red-600' : 'bg-[#34A4DF]'}`}
+            className={`h-full rounded ${
+              capPct >= 100 ? 'bg-red-500' : capPct >= 80 ? 'bg-amber-500' : 'bg-emerald-500'
+            }`}
             style={{ width: `${Math.min(100, capPct)}%` }}
           />
         </div>
@@ -56,12 +62,20 @@ export const ProfessorOverviewTab: React.FC<ProfessorOverviewTabProps> = ({
       <button
         type="button"
         onClick={() => onSelectTab('requests')}
-        className="univ-card-hover rounded-[6px] border border-[#CFD9E6] border-t-[3px] border-t-amber-500 bg-white p-4 text-left cursor-pointer"
+        className="univ-card-hover rounded-[6px] border border-[#DCE3EC] bg-white p-4 text-left cursor-pointer"
       >
         <div className="text-[11px] font-bold uppercase tracking-wide text-[#2E415B]">
           Demandes en attente
         </div>
-        <div className="font-heading mt-1.5 text-xl sm:text-2xl font-bold text-amber-700">
+        <div
+          className={`font-heading mt-1.5 text-xl sm:text-2xl font-bold ${
+            pendingRequests.length === 0
+              ? 'text-emerald-700'
+              : pendingRequests.length <= 3
+              ? 'text-amber-600'
+              : 'text-red-600'
+          }`}
+        >
           {pendingRequests.length}
         </div>
         <div className="mt-1 text-[11px] font-medium text-[#2E415B]">À examiner →</div>
@@ -70,7 +84,7 @@ export const ProfessorOverviewTab: React.FC<ProfessorOverviewTabProps> = ({
       <button
         type="button"
         onClick={() => onSelectTab(topicSelectionClosed ? 'juries' : 'topics')}
-        className="univ-card-hover rounded-[6px] border border-[#CFD9E6] border-t-[3px] border-t-[#34A4DF] bg-white p-4 text-left cursor-pointer"
+        className="univ-card-hover rounded-[6px] border border-[#DCE3EC] bg-white p-4 text-left cursor-pointer"
       >
         <div className="text-[11px] font-bold uppercase tracking-wide text-[#2E415B]">
           {topicSelectionClosed ? 'Soutenances / Jurys' : 'Sujets publiés'}
@@ -86,7 +100,7 @@ export const ProfessorOverviewTab: React.FC<ProfessorOverviewTabProps> = ({
       <button
         type="button"
         onClick={() => onSelectTab('profile')}
-        className="univ-card-hover rounded-[6px] border border-[#CFD9E6] border-t-[3px] border-t-emerald-600 bg-white p-4 text-left cursor-pointer"
+        className="univ-card-hover rounded-[6px] border border-[#DCE3EC] bg-white p-4 text-left cursor-pointer"
       >
         <div className="text-[11px] font-bold uppercase tracking-wide text-[#2E415B]">
           Éligibilité Jurys

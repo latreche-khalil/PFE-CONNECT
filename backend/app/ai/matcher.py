@@ -516,6 +516,93 @@ class SupervisorMatcher:
             "filtered_out": [r.to_dict() for r in filtered_out] if include_ineligible else [],
         }
 
+    def _score_jury_skills(
+        self,
+        core_skills: List[str],
+        tech_skills: List[str],
+        prof: ProfessorCandidate,
+        skill_idf: Dict[str, float],
+    ) -> float:
+        """Score technical alignment specifically for jury evaluation:
+        prioritizes core conceptual skills over tooling libraries that professors
+        rarely enumerate verbatim in academic profiles."""
+        prof_skills = prof.all_profile_skills()
+        prof_text_norm = normalize_text(
+            f"{prof.academic_specialization} {' '.join(prof.domains)} "
+            f"{prof.previous_experience} {' '.join(prof.supervision_history)} "
+            f"{' '.join(prof.research_interests)}"
+        )
+
+        def _match_one(req: str) -> float:
+            req_norm = normalize_text(req)
+            if not req_norm:
+                return 0.0
+            if req_norm in prof_skills:
+                return 1.0
+            if any(req_norm in ps or ps in req_norm for ps in prof_skills if len(ps) >= 3):
+                return 0.88
+            if len(req_norm) >= 3 and req_norm in prof_text_norm:
+                return 0.72
+            return 0.0
+
+        # Canonicalize & deduplicate core vs secondary tool skills
+        seen: Set[str] = set()
+        core_list: List[str] = []
+        for s in core_skills:
+            c = canonicalize_skill(s)
+            k = normalize_text(c)
+            if k and k not in seen:
+                seen.add(k)
+                core_list.append(c)
+
+        tech_list: List[str] = []
+        for s in tech_skills:
+            c = canonicalize_skill(s)
+            k = normalize_text(c)
+            if k and k not in seen:
+                seen.add(k)
+                tech_list.append(c)
+
+        if not core_list and not tech_list:
+            return 0.5
+
+        weighted_hits = 0.0
+        total_w = 0.0
+        matched_count = 0
+
+        for req in core_list:
+            req_norm = normalize_text(req)
+            # Do NOT penalize skills absent from the entire faculty corpus with max IDF
+            w_idf = skill_idf.get(req_norm, 1.0)
+            score_i = _match_one(req)
+            if score_i > 0:
+                matched_count += 1
+            weighted_hits += score_i * w_idf
+            total_w += w_idf
+
+        for req in tech_list:
+            req_norm = normalize_text(req)
+            # Secondary tools carry lighter weight (0.35x) for jury evaluators;
+            # ignore tools that no professor in the department lists at all unless matched
+            score_i = _match_one(req)
+            if req_norm not in skill_idf and score_i == 0.0:
+                continue
+            w_idf = 0.35 * skill_idf.get(req_norm, 1.0)
+            if score_i > 0:
+                matched_count += 1
+            weighted_hits += score_i * w_idf
+            total_w += w_idf
+
+        if total_w <= 0:
+            return 0.5
+        raw_ratio = min(1.0, weighted_hits / total_w)
+        # Concave calibration for jury breadth: matching 2+ core specialist skills is strong jury qualification
+        if matched_count >= 2:
+            return min(1.0, max(raw_ratio, 0.55 + 0.45 * raw_ratio))
+        if matched_count == 1:
+            return min(1.0, max(raw_ratio, 0.35 + 0.50 * raw_ratio))
+        return raw_ratio
+
     def compute_compatibility_matrix(
         self,
         projects: List[Tuple[int, ProjectMatchInput]],
@@ -524,22 +611,96 @@ class SupervisorMatcher:
         related_domains: Optional[Dict[str, Set[str]]] = None,
         concept_bridges: Optional[List[Tuple[str, str]]] = None,
         cross_department_penalty: float = 0.0,
+        jury_mode: bool = False,
     ) -> Dict[Tuple[int, int], float]:
-        """Compute pairwise compatibility scores (0..100) for optimization engines."""
+        """Compute pairwise compatibility scores (0..100) for optimization engines.
+
+        When `jury_mode=True`, uses academic jury evaluation weighting (higher emphasis on
+        academic domain alignment and core conceptual skills, without penalizing evaluators
+        for unenumerated coding libraries or cross-language TF-IDF compression).
+        """
         matrix: Dict[Tuple[int, int], float] = {}
         if not projects or not professors:
             return matrix
+
+        if not jury_mode:
+            for project_id, proj_input in projects:
+                res = self.match(
+                    proj_input,
+                    professors,
+                    weights=weights,
+                    include_ineligible=True,
+                    force_tfidf=True,
+                    related_domains=related_domains,
+                    concept_bridges=concept_bridges,
+                    cross_department_penalty=cross_department_penalty,
+                )
+                for item in res["recommendations"] + res["filtered_out"]:
+                    matrix[(project_id, item["professor_id"])] = float(item["overall_score"])
+            return matrix
+
+        # Jury-calibrated compatibility scoring (honest discrimination: specialists 75-96%, off-domain 10-30%)
+        candidate_texts = [c.semantic_text() for c in professors]
+        skill_idf = self._compute_skill_idf(professors)
+
         for project_id, proj_input in projects:
-            res = self.match(
-                proj_input,
-                professors,
-                weights=weights,
-                include_ineligible=True,
-                force_tfidf=True,
-                related_domains=related_domains,
-                concept_bridges=concept_bridges,
-                cross_department_penalty=cross_department_penalty,
+            # Avoid penalizing exact domain match due to program name stored in subdomain
+            jury_proj_for_domain = ProjectMatchInput(
+                title=proj_input.title,
+                description=proj_input.description,
+                domain=proj_input.domain,
+                subdomain=None,
+                technical_skills=proj_input.technical_skills,
+                preferred_technologies=proj_input.preferred_technologies,
+                research_interests=proj_input.research_interests,
+                department_id=proj_input.department_id,
             )
-            for item in res["recommendations"] + res["filtered_out"]:
-                matrix[(project_id, item["professor_id"])] = float(item["overall_score"])
+            semantic_sims, _backend = self.provider.compute_similarities(
+                proj_input.semantic_text(),
+                candidate_texts,
+                force_tfidf=True,
+                concept_bridges=concept_bridges,
+            )
+
+            for prof, sem_sim in zip(professors, semantic_sims):
+                domain_score, _reason = self._score_domain(
+                    jury_proj_for_domain, prof, related_domains=related_domains
+                )
+                skill_score = self._score_jury_skills(
+                    proj_input.technical_skills or [],
+                    proj_input.preferred_technologies or [],
+                    prof,
+                    skill_idf=skill_idf,
+                )
+                research_score, matched_ri = self._score_research(proj_input, prof)
+
+                # Calibrate raw TF-IDF cosine (naturally compressed in 0.15..0.55 on short bilingual academic texts)
+                sem_cal = min(1.0, sem_sim / 0.55) if domain_score >= 0.55 else sem_sim
+
+                has_skills = bool(proj_input.technical_skills or proj_input.preferred_technologies)
+                has_ri = bool(proj_input.research_interests or matched_ri)
+                w_dom = 0.45
+                w_sk = 0.30 if has_skills else 0.0
+                w_sem = 0.15
+                w_ri = 0.10 if has_ri else 0.0
+                w_tot = w_dom + w_sk + w_sem + w_ri
+                overall = (
+                    (w_dom / w_tot) * domain_score
+                    + (w_sk / w_tot) * skill_score
+                    + (w_sem / w_tot) * sem_cal
+                    + (w_ri / w_tot) * research_score
+                )
+                # Preserve strong off-domain penalty so non-specialists stay genuinely low
+                if domain_score <= 0.2 and (not has_skills or skill_score < 0.30):
+                    overall *= 0.65
+                is_cross_dept = (
+                    proj_input.department_id is not None
+                    and prof.department_id is not None
+                    and prof.department_id != proj_input.department_id
+                )
+                if is_cross_dept and cross_department_penalty > 0.0:
+                    overall *= max(0.1, 1.0 - min(0.9, float(cross_department_penalty)))
+
+                matrix[(project_id, prof.professor_id)] = round(min(1.0, max(0.0, overall)) * 100.0, 1)
+
         return matrix

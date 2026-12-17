@@ -1,27 +1,52 @@
 import React from 'react';
+import { Lock, UserCheck } from 'lucide-react';
 import { Badge, Button, Card, EmptyState, statusBadgeVariant } from '../../../components/ui';
 import { t } from '../../../i18n/fr';
-import { SupervisionRequestItem } from '../../../types';
+import { ProjectItem, SupervisionRequestItem } from '../../../types';
 
 interface Props {
   requests: SupervisionRequestItem[];
+  supervisedProject: ProjectItem | null;
   onCancelRequest: (reqId: number) => void;
   onOpenResubmitModal: (r: SupervisionRequestItem) => void;
   onNavigate: (tab: string) => void;
 }
 
 export const RequestsTab: React.FC<Props> = ({
-  requests, onCancelRequest, onOpenResubmitModal, onNavigate,
+  requests, supervisedProject, onCancelRequest, onOpenResubmitModal, onNavigate,
 }) => {
   return (
     <div className="space-y-5">
+      {supervisedProject && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-emerald-200 bg-emerald-50/50 px-4 py-3 text-xs text-emerald-950">
+          <div className="flex items-center gap-2">
+            <UserCheck className="h-4 w-4 text-emerald-700 shrink-0" />
+            <span>
+              <strong>Encadrement déjà attribué :</strong> votre projet <strong>« {supervisedProject.title} »</strong> est encadré par{' '}
+              <strong>{supervisedProject.supervisor_name}</strong>. Vous ne pouvez plus envoyer ni modifier de demandes d&apos;encadrement.
+            </span>
+          </div>
+          <Button size="sm" onClick={() => onNavigate('supervisor')}>
+            Mon suivi &amp; soutenance
+          </Button>
+        </div>
+      )}
+
       <Card title={`Mes demandes d'encadrement (${requests.length})`}>
         {requests.length === 0 ? (
-          <EmptyState
-            title="Aucune demande envoyée"
-            description="Utilisez l'onglet « Matching IA » pour envoyer une demande à un enseignant compatible."
-            action={<Button onClick={() => onNavigate('find-supervisor')}>Trouver un encadrant</Button>}
-          />
+          supervisedProject ? (
+            <EmptyState
+              title="Aucune nouvelle demande nécessaire"
+              description={`Votre projet « ${supervisedProject.title} » dispose déjà d'un encadrant assigné (${supervisedProject.supervisor_name}).`}
+              action={<Button onClick={() => onNavigate('supervisor')}>Accéder à mon suivi PFE</Button>}
+            />
+          ) : (
+            <EmptyState
+              title="Aucune demande envoyée"
+              description="Utilisez l'onglet « Matching IA » pour envoyer une demande à un enseignant compatible."
+              action={<Button onClick={() => onNavigate('find-supervisor')}>Trouver un encadrant</Button>}
+            />
+          )
         ) : (
           <div className="space-y-3">
             {requests.map((r) => (
@@ -42,15 +67,20 @@ export const RequestsTab: React.FC<Props> = ({
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    {r.status === 'REVISION_REQUESTED' && (
+                    {!supervisedProject && r.status === 'REVISION_REQUESTED' && (
                       <Button size="sm" onClick={() => onOpenResubmitModal(r)}>
                         Modifier l&apos;idée &amp; Resoumettre
                       </Button>
                     )}
-                    {(r.status === 'PENDING' || r.status === 'REVISION_REQUESTED') && (
+                    {!supervisedProject && (r.status === 'PENDING' || r.status === 'REVISION_REQUESTED') && (
                       <Button size="sm" variant="secondary" onClick={() => onCancelRequest(r.id)}>
                         Annuler la demande
                       </Button>
+                    )}
+                    {supervisedProject && (r.status === 'PENDING' || r.status === 'REVISION_REQUESTED') && (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500">
+                        <Lock className="h-3 w-3" /> Clôturée (déjà encadré)
+                      </span>
                     )}
                   </div>
                 </div>

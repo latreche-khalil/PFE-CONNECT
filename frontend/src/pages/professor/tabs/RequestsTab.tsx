@@ -1,5 +1,5 @@
 import React from 'react';
-import { Check, X } from 'lucide-react';
+import { AlertTriangle, Check, X } from 'lucide-react';
 import { Badge, Button, Card, EmptyState, statusBadgeVariant } from '../../../components/ui';
 import { t } from '../../../i18n/fr';
 import { ProfessorProfile, SupervisionRequestItem } from '../../../types';
@@ -44,7 +44,7 @@ export const ProfessorRequestsTab: React.FC<ProfessorRequestsTabProps> = ({
               onClick={() => onChangeFilter(f.id)}
               className={`rounded-[5px] px-2.5 py-1 text-xs font-semibold transition-colors ${
                 reqStatusFilter === f.id
-                  ? 'bg-[#3D4D6B] text-white'
+                  ? 'bg-[#2E8BC0] text-white'
                   : 'bg-[#F1F5F9] text-[#21385C] hover:bg-[#E2E8F0]'
               }`}
             >
@@ -55,6 +55,15 @@ export const ProfessorRequestsTab: React.FC<ProfessorRequestsTabProps> = ({
       ) : undefined
     }
   >
+    {profile.remaining_capacity <= 0 && (
+      <div className="mb-4 flex items-center gap-2 rounded-[6px] border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-xs text-amber-950">
+        <AlertTriangle className="h-4 w-4 shrink-0 text-amber-700" />
+        <span>
+          <strong>Capacité d&apos;encadrement complète ({profile.current_supervision_count}/{profile.maximum_supervision_capacity}) :</strong>{' '}
+          vous ne pouvez plus accepter de nouvelles demandes tant qu&apos;une place n&apos;est pas libérée.
+        </span>
+      </div>
+    )}
     {requests.length === 0 ? (
       <EmptyState
         title="Aucune demande reçue"
@@ -93,9 +102,10 @@ export const ProfessorRequestsTab: React.FC<ProfessorRequestsTabProps> = ({
                   <Button
                     size="sm"
                     disabled={profile.remaining_capacity <= 0}
+                    title={profile.remaining_capacity <= 0 ? "Capacité d'encadrement atteinte" : undefined}
                     onClick={() => onOpenDecision(r, 'accept', 'Projet pertinent, j’accepte l’encadrement.')}
                   >
-                    <Check className="h-3.5 w-3.5" /> Accepter
+                    <Check className="h-3.5 w-3.5" /> {profile.remaining_capacity <= 0 ? 'Capacité pleine' : 'Accepter'}
                   </Button>
                   {r.status === 'PENDING' && (
                     <Button size="sm" variant="secondary" onClick={() => onOpenDecision(r, 'revise', '')}>

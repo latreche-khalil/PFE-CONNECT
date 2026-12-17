@@ -66,9 +66,15 @@ def _background_warmup_embeddings() -> None:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    if settings.app_env.lower() == "production":
+        if settings.demo_mode:
+            raise RuntimeError("Configuration refusée en production : DEMO_MODE doit être désactivé (false).")
+        if "change-in-production" in settings.secret_key or len(settings.secret_key) < 24:
+            raise RuntimeError("Configuration refusée en production : SECRET_KEY doit être défini et sécurisé.")
     # Ensure schema exists in local dev environments (Alembic migrations are preferred in prod)
-    Base.metadata.create_all(bind=engine)
-    ensure_audit_log_schema_and_triggers(engine)
+    if settings.app_env.lower() != "production":
+        Base.metadata.create_all(bind=engine)
+        ensure_audit_log_schema_and_triggers(engine)
     if settings.neural_embeddings_enabled and not os.environ.get("PYTEST_CURRENT_TEST"):
         threading.Thread(
             target=_background_warmup_embeddings,
@@ -124,13 +130,14 @@ app.include_router(academic_config_router, prefix=API_PREFIX)
 @app.get("/health", tags=["Santé Système"])
 def health_check() -> dict:
     db_ok = False
+    db = SessionLocal()
     try:
-        db = SessionLocal()
         db.execute(text("SELECT 1"))
         db_ok = True
-        db.close()
     except Exception:
         db_ok = False
+    finally:
+        db.close()
 
     return {
         "status": "ok" if db_ok else "degraded",

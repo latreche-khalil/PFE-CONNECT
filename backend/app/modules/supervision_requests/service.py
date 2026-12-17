@@ -53,11 +53,27 @@ def create_supervision_request(
     if not st:
         raise HTTPException(status_code=404, detail="Profil étudiant introuvable.")
 
-    proj = db.query(Project).filter(Project.id == project_id).first()
+    proj = (
+        db.query(Project)
+        .options(joinedload(Project.supervisor).joinedload(Professor.user))
+        .filter(Project.id == project_id)
+        .first()
+    )
     if not proj or not student_can_access_project(db, st.id, proj):
         raise HTTPException(status_code=404, detail="Projet introuvable ou non autorisé.")
     if proj.supervisor_id is not None:
-        raise HTTPException(status_code=400, detail="Ce projet dispose déjà d'un encadrant accepté.")
+        sup_name = (
+            proj.supervisor.user.full_name
+            if proj.supervisor and proj.supervisor.user
+            else "un encadrant"
+        )
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"Vous disposez déjà d'un projet PFE (« {proj.title} ») encadré par {sup_name}. "
+                "Vous ne pouvez pas envoyer de demande à un autre encadrant."
+            ),
+        )
 
     prof = (
         db.query(Professor)
@@ -216,13 +232,15 @@ def accept_supervision_request(
             detail="Capacité maximale d'encadrement atteinte. Impossible d'accepter cette demande.",
         )
 
-    # 4. Auto-cancel any other PENDING requests on the same project
+    # 4. Auto-cancel any other PENDING or REVISION_REQUESTED requests on the same project
     db.execute(
         update(SupervisionRequest)
         .where(
             SupervisionRequest.project_id == req.project_id,
             SupervisionRequest.id != req.id,
-            SupervisionRequest.status == RequestStatus.PENDING.value,
+            SupervisionRequest.status.in_(
+                [RequestStatus.PENDING.value, RequestStatus.REVISION_REQUESTED.value]
+            ),
         )
         .values(
             status=RequestStatus.CANCELLED.value,
@@ -460,6 +478,14 @@ def resubmit_supervision_request(
     )
     if not req or not st or not student_can_access_project(db, st.id, req.project):
         raise HTTPException(status_code=404, detail="Demande d'encadrement introuvable.")
+    if req.project and req.project.supervisor_id is not None:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"Votre projet « {req.project.title} » dispose déjà d'un encadrant. "
+                "Vous ne pouvez plus resoumettre de demande d'encadrement."
+            ),
+        )
     if req.status != RequestStatus.REVISION_REQUESTED.value:
         raise HTTPException(status_code=400, detail="Cette demande n'attend pas de modification.")
 

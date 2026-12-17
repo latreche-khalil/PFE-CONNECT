@@ -67,6 +67,47 @@ def _detect_academic_level(student: Optional[Student], project: Optional[Project
     return "M2"
 
 
+def _resolve_program_info(student: Optional[Student], project: Optional[Project] = None) -> Tuple[str, str]:
+    """Return (program_name, program_code) from project/student academic program or fallback specialization."""
+    if project is not None and getattr(project, "program", None) is not None:
+        return (project.program.name or "", project.program.code or "")
+    if student is not None and getattr(student, "program", None) is not None:
+        return (student.program.name or "", student.program.code or "")
+    lvl = _detect_academic_level(student, project)
+    lvl_label = "Licence 3" if lvl == "L3" else "Master 2"
+    spec = (student.specialization or "").strip() if student else ""
+    if spec:
+        return (spec if (lvl_label.lower() in spec.lower()) else f"{lvl_label} — {spec}", "")
+    return (lvl_label, "")
+
+
+def _project_team_member_names_map(db: Session, projects: List[Project]) -> Dict[int, List[str]]:
+    team_ids = {p.team_id for p in projects if p.team_id is not None}
+    names_by_team: Dict[int, List[str]] = defaultdict(list)
+    if team_ids:
+        rows = (
+            db.query(TeamMember)
+            .options(joinedload(TeamMember.student).joinedload(Student.user))
+            .filter(TeamMember.team_id.in_(team_ids))
+            .order_by(TeamMember.id)
+            .all()
+        )
+        for tm in rows:
+            if tm.student and tm.student.user and tm.student.user.full_name:
+                names_by_team[tm.team_id].append(tm.student.user.full_name)
+    result: Dict[int, List[str]] = {}
+    for p in projects:
+        if p.team_id is not None and names_by_team.get(p.team_id):
+            result[p.id] = names_by_team[p.team_id]
+        elif p.team_member_names:
+            result[p.id] = list(p.team_member_names)
+        elif p.student and p.student.user:
+            result[p.id] = [p.student.user.full_name]
+        else:
+            result[p.id] = []
+    return result
+
+
 def _project_student_ids_map(db: Session, projects: List[Project]) -> Dict[int, List[int]]:
     team_ids = {p.team_id for p in projects if p.team_id is not None}
     members_by_team: Dict[int, List[int]] = defaultdict(list)
@@ -92,11 +133,20 @@ def load_jury_config(db: Session, overrides: Optional[Dict[str, Any]] = None) ->
             if v is not None:
                 data[k] = v
 
+    base_max = max(1, min(3, int(data.get("max_defenses_per_room_slot", 1))))
+    l3_max_raw = data.get("licence_max_defenses_per_room_slot")
+    m2_max_raw = data.get("master_max_defenses_per_room_slot")
     return JuryConfig(
         required_roles=list(data.get("required_roles", ["PRESIDENT", "EXAMINER"])),
         licence_evaluators_count=int(data.get("licence_evaluators_count", 1)),
         master_evaluators_count=int(data.get("master_evaluators_count", 2)),
-        max_defenses_per_room_slot=max(1, min(3, int(data.get("max_defenses_per_room_slot", 1)))),
+        max_defenses_per_room_slot=base_max,
+        licence_max_defenses_per_room_slot=(
+            max(1, min(3, int(l3_max_raw))) if l3_max_raw is not None else base_max
+        ),
+        master_max_defenses_per_room_slot=(
+            max(1, min(3, int(m2_max_raw))) if m2_max_raw is not None else 1
+        ),
         exclude_supervisor=bool(data.get("exclude_supervisor", True)),
         check_supervisor_slot_conflict=bool(data.get("check_supervisor_slot_conflict", True)),
         enforce_department_match=bool(data.get("enforce_department_match", False)),
@@ -114,7 +164,9 @@ def get_persisted_schedule(db: Session) -> Dict[str, Any]:
         .options(
             joinedload(JuryAssignment.project).joinedload(Project.student).joinedload(Student.user),
             joinedload(JuryAssignment.project).joinedload(Project.student).joinedload(Student.level),
+            joinedload(JuryAssignment.project).joinedload(Project.student).joinedload(Student.program),
             joinedload(JuryAssignment.project).joinedload(Project.level),
+            joinedload(JuryAssignment.project).joinedload(Project.program),
             joinedload(JuryAssignment.project).joinedload(Project.supervisor).joinedload(Professor.user),
             joinedload(JuryAssignment.professor).joinedload(Professor.user),
             joinedload(JuryAssignment.room),
@@ -127,7 +179,9 @@ def get_persisted_schedule(db: Session) -> Dict[str, Any]:
     for a in assignments:
         grouped[a.project_id].append(a)
 
-    sids_map = _project_student_ids_map(db, [rows[0].project for rows in grouped.values() if rows])
+    projects_grouped = [rows[0].project for rows in grouped.values() if rows]
+    sids_map = _project_student_ids_map(db, projects_grouped)
+    member_names_map = _project_team_member_names_map(db, projects_grouped)
 
     scheduled_out: List[ScheduledDefenseOut] = []
     for pid, rows in grouped.items():
@@ -135,6 +189,7 @@ def get_persisted_schedule(db: Session) -> Dict[str, Any]:
         proj = first.project
         slot = first.defense_slot
         room = first.room
+        prog_name, prog_code = _resolve_program_info(proj.student, proj)
         members = [
             JuryMemberAssignmentOut(
                 professor_id=r.professor_id,
@@ -151,6 +206,9 @@ def get_persisted_schedule(db: Session) -> Dict[str, Any]:
                 project_title=proj.title,
                 student_name=proj.student.user.full_name,
                 academic_level=_detect_academic_level(proj.student, proj),
+                program_name=prog_name,
+                program_code=prog_code,
+                team_member_names=member_names_map.get(proj.id, [proj.student.user.full_name]),
                 domain=proj.domain,
                 supervisor_id=proj.supervisor_id,
                 supervisor_name=proj.supervisor.user.full_name if proj.supervisor else None,
@@ -165,11 +223,13 @@ def get_persisted_schedule(db: Session) -> Dict[str, Any]:
                 student_ids=sids_map.get(proj.id, [proj.student_id] if proj.student_id else []),
             )
         )
-    scheduled_out.sort(key=lambda d: (d.date, d.start_time, d.room_name))
+    scheduled_out.sort(
+        key=lambda d: (0 if d.academic_level == "M2" else 1, d.program_name or "", d.date, d.start_time, d.room_name)
+    )
 
     # Build inputs for independent validation
     cfg = load_jury_config(db)
-    projects_in, profs_in, rooms_in, slots_in, avail_set, conflicts_in, _occ_r, _occ_p = _load_solver_inputs(db)
+    projects_in, profs_in, rooms_in, slots_in, avail_set, conflicts_in, _occ_r, _occ_p, _occ_rd = _load_solver_inputs(db)
     validation = validate_jury_schedule(
         scheduled_defenses=scheduled_out,
         projects=projects_in,
@@ -214,6 +274,9 @@ def get_persisted_schedule(db: Session) -> Dict[str, Any]:
                 "project_title": d.project_title,
                 "student_name": d.student_name,
                 "academic_level": d.academic_level,
+                "program_name": d.program_name,
+                "program_code": d.program_code,
+                "team_member_names": d.team_member_names,
                 "domain": d.domain,
                 "supervisor_id": d.supervisor_id,
                 "supervisor_name": d.supervisor_name,
@@ -264,13 +327,16 @@ def _load_solver_inputs(
     List[ConflictInput],
     Set[Tuple[int, int]],
     Set[Tuple[int, int]],
+    List[Tuple[int, int, str]],
 ]:
     pq = (
         db.query(Project)
         .options(
             joinedload(Project.student).joinedload(Student.user),
             joinedload(Project.student).joinedload(Student.level),
+            joinedload(Project.student).joinedload(Student.program),
             joinedload(Project.level),
+            joinedload(Project.program),
         )
         .filter(Project.defense_eligible.is_(True))
     )
@@ -295,35 +361,50 @@ def _load_solver_inputs(
     existing_jury_counts: Dict[int, int] = defaultdict(int)
     occupied_room_slots: Set[Tuple[int, int]] = set()
     occupied_prof_slots: Set[Tuple[int, int]] = set()
+    occupied_room_defenses: List[Tuple[int, int, str]] = []
     if project_ids:
         other_assignments = (
             db.query(JuryAssignment)
-            .options(joinedload(JuryAssignment.project))
+            .options(
+                joinedload(JuryAssignment.project).joinedload(Project.level),
+                joinedload(JuryAssignment.project).joinedload(Project.student).joinedload(Student.level),
+            )
             .filter(~JuryAssignment.project_id.in_(project_ids))
             .all()
         )
+        seen_other_projs: Set[int] = set()
         for oa in other_assignments:
             existing_jury_counts[oa.professor_id] += 1
             occupied_room_slots.add((oa.room_id, oa.defense_slot_id))
             occupied_prof_slots.add((oa.professor_id, oa.defense_slot_id))
+            if oa.project_id not in seen_other_projs:
+                seen_other_projs.add(oa.project_id)
+                occ_lvl = _detect_academic_level(oa.project.student, oa.project) if oa.project else "M2"
+                occupied_room_defenses.append((oa.room_id, oa.defense_slot_id, occ_lvl))
             if oa.project and oa.project.supervisor_id is not None:
                 occupied_prof_slots.add((oa.project.supervisor_id, oa.defense_slot_id))
 
     sids_map = _project_student_ids_map(db, db_projects)
-    projects_in = [
-        ProjectForJury(
-            project_id=p.id,
-            title=p.title,
-            domain=p.domain,
-            required_skills=(p.extracted_skills or []) + (p.preferred_technologies or []),
-            supervisor_id=p.supervisor_id,
-            department_id=p.department_id or (p.student.department_id if p.student else 1),
-            student_name=p.student.user.full_name if p.student and p.student.user else "",
-            academic_level=_detect_academic_level(p.student, p),
-            student_ids=sids_map.get(p.id, [p.student_id] if p.student_id else []),
+    member_names_map = _project_team_member_names_map(db, db_projects)
+    projects_in = []
+    for p in db_projects:
+        p_prog_name, p_prog_code = _resolve_program_info(p.student, p)
+        projects_in.append(
+            ProjectForJury(
+                project_id=p.id,
+                title=p.title,
+                domain=p.domain,
+                required_skills=(p.extracted_skills or []) + (p.preferred_technologies or []),
+                supervisor_id=p.supervisor_id,
+                department_id=p.department_id or (p.student.department_id if p.student else 1),
+                student_name=p.student.user.full_name if p.student and p.student.user else "",
+                academic_level=_detect_academic_level(p.student, p),
+                program_name=p_prog_name,
+                program_code=p_prog_code,
+                team_member_names=member_names_map.get(p.id, []),
+                student_ids=sids_map.get(p.id, [p.student_id] if p.student_id else []),
+            )
         )
-        for p in db_projects
-    ]
 
     profs_in = [
         ProfessorForJury(
@@ -368,7 +449,17 @@ def _load_solver_inputs(
         ConflictInput(project_id=c.project_id, professor_id=c.professor_id, reason=c.reason)
         for c in db_conflicts
     ]
-    return projects_in, profs_in, rooms_in, slots_in, avail_set, conflicts_in, occupied_room_slots, occupied_prof_slots
+    return (
+        projects_in,
+        profs_in,
+        rooms_in,
+        slots_in,
+        avail_set,
+        conflicts_in,
+        occupied_room_slots,
+        occupied_prof_slots,
+        occupied_room_defenses,
+    )
 
 
 def execute_jury_optimization_task(
@@ -393,6 +484,7 @@ def execute_jury_optimization_task(
         conflicts_in,
         occupied_room_slots,
         occupied_prof_slots,
+        occupied_room_defenses,
     ) = _load_solver_inputs(db, project_ids)
 
     # Compute AI compatibility scores between eligible projects and professors (with DB taxonomy bridges)
@@ -425,6 +517,7 @@ def execute_jury_optimization_task(
         weights=weights,
         related_domains=related_domains_map,
         concept_bridges=concept_bridges,
+        jury_mode=True,
     )
 
     solve_result = scheduler_engine.solve(
@@ -438,9 +531,11 @@ def execute_jury_optimization_task(
         config=cfg,
         occupied_room_slots=occupied_room_slots,
         occupied_prof_slots=occupied_prof_slots,
+        occupied_room_defenses=occupied_room_defenses if project_ids else None,
     )
 
     result_dict = solve_result.to_dict()
+    result_dict["persisted"] = False
     result_dict["schedule_diff"] = compute_schedule_diff(
         previous_schedule, result_dict["scheduled_defenses"]
     )
@@ -455,15 +550,53 @@ def execute_jury_optimization_task(
     }
 
     if persist and solve_result.solver_status in ("OPTIMAL", "FEASIBLE") and solve_result.validation_report.is_valid:
-        # Replace previous assignments transactionally
+        scheduled_pids = {d.project_id for d in solve_result.scheduled_defenses}
+
+        # Replace previous assignments transactionally and revert stale SCHEDULED statuses when replacing full schedule
         if project_ids:
             db.query(JuryAssignment).filter(JuryAssignment.project_id.in_(project_ids)).delete(synchronize_session=False)
         else:
             db.query(JuryAssignment).delete(synchronize_session=False)
+            stale_scheduled = (
+                db.query(Project)
+                .filter(Project.status == ProjectStatus.SCHEDULED.value)
+                .all()
+            )
+            for sp in stale_scheduled:
+                if sp.id not in scheduled_pids:
+                    sp.status = (
+                        ProjectStatus.READY_FOR_DEFENSE.value
+                        if sp.defense_eligible
+                        else ProjectStatus.SUPERVISED.value
+                        if sp.supervisor_id is not None
+                        else ProjectStatus.SUBMITTED.value
+                    )
 
         prof_user_map = {
             p.id: p.user_id for p in db.query(Professor).all()
         }
+
+        # Preload all scheduled projects and team members in 2 batch queries (eliminates N+1 inside commit)
+        sched_projects = (
+            db.query(Project)
+            .options(joinedload(Project.student), joinedload(Project.supervisor))
+            .filter(Project.id.in_(scheduled_pids))
+            .all()
+            if scheduled_pids
+            else []
+        )
+        proj_by_id = {p.id: p for p in sched_projects}
+        sched_team_ids = {p.team_id for p in sched_projects if p.team_id is not None}
+        team_uids_by_team: Dict[int, List[int]] = defaultdict(list)
+        if sched_team_ids:
+            for tm in (
+                db.query(TeamMember)
+                .options(joinedload(TeamMember.student))
+                .filter(TeamMember.team_id.in_(sched_team_ids))
+                .all()
+            ):
+                if tm.student and tm.student.user_id not in team_uids_by_team[tm.team_id]:
+                    team_uids_by_team[tm.team_id].append(tm.student.user_id)
 
         for defense in solve_result.scheduled_defenses:
             for member in defense.jury_members:
@@ -492,25 +625,16 @@ def execute_jury_optimization_task(
                         )
                     )
 
-            proj_obj = (
-                db.query(Project)
-                .options(joinedload(Project.student), joinedload(Project.supervisor))
-                .filter(Project.id == defense.project_id)
-                .first()
-            )
+            proj_obj = proj_by_id.get(defense.project_id)
             if proj_obj:
-                proj_obj.status = ProjectStatus.SCHEDULED.value
+                if proj_obj.status != ProjectStatus.DEFENDED.value:
+                    proj_obj.status = ProjectStatus.SCHEDULED.value
                 jury_names = ", ".join(f"{m.professor_name} ({m.role})" for m in defense.jury_members)
                 student_uids = [proj_obj.student.user_id] if proj_obj.student else []
                 if proj_obj.team_id is not None:
-                    for tm in (
-                        db.query(TeamMember)
-                        .options(joinedload(TeamMember.student))
-                        .filter(TeamMember.team_id == proj_obj.team_id)
-                        .all()
-                    ):
-                        if tm.student and tm.student.user_id not in student_uids:
-                            student_uids.append(tm.student.user_id)
+                    for uid in team_uids_by_team.get(proj_obj.team_id, []):
+                        if uid not in student_uids:
+                            student_uids.append(uid)
                 for suid in student_uids:
                     db.add(
                         Notification(
@@ -549,5 +673,154 @@ def execute_jury_optimization_task(
             )
         )
         db.commit()
+        result_dict["persisted"] = True
 
     return result_dict
+
+
+def persist_exact_schedule(
+    db: Session,
+    defenses: List[ScheduledDefenseOut],
+    triggered_by: Optional[int],
+    job_id: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Atomically replace persisted JuryAssignment rows with an exact validated schedule."""
+    scheduled_pids = {d.project_id for d in defenses}
+
+    db.query(JuryAssignment).delete(synchronize_session=False)
+    stale_scheduled = (
+        db.query(Project)
+        .filter(Project.status == ProjectStatus.SCHEDULED.value)
+        .all()
+    )
+    for sp in stale_scheduled:
+        if sp.id not in scheduled_pids:
+            sp.status = (
+                ProjectStatus.READY_FOR_DEFENSE.value
+                if sp.defense_eligible
+                else ProjectStatus.SUPERVISED.value
+                if sp.supervisor_id is not None
+                else ProjectStatus.SUBMITTED.value
+            )
+
+    prof_user_map = {p.id: p.user_id for p in db.query(Professor).all()}
+    sched_projects = (
+        db.query(Project)
+        .options(joinedload(Project.student), joinedload(Project.supervisor))
+        .filter(Project.id.in_(scheduled_pids))
+        .all()
+        if scheduled_pids
+        else []
+    )
+    proj_by_id = {p.id: p for p in sched_projects}
+    sched_team_ids = {p.team_id for p in sched_projects if p.team_id is not None}
+    team_uids_by_team: Dict[int, List[int]] = defaultdict(list)
+    if sched_team_ids:
+        for tm in (
+            db.query(TeamMember)
+            .options(joinedload(TeamMember.student))
+            .filter(TeamMember.team_id.in_(sched_team_ids))
+            .all()
+        ):
+            if tm.student and tm.student.user_id not in team_uids_by_team[tm.team_id]:
+                team_uids_by_team[tm.team_id].append(tm.student.user_id)
+
+    for defense in defenses:
+        for member in defense.jury_members:
+            db.add(
+                JuryAssignment(
+                    project_id=defense.project_id,
+                    professor_id=member.professor_id,
+                    role=member.role,
+                    room_id=defense.room_id,
+                    defense_slot_id=defense.slot_id,
+                    compatibility_score=member.compatibility_score,
+                    explanation=member.explanation,
+                    optimization_job_id=job_id,
+                )
+            )
+            j_uid = prof_user_map.get(member.professor_id)
+            if j_uid:
+                db.add(
+                    Notification(
+                        user_id=j_uid,
+                        title="Affectation Jury PFE (OR-Tools)",
+                        message=(
+                            f"Vous êtes désigné(e) {member.role} pour « {defense.project_title} » "
+                            f"le {defense.date} ({defense.start_time}–{defense.end_time}, {defense.room_name})."
+                        ),
+                    )
+                )
+
+        proj_obj = proj_by_id.get(defense.project_id)
+        if proj_obj:
+            if proj_obj.status != ProjectStatus.DEFENDED.value:
+                proj_obj.status = ProjectStatus.SCHEDULED.value
+            jury_names = ", ".join(f"{m.professor_name} ({m.role})" for m in defense.jury_members)
+            student_uids = [proj_obj.student.user_id] if proj_obj.student else []
+            if proj_obj.team_id is not None:
+                for uid in team_uids_by_team.get(proj_obj.team_id, []):
+                    if uid not in student_uids:
+                        student_uids.append(uid)
+            for suid in student_uids:
+                db.add(
+                    Notification(
+                        user_id=suid,
+                        title="Soutenance PFE planifiée",
+                        message=(
+                            f"Votre soutenance pour « {defense.project_title} » est programmée le {defense.date} "
+                            f"de {defense.start_time} à {defense.end_time} en {defense.room_name}. Jury : {jury_names}."
+                        ),
+                    )
+                )
+            if proj_obj.supervisor:
+                db.add(
+                    Notification(
+                        user_id=proj_obj.supervisor.user_id,
+                        title="Soutenance planifiée (Projet encadré)",
+                        message=(
+                            f"Le PFE « {defense.project_title} » que vous encadrez soutient le {defense.date} "
+                            f"({defense.start_time}–{defense.end_time}, {defense.room_name})."
+                        ),
+                    )
+                )
+
+    db.add(
+        AuditLog(
+            user_id=triggered_by,
+            action="JURY_SCHEDULE_PUBLISHED",
+            entity_type="JurySchedule",
+            entity_id=job_id,
+            details={"scheduled_count": len(defenses)},
+        )
+    )
+    db.commit()
+    return get_persisted_schedule(db)
+
+
+def clear_persisted_schedule(db: Session, triggered_by: Optional[int]) -> int:
+    """Delete all persisted JuryAssignment rows and revert non-defended SCHEDULED projects."""
+    deleted = db.query(JuryAssignment).delete(synchronize_session=False)
+    scheduled_projects = (
+        db.query(Project)
+        .filter(Project.status == ProjectStatus.SCHEDULED.value)
+        .all()
+    )
+    for sp in scheduled_projects:
+        sp.status = (
+            ProjectStatus.READY_FOR_DEFENSE.value
+            if sp.defense_eligible
+            else ProjectStatus.SUPERVISED.value
+            if sp.supervisor_id is not None
+            else ProjectStatus.SUBMITTED.value
+        )
+    db.add(
+        AuditLog(
+            user_id=triggered_by,
+            action="JURY_SCHEDULE_CLEARED",
+            entity_type="JurySchedule",
+            details={"deleted_assignments": deleted, "reverted_projects": len(scheduled_projects)},
+        )
+    )
+    db.commit()
+    return deleted

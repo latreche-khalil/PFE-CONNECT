@@ -85,7 +85,7 @@ export const LandingPage: React.FC = () => {
           <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
             <Link
               to="/catalog"
-              className="inline-flex items-center gap-2 rounded-[5px] bg-[#3D4D6B] px-4 py-2 text-[13px] font-semibold text-white shadow-sm transition-colors hover:bg-[#24344D]"
+              className="inline-flex items-center gap-2 rounded-[5px] bg-[#2E8BC0] px-4 py-2 text-[13px] font-semibold text-white shadow-sm transition-colors hover:bg-[#2374A3]"
             >
               <Compass className="h-4 w-4" />
               Explorer les sujets PFE

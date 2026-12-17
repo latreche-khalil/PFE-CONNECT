@@ -130,7 +130,6 @@ export const StudentDashboard: React.FC = () => {
   const [requestMessage, setRequestMessage] = useState('');
   const [sendingRequest, setSendingRequest] = useState(false);
   const [requestModalError, setRequestModalError] = useState<string | null>(null);
-  const [feedbackSent, setFeedbackSent] = useState<Record<number, string>>({});
 
   // ─── Supervisor / milestone ────────────────────────────────────────────────
   const [editingMilestone, setEditingMilestone] = useState<{
@@ -254,10 +253,21 @@ export const StudentDashboard: React.FC = () => {
     }
   }, []);
 
+  const selectedProjHasSupervisor = Boolean(
+    projects.find((p) => p.id === selectedProjectId)?.supervisor_id
+  );
+
   useEffect(() => {
-    if (activeTab === 'find-supervisor' && selectedProjectId) loadRecommendations(selectedProjectId);
-    if (activeTab === 'supervisor' || activeTab === 'team') loadAll(true);
-  }, [activeTab, selectedProjectId, loadRecommendations, loadAll]);
+    if (activeTab === 'find-supervisor' && selectedProjectId && !selectedProjHasSupervisor) {
+      loadRecommendations(selectedProjectId);
+    }
+  }, [activeTab, selectedProjectId, selectedProjHasSupervisor, loadRecommendations]);
+
+  useEffect(() => {
+    if (activeTab === 'supervisor' || activeTab === 'team') {
+      loadAll(true);
+    }
+  }, [activeTab, loadAll]);
 
   // ─── Handlers ──────────────────────────────────────────────────────────────
 
@@ -307,6 +317,15 @@ export const StudentDashboard: React.FC = () => {
 
   const handleDirectApplyTopic = async () => {
     if (!applyTopicTarget) return;
+    const currentSupervised = projects.find((p) => p.supervisor_id !== null) || null;
+    if (currentSupervised) {
+      setApplyTopicError(`Vous disposez déjà d'un projet PFE (« ${currentSupervised.title} ») encadré par ${currentSupervised.supervisor_name}. Vous ne pouvez pas postuler à un autre sujet.`);
+      return;
+    }
+    if (campaignPhases && !campaignPhases.topic_selection_open) {
+      setApplyTopicError('La phase de choix de sujet est clôturée.');
+      return;
+    }
     setApplyingTopic(true); setApplyTopicError(null); setBanner(null);
     let createdProjectId: number | null = null;
     try {
@@ -324,6 +343,11 @@ export const StudentDashboard: React.FC = () => {
 
   const handleSendRequest = async () => {
     if (!selectedProjectId || !requestTarget) return;
+    const currentSupervised = projects.find((p) => p.supervisor_id !== null) || null;
+    if (currentSupervised) {
+      setRequestModalError(`Vous disposez déjà d'un projet PFE (« ${currentSupervised.title} ») encadré par ${currentSupervised.supervisor_name}. Vous ne pouvez pas solliciter un autre encadrant.`);
+      return;
+    }
     setSendingRequest(true); setRequestModalError(null);
     try {
       await api.post('/supervision-requests', { project_id: selectedProjectId, professor_id: requestTarget.professor_id, message: requestMessage.trim() || `Bonjour ${requestTarget.full_name}, je souhaite solliciter votre encadrement pour mon projet PFE.` });
@@ -402,12 +426,6 @@ export const StudentDashboard: React.FC = () => {
       await loadAll(true); await refreshNotifications();
     } catch (err) { setResubmitError(extractErrorMessage(err)); }
     finally { setResubmitting(false); }
-  };
-
-  const handleSendFeedback = async (profId: number, rating: string, score: number) => {
-    if (!selectedProjectId) return;
-    try { await api.post('/matching/feedback', { project_id: selectedProjectId, professor_id: profId, rating, displayed_score: score }); setFeedbackSent((prev) => ({ ...prev, [profId]: rating })); }
-    catch (err) { setBanner({ type: 'error', message: extractErrorMessage(err) }); }
   };
 
   const handleSaveMilestoneModal = async () => {
@@ -591,7 +609,7 @@ export const StudentDashboard: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setActiveTab('profile')}
-                className="rounded-[4px] bg-[#3D4D6B] px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-[#24344D]"
+                className="rounded-[4px] bg-[#2E8BC0] px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-[#2374A3]"
               >
                 Compléter mon profil
               </button>
@@ -661,6 +679,7 @@ export const StudentDashboard: React.FC = () => {
             <ExploreTab
               topics={topics} professors={professors} pfeCalendar={pfeCalendar}
               topicPhaseClosed={topicPhaseClosed} hasActiveProject={hasActiveProject}
+              supervisedProject={supervisedProject}
               recommendedOnly={recommendedOnly} recommendedTopics={recommendedTopics}
               loadingRecTopics={loadingRecTopics} topicDomainFilter={topicDomainFilter}
               topicSkillFilter={topicSkillFilter} topicLevelFilter={topicLevelFilter}
@@ -694,28 +713,34 @@ export const StudentDashboard: React.FC = () => {
 
           {activeTab === 'professors' && (
             <ProfessorsTab
-              professors={professors} topics={topics} profSearch={profSearch}
+              professors={professors} topics={topics} supervisedProject={supervisedProject} profSearch={profSearch}
               profDomainFilter={profDomainFilter} profAvailOnly={profAvailOnly}
               profPage={profPage} PROFS_PER_PAGE={PROFS_PER_PAGE}
               onSearchChange={setProfSearch} onDomainFilterChange={setProfDomainFilter}
               onAvailOnlyChange={setProfAvailOnly} onPageChange={setProfPage}
-              onSelectProfProfile={setSelectedProfProfile}
+              onSelectProfProfile={setSelectedProfProfile} onNavigate={setActiveTab}
             />
           )}
 
           {activeTab === 'find-supervisor' && (
             <MatchingTab
-              projects={projects} requests={requests} selectedProjectId={selectedProjectId}
+              projects={projects} requests={requests} supervisedProject={supervisedProject} selectedProjectId={selectedProjectId}
               matchingData={matchingData} matchingLoading={matchingLoading}
-              compareIds={compareIds} feedbackSent={feedbackSent}
+              compareIds={compareIds}
               onProjectSelect={(id) => { setSelectedProjectId(id); loadRecommendations(id); }}
               onCompareToggle={(profId) => setCompareIds((prev) => prev.includes(profId) ? prev.filter((id) => id !== profId) : prev.length < 3 ? [...prev, profId] : prev)}
               onShowCompareModal={() => setShowCompareModal(true)}
               onOpenRequestModal={(rec) => {
+                if (supervisedProject) {
+                  setBanner({
+                    type: 'info',
+                    message: `Vous disposez déjà d'un projet PFE (« ${supervisedProject.title} ») encadré par ${supervisedProject.supervisor_name}.`,
+                  });
+                  return;
+                }
                 setRequestModalError(null); setRequestTarget(rec);
                 setRequestMessage(`Bonjour ${rec.full_name}, mon projet « ${matchingData?.project_title} » correspond à votre expertise (${rec.matched_skills.slice(0, 3).join(', ')}). Je souhaite solliciter votre encadrement.`);
               }}
-              onSendFeedback={handleSendFeedback}
               onNavigate={setActiveTab}
             />
           )}
@@ -723,6 +748,7 @@ export const StudentDashboard: React.FC = () => {
           {activeTab === 'requests' && (
             <RequestsTab
               requests={requests}
+              supervisedProject={supervisedProject}
               onCancelRequest={handleCancelRequest}
               onOpenResubmitModal={(r) => {
                 setResubmitError(null); setResubmitTarget(r);
@@ -766,6 +792,8 @@ export const StudentDashboard: React.FC = () => {
       <StudentModals
         topics={topics}
         hasActiveProject={hasActiveProject}
+        topicPhaseClosed={topicPhaseClosed}
+        supervisedProject={supervisedProject}
         detailTopicTarget={detailTopicTarget}
         onCloseDetailTopic={() => setDetailTopicTarget(null)}
         onApplyFromDetail={(target, message) => {

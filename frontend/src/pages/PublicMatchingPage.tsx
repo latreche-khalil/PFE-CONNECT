@@ -103,8 +103,8 @@ export const PublicMatchingPage: React.FC = () => {
     e.preventDefault();
     setErrorMsg(null);
     const cleaned = interestText.trim();
-    if (cleaned.length < 3) {
-      setErrorMsg('Décrivez brièvement vos centres d’intérêt (au moins 3 caractères).');
+    if (cleaned.length < 8) {
+      setErrorMsg('Décrivez brièvement vos centres d’intérêt (au moins 8 caractères).');
       return;
     }
 
@@ -171,15 +171,15 @@ export const PublicMatchingPage: React.FC = () => {
                   onClick={() => handleSwitchMode('wizard')}
                   className={`univ-card-hover flex items-start gap-3 rounded-[6px] border p-4 text-left ${
                     engineMode === 'wizard'
-                      ? 'border-[#3D4D6B] bg-white shadow-[4px_4px_0px_0px_#3D4D6B]'
-                      : 'border-[#CFD9E6] bg-white text-[#2E415B]'
+                      ? 'border-[#2E8BC0] bg-white ring-1 ring-[#2E8BC0]/20'
+                      : 'border-[#DCE3EC] bg-white text-[#2E415B]'
                   }`}
                 >
                   <span
                     className={`mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded ${
                       engineMode === 'wizard'
-                        ? 'bg-[#3D4D6B] text-white'
-                        : 'bg-[#EBF6FC] text-[#2896D3]'
+                        ? 'bg-[#2E8BC0] text-white'
+                        : 'bg-[#F1F5F9] text-[#2E8BC0]'
                     }`}
                   >
                     <Compass className="h-4 w-4" />
@@ -201,15 +201,15 @@ export const PublicMatchingPage: React.FC = () => {
                   onClick={() => handleSwitchMode('discover')}
                   className={`univ-card-hover flex items-start gap-3 rounded-[6px] border p-4 text-left ${
                     engineMode === 'discover'
-                      ? 'border-[#3D4D6B] bg-white shadow-[4px_4px_0px_0px_#3D4D6B]'
-                      : 'border-[#CFD9E6] bg-white text-[#2E415B]'
+                      ? 'border-[#2E8BC0] bg-white ring-1 ring-[#2E8BC0]/20'
+                      : 'border-[#DCE3EC] bg-white text-[#2E415B]'
                   }`}
                 >
                   <span
                     className={`mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded ${
                       engineMode === 'discover'
-                        ? 'bg-[#3D4D6B] text-white'
-                        : 'bg-[#EBF6FC] text-[#2896D3]'
+                        ? 'bg-[#2E8BC0] text-white'
+                        : 'bg-[#F1F5F9] text-[#2E8BC0]'
                     }`}
                   >
                     <Lightbulb className="h-4 w-4" />
@@ -512,7 +512,7 @@ export const PublicMatchingPage: React.FC = () => {
                                           pendingTopicTitle: item.title,
                                         })
                                       }
-                                      className="inline-flex items-center gap-1.5 rounded-[5px] bg-[#3D4D6B] px-3.5 py-1.5 text-xs font-medium text-white shadow-sm hover:bg-[#24344D]"
+                                      className="inline-flex items-center gap-1.5 rounded-[5px] bg-[#2E8BC0] px-3.5 py-1.5 text-xs font-medium text-white shadow-sm hover:bg-[#2374A3]"
                                     >
                                       Ouvrir dans mon espace
                                       <ArrowRight className="h-3.5 w-3.5" />

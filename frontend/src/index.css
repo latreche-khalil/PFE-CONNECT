@@ -71,36 +71,9 @@ tr {
   }
 }
 
-/* Page load animation */
-@keyframes slideInUp {
-  from {
-    opacity: 0;
-    transform: translateY(20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-main {
-  animation: slideInUp 0.4s ease-out;
-}
-
 /* Smooth scroll behavior */
 html {
   scroll-behavior: smooth;
-}
-
-/* Button ripple effect */
-button:not(:disabled):active::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: rgba(255, 255, 255, 0.3);
-  border-radius: inherit;
-  animation: ripple 0.6s ease-out;
-  pointer-events: none;
 }
 
 @keyframes ripple {
@@ -235,15 +208,15 @@ img:not([src]) {
   transition: background-color 0.2s ease-in-out;
 }
 
-/* Light institutional neobrutalism hover across cards */
+/* Subtle, restrained hover lift for interactive cards only */
 .univ-card-hover {
-  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
 }
 
 .univ-card-hover:hover {
-  transform: translate(-2px, -2px);
-  border-color: #3D4D6B;
-  box-shadow: 4px 4px 0 0 #3D4D6B;
+  transform: translate(-1px, -1px);
+  border-color: rgba(46, 139, 192, 0.55);
+  box-shadow: 2px 2px 0 0 rgba(46, 139, 192, 0.22);
 }
 
 /* Subtle light vertical column dividers across data tables */
@@ -264,7 +237,7 @@ table tbody td:not(:last-child) {
 }
 
 .univ-pill {
-  @apply inline-flex items-center rounded-full bg-[#EBF6FC] border border-[#BFE4F7] px-2.5 py-0.5 text-[11px] font-semibold text-[#23527C] transition-all duration-200 hover:bg-[#DCF0FA] hover:border-[#34A4DF];
+  @apply inline-flex items-center rounded-full bg-[#F1F5F9] border border-[#CFD9E6] px-2.5 py-0.5 text-[11px] font-semibold text-[#21385C] transition-colors duration-200 hover:border-[#3D4D6B]/50;
 }
 
 .univ-notice-box {

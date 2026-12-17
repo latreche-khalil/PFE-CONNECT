@@ -42,7 +42,7 @@ export const OverviewTab: React.FC<Props> = ({
     <div className="space-y-5">
       {/* Contextual Notice (only when relevant) */}
       {(teamPhaseClosed || topicPhaseClosed) && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-[#BFE4F7] border-l-4 border-l-[#3D4D6B] bg-[#EBF6FC] px-4 py-2.5 text-xs text-[#1E2D44]">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-[#DCE3EC] bg-[#F8FAFC] px-4 py-2.5 text-xs text-[#1E2D44]">
           <div className="flex items-center gap-2">
             <Lock className="h-4 w-4 text-[#3D4D6B] shrink-0" />
             <span>
@@ -56,9 +56,9 @@ export const OverviewTab: React.FC<Props> = ({
       )}
 
       {!teamPhaseClosed && pendingTeamInvitesCount > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-[#BFE4F7] border-l-4 border-l-[#34A4DF] bg-[#EBF6FC] px-4 py-2.5 text-xs text-[#1E2D44]">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-[#DCE3EC] bg-[#F8FAFC] px-4 py-2.5 text-xs text-[#1E2D44]">
           <div className="flex items-center gap-2">
-            <UserPlus className="h-4 w-4 text-[#2896D3]" />
+            <UserPlus className="h-4 w-4 text-[#3D4D6B]" />
             <span>
               Vous avez <strong>{pendingTeamInvitesCount} invitation(s)</strong> de groupe en attente.
             </span>
@@ -74,7 +74,7 @@ export const OverviewTab: React.FC<Props> = ({
         <button
           type="button"
           onClick={() => onNavigate(teamPhaseClosed ? 'projects' : 'team')}
-          className="univ-card-hover rounded-[6px] border border-[#CFD9E6] border-t-[3px] border-t-[#3D4D6B] bg-white p-4 text-left"
+          className="univ-card-hover rounded-[6px] border border-[#DCE3EC] bg-white p-4 text-left"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-bold uppercase tracking-wide text-[#2E415B]">
@@ -105,7 +105,7 @@ export const OverviewTab: React.FC<Props> = ({
         <button
           type="button"
           onClick={() => onNavigate('projects')}
-          className="univ-card-hover rounded-[6px] border border-[#CFD9E6] border-t-[3px] border-t-[#34A4DF] bg-white p-4 text-left"
+          className="univ-card-hover rounded-[6px] border border-[#DCE3EC] bg-white p-4 text-left"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-bold uppercase tracking-wide text-[#2E415B]">Sujet PFE</span>
@@ -122,13 +122,13 @@ export const OverviewTab: React.FC<Props> = ({
         <button
           type="button"
           onClick={() => onNavigate(supervisedProject ? 'supervisor' : pendingCount > 0 ? 'requests' : 'find-supervisor')}
-          className="univ-card-hover rounded-[6px] border border-[#CFD9E6] border-t-[3px] border-t-amber-500 bg-white p-4 text-left"
+          className="univ-card-hover rounded-[6px] border border-[#DCE3EC] bg-white p-4 text-left"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-bold uppercase tracking-wide text-[#2E415B]">Encadrant</span>
             {supervisedProject && <CheckCircle2 className="h-4 w-4 text-emerald-600" />}
           </div>
-          <div className="font-heading mt-1.5 text-base font-bold text-[#1E75AD] truncate">
+          <div className="font-heading mt-1.5 text-base font-bold text-[#21385C] truncate">
             {supervisedProject?.supervisor_name || (pendingCount > 0 ? `${pendingCount} demande(s)` : 'En attente')}
           </div>
           <div className="mt-1 text-xs font-medium text-[#2E415B]">
@@ -143,7 +143,7 @@ export const OverviewTab: React.FC<Props> = ({
         <button
           type="button"
           onClick={() => onNavigate(defenseSchedule ? 'supervisor' : topicPhaseClosed ? 'supervisor' : 'explore')}
-          className="univ-card-hover rounded-[6px] border border-[#CFD9E6] border-t-[3px] border-t-emerald-600 bg-white p-4 text-left"
+          className="univ-card-hover rounded-[6px] border border-[#DCE3EC] bg-white p-4 text-left"
         >
           <div className="text-[11px] font-bold uppercase tracking-wide text-[#2E415B]">
             {defenseSchedule || topicPhaseClosed ? 'Soutenance' : 'Catalogue PFE'}

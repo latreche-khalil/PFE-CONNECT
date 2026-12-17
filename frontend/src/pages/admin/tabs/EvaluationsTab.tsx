@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Award, CheckCircle2, ClipboardList, Download, History } from 'lucide-react';
 import { Badge, Button, Card, EmptyState, statusBadgeVariant } from '../../../components/ui';
 import { t } from '../../../i18n/fr';
-import { cleanDisplayName } from '../../../utils/format';
+import { cleanDisplayName, formatAuditDetails } from '../../../utils/format';
 
 interface Props {
   allEvaluations: any[];
@@ -107,8 +107,8 @@ export const EvaluationsTab: React.FC<Props> = ({
                 onClick={() => setActiveSection(tab.id)}
                 className={`admin-subtab-btn ${
                   isActive
-                    ? 'bg-[#3D4D6B] text-white shadow-sm'
-                    : 'bg-[#F1F5F9] text-[#3D4D6B] hover:bg-[#E2E8F0]'
+                    ? 'bg-[#2E8BC0] text-white shadow-sm'
+                    : 'bg-[#F1F5F9] text-[#2E415B] hover:bg-[#E2E8F0]'
                 }`}
               >
                 <span className="inline-flex items-center gap-2 min-w-0">
@@ -377,7 +377,7 @@ export const EvaluationsTab: React.FC<Props> = ({
                   type="button"
                   onClick={() => onSwitchRubricLevel(lvl)}
                   className={`rounded px-2.5 py-1 font-semibold transition-colors ${
-                    rubricLevel === lvl ? 'bg-[#3D4D6B] text-white' : 'text-[#3D4D6B] hover:bg-white'
+                    rubricLevel === lvl ? 'bg-[#2E8BC0] text-white' : 'text-[#2E415B] hover:bg-white'
                   }`}
                 >
                   {lvl === 'L3' ? 'Licence 3' : 'Master 2'}
@@ -396,8 +396,10 @@ export const EvaluationsTab: React.FC<Props> = ({
                       type="number" min={0} max={100} step={5}
                       value={c.weight}
                       onChange={(e) => {
+                        const raw = Number(e.target.value);
+                        const clamped = Number.isFinite(raw) ? Math.max(0, Math.min(100, Math.round(raw))) : 0;
                         const next = [...rubricCriteria];
-                        next[idx] = { ...next[idx], weight: Number(e.target.value) };
+                        next[idx] = { ...next[idx], weight: clamped };
                         onRubricChange(next);
                       }}
                       className="input-field w-16 py-1 px-2 text-center text-xs font-bold bg-white"
@@ -415,7 +417,9 @@ export const EvaluationsTab: React.FC<Props> = ({
                 </strong>{' '}
                 (doit être égale à 100%)
               </span>
-              <Button type="submit" size="sm">Enregistrer la grille officielle</Button>
+              <Button type="submit" size="sm" disabled={totalWeight !== 100}>
+                Enregistrer la grille officielle
+              </Button>
             </div>
           </form>
         </Card>
@@ -459,8 +463,8 @@ export const EvaluationsTab: React.FC<Props> = ({
                       <span className="text-[10px] font-normal text-slate-500">({log.user_role})</span>
                     </div>
                     {log.details && (
-                      <div className="rounded bg-slate-50 p-2 font-mono text-[10px] text-slate-600 break-all">
-                        {JSON.stringify(log.details)}
+                      <div className="rounded bg-slate-50 px-2.5 py-1.5 text-[11px] text-slate-600">
+                        {formatAuditDetails(log.details)}
                       </div>
                     )}
                   </div>
@@ -501,8 +505,8 @@ export const EvaluationsTab: React.FC<Props> = ({
                             {log.action}
                           </Badge>
                         </td>
-                        <td className="p-2.5 font-mono text-[11px] text-slate-600">
-                          {log.details ? JSON.stringify(log.details) : '—'}
+                        <td className="p-2.5 text-[11px] text-slate-600">
+                          {formatAuditDetails(log.details)}
                         </td>
                       </tr>
                     ))}

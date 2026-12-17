@@ -16,14 +16,15 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-const PUBLIC_PATHS = new Set(['/', '/explore', '/catalog', '/matching', '/faq', '/login', '/register']);
+const PUBLIC_PATHS = new Set(['/', '/explore', '/catalog', '/matching', '/faq', '/login', '/register', '/register/professor']);
 
 api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401) {
       localStorage.removeItem('pfe_access_token');
-      if (!PUBLIC_PATHS.has(window.location.pathname)) {
+      const normalizedPath = window.location.pathname.replace(/\/+$/, '') || '/';
+      if (!PUBLIC_PATHS.has(normalizedPath)) {
         window.location.href = '/login';
       }
     }

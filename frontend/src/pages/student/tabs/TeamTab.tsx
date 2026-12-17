@@ -123,12 +123,24 @@ export const TeamTab: React.FC<Props> = ({
                     <div className="flex flex-wrap gap-2">
                       <Button
                         size="sm"
-                        disabled={teamState?.in_team || hasActiveProject}
+                        disabled={teamPhaseClosed || teamState?.in_team || hasActiveProject || Boolean(supervisedProject)}
                         onClick={() => onRespondInvitation(inv.id, 'ACCEPTED')}
                       >
-                        <CheckCircle2 className="h-3.5 w-3.5" /> Accepter et rejoindre
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        {teamPhaseClosed
+                          ? 'Phase clôturée'
+                          : supervisedProject
+                          ? 'Déjà encadré'
+                          : hasActiveProject
+                          ? 'Projet actif'
+                          : 'Accepter et rejoindre'}
                       </Button>
-                      <Button size="sm" variant="secondary" onClick={() => onRespondInvitation(inv.id, 'DECLINED')}>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        disabled={teamPhaseClosed}
+                        onClick={() => onRespondInvitation(inv.id, 'DECLINED')}
+                      >
                         Refuser
                       </Button>
                     </div>
@@ -152,6 +164,31 @@ export const TeamTab: React.FC<Props> = ({
                     Création de groupe clôturée
                   </div>
                   <p>La période de formation des groupes est terminée. Contactez l&apos;administration si votre groupe n&apos;apparaît pas encore.</p>
+                </div>
+              ) : hasActiveProject || supervisedProject ? (
+                <div className="space-y-3 rounded-[5px] border border-[#DCE3EC] bg-[#F8FAFC] p-4 text-xs text-[#1E2D44]">
+                  <div className="flex items-center gap-2 font-bold text-[#21385C]">
+                    <Lock className="h-4 w-4 text-[#2E8BC0]" />
+                    Création de groupe verrouillée
+                  </div>
+                  <p>
+                    Vous disposez déjà d&apos;un projet PFE actif
+                    {supervisedProject ? (
+                      <>
+                        {' '}(<strong>« {supervisedProject.title} »</strong>) encadré par{' '}
+                        <strong>{supervisedProject.supervisor_name}</strong>
+                      </>
+                    ) : teamState?.active_project_title ? (
+                      <> (<strong>« {teamState.active_project_title} »</strong>)</>
+                    ) : null}
+                    . Vous ne pouvez plus créer un nouveau groupe.
+                  </p>
+                  <Button
+                    size="sm"
+                    onClick={() => onNavigate(supervisedProject ? 'supervisor' : 'projects')}
+                  >
+                    {supervisedProject ? 'Voir mon suivi & soutenance' : 'Voir mon projet'}
+                  </Button>
                 </div>
               ) : (
                 <form onSubmit={onCreateTeam} className="space-y-4">

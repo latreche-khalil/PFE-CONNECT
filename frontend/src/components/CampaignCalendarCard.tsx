@@ -192,12 +192,12 @@ export const PhaseDeadlineBanner: React.FC<{
 
   return (
     <div
-      className={`flex flex-wrap items-center justify-between gap-2 rounded-[5px] border border-l-4 px-4 py-2 text-xs ${
+      className={`flex flex-wrap items-center justify-between gap-2 rounded-[5px] border px-4 py-2 text-xs ${
         isClosed
-          ? 'border-red-200 border-l-red-600 bg-red-50/70 text-red-900'
+          ? 'border-red-200/80 bg-red-50/40 text-red-900'
           : isUpcoming
-          ? 'border-amber-200 border-l-amber-500 bg-amber-50/70 text-amber-900'
-          : 'border-[#B6D4FE] border-l-[#1E75AD] bg-[#EFF6FF]/70 text-[#1E3A5F]'
+          ? 'border-amber-200/80 bg-amber-50/40 text-amber-900'
+          : 'border-[#DCE3EC] bg-[#F8FAFC] text-[#1E2D44]'
       }`}
     >
       <div className="flex items-center gap-2">

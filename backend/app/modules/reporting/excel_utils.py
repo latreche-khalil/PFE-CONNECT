@@ -1,8 +1,18 @@
 """Excel/XLSX styling and formatting utilities."""
-from typing import List, Optional, Set
+from typing import Any, List, Optional, Set
 
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
+
+
+def sanitize_spreadsheet_cell(value: Any) -> Any:
+    """Neutralize spreadsheet formula injection (=, +, -, @, tab, CR) on untrusted text cells."""
+    if not isinstance(value, str) or not value:
+        return value
+    stripped = value.lstrip(" \t\r\n")
+    if stripped and stripped[0] in ("=", "+", "-", "@") or value[0] in ("\t", "\r"):
+        return f"'{value}"
+    return value
 
 
 def style_xlsx_sheet(
@@ -80,7 +90,7 @@ def style_xlsx_sheet(
         ws.row_dimensions[excel_row].height = 24
         
         for c_idx, val in enumerate(row_vals, 1):
-            cell = ws.cell(row=excel_row, column=c_idx, value=val)
+            cell = ws.cell(row=excel_row, column=c_idx, value=sanitize_spreadsheet_cell(val))
             cell.font = Font(name="Calibri", size=10, color="1E293B")
             cell.fill = row_fill
             cell.border = border

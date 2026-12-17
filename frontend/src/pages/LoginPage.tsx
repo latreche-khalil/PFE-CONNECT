@@ -171,14 +171,25 @@ export const LoginPage: React.FC = () => {
                   <ArrowRight className="h-4 w-4" />
                 </Button>
 
-                <div className="border-t border-[#DCE3EC] pt-3 text-center text-xs font-medium text-[#2E415B]">
-                  Nouveau sur la plateforme ?{' '}
-                  <Link
-                    to={`/register${buildTopicAuthQuery(pendingTopicCode)}`}
-                    className="font-semibold text-[#1E75AD] hover:text-[#21385C] hover:underline"
-                  >
-                    Créer un compte (Étudiant ou Enseignant)
-                  </Link>
+                <div className="border-t border-[#DCE3EC] pt-3 text-center text-xs font-medium text-[#2E415B] space-y-1">
+                  <div>
+                    Nouvel étudiant ?{' '}
+                    <Link
+                      to={`/register${buildTopicAuthQuery(pendingTopicCode)}`}
+                      className="font-semibold text-[#1E75AD] hover:text-[#21385C] hover:underline"
+                    >
+                      Créer un compte étudiant
+                    </Link>
+                  </div>
+                  <div className="text-[11px] text-slate-500">
+                    Vous êtes enseignant ?{' '}
+                    <Link
+                      to="/register/professor"
+                      className="font-semibold text-[#3D4D6B] hover:text-[#21385C] hover:underline"
+                    >
+                      Inscription enseignant
+                    </Link>
+                  </div>
                 </div>
               </form>
             </Card>

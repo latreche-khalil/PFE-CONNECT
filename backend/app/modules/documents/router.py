@@ -123,11 +123,19 @@ async def upload_department_document(
             detail=f"Format non autorisé ({ext}). Formats acceptés : PDF, DOCX, XLSX, CSV, PPTX, TXT.",
         )
 
-    content = await file.read()
+    chunks = []
+    total_bytes = 0
+    while True:
+        chunk = await file.read(65536)
+        if not chunk:
+            break
+        total_bytes += len(chunk)
+        if total_bytes > MAX_FILE_SIZE_BYTES:
+            raise HTTPException(status_code=413, detail="Le fichier dépasse la taille maximale autorisée (20 Mo).")
+        chunks.append(chunk)
+    content = b"".join(chunks)
     if not content:
         raise HTTPException(status_code=400, detail="Le fichier téléversé est vide.")
-    if len(content) > MAX_FILE_SIZE_BYTES:
-        raise HTTPException(status_code=400, detail="Le fichier dépasse la taille maximale autorisée (20 Mo).")
 
     clean_title = title.strip()
     clean_year = academic_year.strip()[:24] or "2026/2027"
@@ -151,6 +159,7 @@ async def upload_department_document(
     target_path.write_bytes(content)
 
     doc = DepartmentDocument(
+        department_id=admin.department_id,
         title=clean_title,
         category=category,
         academic_year=clean_year,
@@ -223,13 +232,14 @@ def download_department_document(
         raise HTTPException(status_code=404, detail="Document introuvable.")
     if not _can_access(doc, current_user):
         raise HTTPException(status_code=403, detail="Accès refusé à ce document selon votre rôle.")
-    file_path = Path(doc.stored_path)
-    if not file_path.exists():
+    file_path = Path(doc.stored_path).resolve()
+    if not file_path.is_relative_to(UPLOAD_ROOT.resolve()) or not file_path.exists():
         raise HTTPException(status_code=404, detail="Fichier physique introuvable sur le serveur.")
     return FileResponse(
         path=str(file_path),
         filename=doc.file_name,
         media_type=doc.mime_type or "application/octet-stream",
+        headers={"X-Content-Type-Options": "nosniff"},
     )
 
 

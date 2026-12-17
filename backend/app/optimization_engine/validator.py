@@ -17,6 +17,7 @@ from app.optimization_engine.models import (
     ScheduledDefenseOut,
     ValidationCheck,
     ValidationReport,
+    resolve_level_max_per_room,
     resolve_project_roles,
     slots_overlap,
 )
@@ -143,8 +144,9 @@ def validate_jury_schedule(
         )
     )
 
-    # Rule 5: Room parallel capacity respected (1..3 simultaneous defenses per room & overlapping interval)
-    max_per_room = max(1, min(3, int(getattr(config, "max_defenses_per_room_slot", 1) or 1)))
+    # Rule 5: Room parallel capacity respected per level (L3 vs M2, 1..3 simultaneous defenses per room & no mixing when limits differ)
+    l3_max_per_room = resolve_level_max_per_room(config, "L3")
+    m2_max_per_room = resolve_level_max_per_room(config, "M2")
     v_room: List[str] = []
     room_defenses: Dict[int, List[ScheduledDefenseOut]] = defaultdict(list)
     for d in scheduled_defenses:
@@ -168,19 +170,40 @@ def validate_jury_schedule(
                     )
                 )
             ]
-            if len(concurrent) > max_per_room:
+            levels_here = {
+                ((proj_map[x.project_id].academic_level if x.project_id in proj_map else x.academic_level) or "M2").upper()
+                for x in concurrent
+            }
+            if len(levels_here) > 1 and l3_max_per_room != m2_max_per_room:
                 pids = tuple(sorted(x.project_id for x in concurrent))
                 key = (room_id, pids)
                 if key not in seen_room_violations:
                     seen_room_violations.add(key)
-                    if max_per_room == 1:
+                    v_room.append(
+                        f"Salle #{room_id} mélange Master 2 et Licence 3 sur le même créneau "
+                        f"({d_ref.date} {d_ref.start_time}–{d_ref.end_time}, projets {list(pids)})."
+                    )
+                continue
+            allowed_here = (
+                l3_max_per_room
+                if levels_here == {"L3"}
+                else m2_max_per_room
+                if levels_here == {"M2"}
+                else min(l3_max_per_room, m2_max_per_room)
+            )
+            if len(concurrent) > allowed_here:
+                pids = tuple(sorted(x.project_id for x in concurrent))
+                key = (room_id, pids)
+                if key not in seen_room_violations:
+                    seen_room_violations.add(key)
+                    if allowed_here == 1:
                         v_room.append(
                             f"Salle #{room_id} réservée sur des créneaux qui se chevauchent "
                             f"(projets {list(pids)} : {d_ref.date} {d_ref.start_time}–{d_ref.end_time})."
                         )
                     else:
                         v_room.append(
-                            f"Salle #{room_id} surchargée ({len(concurrent)} soutenances simultanées > max {max_per_room}) "
+                            f"Salle #{room_id} surchargée ({len(concurrent)} soutenances simultanées > max {allowed_here}) "
                             f"sur le créneau {d_ref.date} {d_ref.start_time}–{d_ref.end_time} (projets {list(pids)})."
                         )
     checks.append(
@@ -188,8 +211,8 @@ def validate_jury_schedule(
             rule_code="NO_ROOM_DOUBLE_BOOKING",
             rule_name=(
                 "Aucune double réservation de salle sur un même créneau"
-                if max_per_room == 1
-                else f"Capacité parallèle des salles respectée (max {max_per_room} soutenances simultanées/salle)"
+                if l3_max_per_room == 1 and m2_max_per_room == 1
+                else f"Capacité parallèle des salles respectée (L3 max {l3_max_per_room} · M2 max {m2_max_per_room} / salle)"
             ),
             passed=len(v_room) == 0,
             violations=v_room,

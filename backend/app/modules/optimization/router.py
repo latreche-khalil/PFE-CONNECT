@@ -182,6 +182,22 @@ def confirm_global_allocation(
                 skipped.append({"project_id": item.project_id, "reason": "Encadrement inter-département désactivé pour ce département."})
                 continue
 
+        # Atomically claim supervisor_id ONLY if still NULL (prevents race with concurrent acceptance)
+        proj_upd = db.execute(
+            update(Project)
+            .where(
+                Project.id == proj.id,
+                Project.supervisor_id.is_(None),
+            )
+            .values(
+                supervisor_id=prof.id,
+                status=ProjectStatus.SUPERVISED.value,
+            )
+        )
+        if proj_upd.rowcount != 1:
+            skipped.append({"project_id": item.project_id, "reason": "Encadrement déjà confirmé (préservé)."})
+            continue
+
         cap_upd = db.execute(
             update(Professor)
             .where(
@@ -192,17 +208,23 @@ def confirm_global_allocation(
             .values(current_supervision_count=Professor.current_supervision_count + 1)
         )
         if cap_upd.rowcount != 1:
+            # Revert project supervisor claim if professor capacity became full concurrently
+            db.execute(
+                update(Project)
+                .where(Project.id == proj.id, Project.supervisor_id == prof.id)
+                .values(supervisor_id=None, status=ProjectStatus.SUBMITTED.value)
+            )
             skipped.append({"project_id": item.project_id, "reason": f"Capacité maximale atteinte ou indisponibilité pour {prof.user.full_name}."})
             continue
 
-        proj.supervisor_id = prof.id
-        proj.status = ProjectStatus.SUPERVISED.value
-        # Cancel competing pending requests on the same project
+        # Cancel competing pending or revision-requested requests on the same project
         db.execute(
             update(SupervisionRequest)
             .where(
                 SupervisionRequest.project_id == proj.id,
-                SupervisionRequest.status == RequestStatus.PENDING.value,
+                SupervisionRequest.status.in_(
+                    [RequestStatus.PENDING.value, RequestStatus.REVISION_REQUESTED.value]
+                ),
             )
             .values(
                 status=RequestStatus.CANCELLED.value,

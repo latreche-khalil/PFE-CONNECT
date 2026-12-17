@@ -2,7 +2,7 @@ import React from 'react';
 import { BookOpen, Eye, Lock, Send, Sparkles } from 'lucide-react';
 import { Badge, Button, EmptyState } from '../../../components/ui';
 import { PfeCalendarData, PhaseDeadlineBanner } from '../../../components/CampaignCalendarCard';
-import { ProjectTopicItem, ProfessorProfile } from '../../../types';
+import { ProjectItem, ProjectTopicItem, ProfessorProfile } from '../../../types';
 
 interface Props {
   topics: ProjectTopicItem[];
@@ -10,6 +10,7 @@ interface Props {
   pfeCalendar: PfeCalendarData | null;
   topicPhaseClosed: boolean;
   hasActiveProject: boolean;
+  supervisedProject: ProjectItem | null;
   recommendedOnly: boolean;
   recommendedTopics: ProjectTopicItem[];
   loadingRecTopics: boolean;
@@ -58,7 +59,7 @@ const getTopicSortOrder = (tp: ProjectTopicItem): number => {
 };
 
 export const ExploreTab: React.FC<Props> = ({
-  topics, professors, pfeCalendar, topicPhaseClosed, hasActiveProject,
+  topics, professors, pfeCalendar, topicPhaseClosed, hasActiveProject, supervisedProject,
   recommendedOnly, recommendedTopics, loadingRecTopics,
   topicDomainFilter, topicSkillFilter, topicLevelFilter, topicPage, TOPICS_PER_PAGE,
   teamState, onToggleRecommended, onDomainFilterChange, onSkillFilterChange,
@@ -109,7 +110,7 @@ export const ExploreTab: React.FC<Props> = ({
         className="px-3 py-1.5 text-slate-600 hover:bg-slate-100 disabled:opacity-40">‹</button>
       {pageNumbers.map((num) => (
         <button key={num} onClick={() => onPageChange(num)}
-          className={`border-l border-slate-200 px-3.5 py-1.5 font-medium transition-colors ${num === safeTopicPage ? 'bg-[#3D4D6B] text-white' : 'text-[#21385C] hover:bg-[#EBF6FC]'}`}>
+          className={`border-l border-slate-200 px-3.5 py-1.5 font-medium transition-colors ${num === safeTopicPage ? 'bg-[#2E8BC0] text-white' : 'text-[#21385C] hover:bg-[#EBF5FB]'}`}>
           {num}
         </button>
       ))}
@@ -122,19 +123,31 @@ export const ExploreTab: React.FC<Props> = ({
     <div className="space-y-5">
       <PhaseDeadlineBanner calendar={pfeCalendar} phaseKey="project_selection" />
 
-      {(hasActiveProject || topicPhaseClosed) && (
-        <div className="mx-auto max-w-5xl flex flex-wrap items-center justify-between gap-2 rounded-[4px] border border-amber-300 border-l-4 border-l-amber-600 bg-amber-50/80 px-4 py-2.5 text-xs text-amber-950">
+      {(supervisedProject || hasActiveProject || topicPhaseClosed) && (
+        <div className="mx-auto max-w-5xl flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-amber-200 bg-amber-50/60 px-4 py-2.5 text-xs text-amber-950">
           <div className="flex items-center gap-2">
-            <Lock className="h-4 w-4 text-amber-700" />
+            <Lock className="h-4 w-4 text-amber-700 shrink-0" />
             <span>
-              {topicPhaseClosed
-                ? 'Phase de choix de sujet clôturée : le catalogue est en consultation uniquement.'
-                : (<>Vous avez déjà un projet PFE actif (<strong>« {teamState?.active_project_title || ''} »</strong>) : le catalogue est en consultation uniquement.</>)
-              }
+              {supervisedProject ? (
+                <>
+                  Vous disposez déjà d&apos;un projet PFE (<strong>« {supervisedProject.title} »</strong>) encadré par{' '}
+                  <strong>{supervisedProject.supervisor_name}</strong> : le catalogue est en consultation uniquement.
+                </>
+              ) : topicPhaseClosed ? (
+                'Phase de choix de sujet clôturée : le catalogue est en consultation uniquement.'
+              ) : (
+                <>
+                  Vous avez déjà un projet PFE actif (<strong>« {teamState?.active_project_title || ''} »</strong>) : le catalogue est en consultation uniquement.
+                </>
+              )}
             </span>
           </div>
-          <Button size="sm" variant="secondary" onClick={() => onNavigate('find-supervisor')}>
-            Matching Encadrant IA
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => onNavigate(supervisedProject ? 'supervisor' : 'find-supervisor')}
+          >
+            {supervisedProject ? 'Mon suivi & soutenance' : 'Matching Encadrant IA'}
           </Button>
         </div>
       )}
@@ -229,11 +242,19 @@ export const ExploreTab: React.FC<Props> = ({
                       </Button>
                       <Button
                         size="sm"
-                        disabled={hasActiveProject || topicPhaseClosed || tp.professor_remaining_capacity <= 0}
+                        disabled={Boolean(supervisedProject) || hasActiveProject || topicPhaseClosed || tp.professor_remaining_capacity <= 0}
                         onClick={() => onApplyTopic(tp)}
                       >
                         <Send className="h-3.5 w-3.5" />
-                        {topicPhaseClosed ? 'Clôturé' : hasActiveProject ? 'Projet actif' : tp.professor_remaining_capacity > 0 ? 'Demander' : 'Plein'}
+                        {supervisedProject
+                          ? 'Déjà encadré'
+                          : topicPhaseClosed
+                          ? 'Clôturé'
+                          : hasActiveProject
+                          ? 'Projet actif'
+                          : tp.professor_remaining_capacity > 0
+                          ? 'Demander'
+                          : 'Plein'}
                       </Button>
                     </div>
                   </div>
@@ -324,15 +345,23 @@ export const ExploreTab: React.FC<Props> = ({
                               <Eye className="h-3.5 w-3.5" /> Détails
                             </Button>
                             <Button size="sm" variant="secondary"
-                              disabled={hasActiveProject || topicPhaseClosed}
+                              disabled={Boolean(supervisedProject) || hasActiveProject || topicPhaseClosed}
                               onClick={() => onUseAsBasis(tp)}>
                               <BookOpen className="h-3.5 w-3.5" /> Utiliser comme base
                             </Button>
                             <Button size="sm"
-                              disabled={hasActiveProject || topicPhaseClosed || tp.professor_remaining_capacity <= 0}
+                              disabled={Boolean(supervisedProject) || hasActiveProject || topicPhaseClosed || tp.professor_remaining_capacity <= 0}
                               onClick={() => onApplyTopic(tp)}>
                               <Send className="h-3.5 w-3.5" />
-                              {topicPhaseClosed ? 'Phase clôturée' : hasActiveProject ? 'Projet déjà actif' : tp.professor_remaining_capacity > 0 ? 'Demander ce sujet' : 'Capacité pleine'}
+                              {supervisedProject
+                                ? 'Déjà encadré'
+                                : topicPhaseClosed
+                                ? 'Phase clôturée'
+                                : hasActiveProject
+                                ? 'Projet déjà actif'
+                                : tp.professor_remaining_capacity > 0
+                                ? 'Demander ce sujet'
+                                : 'Capacité pleine'}
                             </Button>
                           </div>
                         </div>

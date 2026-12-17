@@ -4,7 +4,7 @@ from __future__ import annotations
 from collections import Counter
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session, joinedload
 
@@ -341,8 +341,14 @@ def update_pfe_campaign_calendar(
 
     clean_phases = []
     for p in payload.phases:
-        s = _date.fromisoformat(p.start_date)
-        e = _date.fromisoformat(p.end_date)
+        try:
+            s = _date.fromisoformat(p.start_date)
+            e = _date.fromisoformat(p.end_date)
+        except ValueError:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Date invalide pour la phase « {p.label} » (format attendu : AAAA-MM-JJ).",
+            )
         if e < s:
             raise HTTPException(
                 status_code=400,
@@ -437,7 +443,7 @@ def verify_audit_logs_integrity(
 
 @router.get("/audit-logs")
 def list_audit_logs(
-    limit: int = 50,
+    limit: int = Query(default=50, ge=1, le=200),
     category: Optional[str] = None,
     db: Session = Depends(get_db),
     _admin: User = Depends(require_roles(UserRole.ADMIN)),
@@ -469,8 +475,9 @@ def list_audit_logs(
                 ]
             )
         )
-    logs = q.limit(min(limit, 200)).all()
-    users = db.query(User).all()
+    logs = q.limit(limit).all()
+    actor_ids = {l.user_id for l in logs if l.user_id is not None}
+    users = db.query(User).filter(User.id.in_(actor_ids)).all() if actor_ids else []
     user_map = {u.id: (u.full_name, u.role) for u in users}
     return [
         {

@@ -70,6 +70,20 @@ _CONCEPT_BRIDGES: List[Tuple[str, str]] = [
         ("developpement mobile", "mobile development flutter"),
         ("securite reseau", "network security ids"),
         ("cloud native", "cloud computing kubernetes docker"),
+        ("classification d images", "image classification computer vision"),
+        ("segmentation d images", "image segmentation computer vision"),
+        ("ia medicale", "medical ai medical imaging"),
+        ("diagnostic medical", "medical ai medical imaging"),
+        ("apprentissage explicable", "explainable machine learning explainable ai"),
+        ("apprentissage par renforcement", "reinforcement learning q learning"),
+        ("systeme de recommandation", "recommendation systems recommender"),
+        ("analyse de sentiments", "sentiment analysis nlp"),
+        ("detection de fraude", "fraud detection anomaly detection"),
+        ("jumeau numerique", "digital twin simulation"),
+        ("securite web", "web security owasp"),
+        ("analyse de malwares", "malware analysis cybersecurity"),
+        ("detection d incendies", "forest fire detection iot"),
+        ("modele de langage", "rag llm nlp"),
 ]
 
 
@@ -142,11 +156,16 @@ class SemanticSimilarityProvider:
     def _calibrate_neural_score(self, raw_cosine: float) -> float:
         """Calibrate cosine similarity into [0.0, 1.0].
 
-        Multilingual E5 raw cosine scores naturally concentrate in [0.72, 0.90]; rescaling
-        that band preserves strict rank order while preventing unrelated items from scoring 0.74.
+        Multilingual E5 raw cosine scores naturally concentrate in [0.72, 0.90];
+        paraphrase-multilingual-MiniLM scores for short queries vs long PFE abstracts
+        typically span [0.10, 0.72]. Monotonic linear rescaling preserves strict rank order
+        while producing intuitive scores.
         """
         if self._is_e5_model:
             low, high = 0.72, 0.90
+            return float(max(0.0, min(1.0, (raw_cosine - low) / (high - low))))
+        if "minilm" in self.model_name.lower():
+            low, high = 0.10, 0.72
             return float(max(0.0, min(1.0, (raw_cosine - low) / (high - low))))
         return float(max(0.0, min(1.0, raw_cosine)))
 
@@ -237,6 +256,10 @@ class SemanticSimilarityProvider:
                         norm = float(np.linalg.norm(arr))
                         if norm > 0:
                             arr = arr / norm
+                        if len(self._memory_cache) >= 2500:
+                            # Evict oldest 250 cached query entries to bound memory usage
+                            for old_key in list(self._memory_cache.keys())[:250]:
+                                self._memory_cache.pop(old_key, None)
                         self._memory_cache[keys[idx]] = arr
 
         return [self._memory_cache[k] for k in keys]

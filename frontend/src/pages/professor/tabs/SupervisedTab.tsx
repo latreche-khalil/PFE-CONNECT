@@ -10,6 +10,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { Badge, Button, Card, EmptyState, progressBarColor, statusBadgeVariant } from '../../../components/ui';
+import { safeExternalHref } from '../../../utils/url';
 import { t } from '../../../i18n/fr';
 
 interface ProfessorSupervisedTabProps {
@@ -230,13 +231,13 @@ export const ProfessorSupervisedTab: React.FC<ProfessorSupervisedTabProps> = ({
                                 )}
                               </div>
                             </div>
-                            {m.deliverable_link && (
+                            {m.deliverable_link && safeExternalHref(m.deliverable_link) && (
                               <div className="mt-1.5 truncate text-[11px]">
                                 Livrable :{' '}
                                 <a
-                                  href={m.deliverable_link}
+                                  href={safeExternalHref(m.deliverable_link)!}
                                   target="_blank"
-                                  rel="noreferrer"
+                                  rel="noopener noreferrer"
                                   className="text-[#1E75AD] underline"
                                 >
                                   {m.deliverable_link}

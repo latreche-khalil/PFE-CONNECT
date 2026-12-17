@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { Badge, Button, Card } from '../../../components/ui';
+import { cleanDisplayName } from '../../../utils/format';
 
 interface Props {
   students: any[];
@@ -228,8 +229,8 @@ export const PeopleTab: React.FC<Props> = ({
                   onClick={() => setActiveSection(tab.id)}
                   className={`admin-subtab-btn ${
                     isActive
-                      ? 'bg-[#3D4D6B] text-white shadow-sm'
-                      : 'bg-[#F1F5F9] text-[#3D4D6B] hover:bg-[#E2E8F0]'
+                      ? 'bg-[#2E8BC0] text-white shadow-sm'
+                      : 'bg-[#F1F5F9] text-[#2E415B] hover:bg-[#E2E8F0]'
                   }`}
                 >
                   <span className="inline-flex items-center gap-2 min-w-0">
@@ -313,7 +314,7 @@ export const PeopleTab: React.FC<Props> = ({
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="font-semibold text-[#21385C] leading-snug">{s.full_name}</div>
+                      <div className="font-semibold text-[#21385C] leading-snug">{cleanDisplayName(s.full_name)}</div>
                       <div className="text-[11px] text-slate-500 break-all">{s.email}</div>
                     </div>
                     <div className="flex flex-wrap justify-end gap-1 shrink-0">
@@ -372,7 +373,7 @@ export const PeopleTab: React.FC<Props> = ({
                     <tr key={s.id} className="hover:bg-[#F8FAFC]">
                       <td className="p-2.5">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="font-semibold text-[#21385C]">{s.full_name}</span>
+                          <span className="font-semibold text-[#21385C]">{cleanDisplayName(s.full_name)}</span>
                           {s.is_active === false && <Badge variant="red">Désactivé</Badge>}
                         </div>
                         <div className="text-[11px] text-slate-500">{s.email}</div>
@@ -434,7 +435,7 @@ export const PeopleTab: React.FC<Props> = ({
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="font-semibold text-[#21385C] leading-snug">{p.full_name}</div>
+                      <div className="font-semibold text-[#21385C] leading-snug">{cleanDisplayName(p.full_name)}</div>
                       <div className="text-[11px] text-slate-500">{p.academic_grade}</div>
                     </div>
                     <div className="flex flex-wrap justify-end gap-1 shrink-0">
@@ -503,7 +504,7 @@ export const PeopleTab: React.FC<Props> = ({
                   pagedProfs.map((p) => (
                     <tr key={p.id} className="hover:bg-[#F8FAFC]">
                       <td className="p-2.5">
-                        <div className="font-semibold text-[#21385C]">{p.full_name}</div>
+                        <div className="font-semibold text-[#21385C]">{cleanDisplayName(p.full_name)}</div>
                         <div className="text-[11px] text-slate-500">{p.academic_grade}</div>
                       </td>
                       <td className="p-2.5 text-slate-700">{p.academic_specialization}</td>
@@ -648,7 +649,7 @@ export const PeopleTab: React.FC<Props> = ({
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <div className="font-semibold text-[#21385C]">
-                          {au.full_name}
+                          {cleanDisplayName(au.full_name)}
                           {au.id === currentUserId && (
                             <span className="ml-1.5 text-[10px] font-bold text-[#1E75AD]">(Vous)</span>
                           )}
@@ -695,7 +696,7 @@ export const PeopleTab: React.FC<Props> = ({
                     filteredAdmins.map((au) => (
                       <tr key={au.id} className="hover:bg-[#F8FAFC]">
                         <td className="p-2.5 font-semibold text-[#21385C]">
-                          {au.full_name}
+                          {cleanDisplayName(au.full_name)}
                           {au.id === currentUserId && (
                             <span className="ml-1.5 text-[10px] font-bold text-[#1E75AD]">(Vous)</span>
                           )}

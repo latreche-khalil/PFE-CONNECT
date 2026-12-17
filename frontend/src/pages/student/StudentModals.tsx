@@ -1,5 +1,5 @@
 import React from 'react';
-import { Send } from 'lucide-react';
+import { Lock, Send } from 'lucide-react';
 import { AlertBanner, Badge, Button, ConfirmModal, Modal } from '../../components/ui';
 import {
   ProfessorProfile,
@@ -31,6 +31,8 @@ const formatTopicTeamLabel = (tp: ProjectTopicItem): string | null => {
 export interface StudentModalsProps {
   topics: ProjectTopicItem[];
   hasActiveProject: boolean;
+  topicPhaseClosed: boolean;
+  supervisedProject: ProjectItem | null;
   // Topic Detail Modal
   detailTopicTarget: ProjectTopicItem | null;
   onCloseDetailTopic: () => void;
@@ -120,6 +122,8 @@ export interface StudentModalsProps {
 export const StudentModals: React.FC<StudentModalsProps> = ({
   topics,
   hasActiveProject,
+  topicPhaseClosed,
+  supervisedProject,
   detailTopicTarget,
   onCloseDetailTopic,
   onApplyFromDetail,
@@ -307,10 +311,23 @@ export const StudentModals: React.FC<StudentModalsProps> = ({
               </div>
             )}
 
+            {(supervisedProject || hasActiveProject || topicPhaseClosed) && (
+              <div className="flex items-center gap-2 rounded-[5px] border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs text-amber-950">
+                <Lock className="h-3.5 w-3.5 text-amber-700 shrink-0" />
+                <span>
+                  {supervisedProject
+                    ? `Vous avez déjà un projet PFE (« ${supervisedProject.title} ») encadré par ${supervisedProject.supervisor_name}. Consultation uniquement.`
+                    : topicPhaseClosed
+                    ? 'La phase de choix de sujet est clôturée : consultation uniquement.'
+                    : 'Vous avez déjà un projet PFE actif : vous ne pouvez pas postuler à un second sujet.'}
+                </span>
+              </div>
+            )}
+
             <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[#D8DEE6] pt-3">
               <Button variant="secondary" onClick={onCloseDetailTopic}>Fermer</Button>
               <Button
-                disabled={hasActiveProject || tp.professor_remaining_capacity <= 0}
+                disabled={Boolean(supervisedProject) || hasActiveProject || topicPhaseClosed || tp.professor_remaining_capacity <= 0}
                 onClick={() =>
                   onApplyFromDetail(
                     tp,
@@ -319,7 +336,15 @@ export const StudentModals: React.FC<StudentModalsProps> = ({
                 }
               >
                 <Send className="h-3.5 w-3.5" />
-                {hasActiveProject ? 'Projet déjà actif' : 'Demander ce sujet'}
+                {supervisedProject
+                  ? 'Déjà encadré'
+                  : topicPhaseClosed
+                  ? 'Phase clôturée'
+                  : hasActiveProject
+                  ? 'Projet déjà actif'
+                  : tp.professor_remaining_capacity <= 0
+                  ? 'Capacité complète'
+                  : 'Demander ce sujet'}
               </Button>
             </div>
           </div>
@@ -397,6 +422,19 @@ export const StudentModals: React.FC<StudentModalsProps> = ({
               </div>
             )}
 
+            {(supervisedProject || hasActiveProject || topicPhaseClosed) && (
+              <div className="flex items-center gap-2 rounded-[5px] border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs text-amber-950">
+                <Lock className="h-3.5 w-3.5 text-amber-700 shrink-0" />
+                <span>
+                  {supervisedProject
+                    ? `Vous avez déjà un projet PFE (« ${supervisedProject.title} ») encadré par ${supervisedProject.supervisor_name}. Vous ne pouvez plus demander un autre sujet ni un autre encadrant.`
+                    : topicPhaseClosed
+                    ? 'La phase de choix de sujet est clôturée : consultation uniquement.'
+                    : 'Vous avez déjà un projet PFE actif : vous ne pouvez pas postuler à un second sujet.'}
+                </span>
+              </div>
+            )}
+
             <div className="rounded border border-[#D8DEE6] bg-white p-3">
               <div className="font-bold text-[#3D4D6B] mb-2">
                 Sujets PFE proposés par cet enseignant ({profTopics.length})
@@ -417,7 +455,7 @@ export const StudentModals: React.FC<StudentModalsProps> = ({
                         </div>
                         <Button
                           size="sm"
-                          disabled={hasActiveProject || selectedProfProfile.remaining_capacity <= 0}
+                          disabled={Boolean(supervisedProject) || hasActiveProject || topicPhaseClosed || selectedProfProfile.remaining_capacity <= 0}
                           onClick={() =>
                             onApplyFromProfProfile(
                               tp,
@@ -425,7 +463,15 @@ export const StudentModals: React.FC<StudentModalsProps> = ({
                             )
                           }
                         >
-                          {hasActiveProject ? 'Projet déjà actif' : 'Demander ce sujet'}
+                          {supervisedProject
+                            ? 'Déjà encadré'
+                            : topicPhaseClosed
+                            ? 'Phase clôturée'
+                            : hasActiveProject
+                            ? 'Projet déjà actif'
+                            : selectedProfProfile.remaining_capacity <= 0
+                            ? 'Capacité complète'
+                            : 'Demander ce sujet'}
                         </Button>
                       </div>
                     );

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { History, ShieldCheck } from 'lucide-react';
 import { Badge, Button, Card, EmptyState } from '../../../components/ui';
-import { cleanDisplayName } from '../../../utils/format';
+import { cleanDisplayName, formatAuditDetails } from '../../../utils/format';
 
 interface Props {
   auditLogs: any[];
@@ -40,13 +40,13 @@ export const PermissionsTab: React.FC<Props> = ({
             onClick={() => setActiveSection('audit')}
             className={`admin-subtab-btn ${
               activeSection === 'audit'
-                ? 'bg-[#3D4D6B] text-white shadow-sm'
-                : 'bg-[#F1F5F9] text-[#3D4D6B] hover:bg-[#E2E8F0]'
+                ? 'bg-[#2E8BC0] text-white shadow-sm'
+                : 'bg-[#F1F5F9] text-[#2E415B] hover:bg-[#E2E8F0]'
             }`}
           >
             <span className="inline-flex items-center gap-2">
               <History className="h-4 w-4 shrink-0" />
-              <span>Journal d&apos;audit (SHA-256)</span>
+              <span>Journal d&apos;audit</span>
             </span>
             <span
               className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
@@ -64,8 +64,8 @@ export const PermissionsTab: React.FC<Props> = ({
             onClick={() => setActiveSection('matrix')}
             className={`admin-subtab-btn ${
               activeSection === 'matrix'
-                ? 'bg-[#3D4D6B] text-white shadow-sm'
-                : 'bg-[#F1F5F9] text-[#3D4D6B] hover:bg-[#E2E8F0]'
+                ? 'bg-[#2E8BC0] text-white shadow-sm'
+                : 'bg-[#F1F5F9] text-[#2E415B] hover:bg-[#E2E8F0]'
             }`}
           >
             <span className="inline-flex items-center gap-2">
@@ -97,9 +97,9 @@ export const PermissionsTab: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* Sub-tab 1: Append-Only Audit Log */}
+      {/* Sub-tab 1: Audit Log */}
       {activeSection === 'audit' && (
-        <Card title={`Journal d'audit — Append-Only (${auditLogs.length})`}>
+        <Card title={`Journal d'audit (${auditLogs.length})`}>
           {auditLogs.length === 0 ? (
             <EmptyState
               title="Journal d'audit vide"
@@ -125,14 +125,9 @@ export const PermissionsTab: React.FC<Props> = ({
                         {log.entity_type}{log.entity_id ? ` #${log.entity_id}` : ''}
                       </span>
                     </div>
-                    {log.entry_hash && (
-                      <div className="font-mono text-[10px] text-emerald-700 truncate">
-                        SHA-256 : {log.entry_hash}
-                      </div>
-                    )}
                     {log.details && (
-                      <div className="rounded bg-slate-50 p-2 font-mono text-[10px] text-slate-600 break-all">
-                        {JSON.stringify(log.details)}
+                      <div className="rounded bg-slate-50 px-2.5 py-1.5 text-[11px] text-slate-600">
+                        {formatAuditDetails(log.details)}
                       </div>
                     )}
                   </div>
@@ -140,14 +135,13 @@ export const PermissionsTab: React.FC<Props> = ({
               </div>
 
               <div className="hidden md:block overflow-x-auto rounded-[4px] border border-[#D8DEE6]">
-                <table className="w-full min-w-[720px] border-collapse text-left text-xs">
+                <table className="w-full min-w-[640px] border-collapse text-left text-xs">
                   <thead>
                     <tr className="univ-table-head text-white">
                       <th className="p-2.5">Date &amp; Heure</th>
                       <th className="p-2.5">Utilisateur</th>
                       <th className="p-2.5">Action</th>
                       <th className="p-2.5">Entité</th>
-                      <th className="p-2.5">SHA-256</th>
                       <th className="p-2.5">Détails</th>
                     </tr>
                   </thead>
@@ -163,14 +157,11 @@ export const PermissionsTab: React.FC<Props> = ({
                         <td className="p-2.5">
                           <Badge variant="navy">{log.action}</Badge>
                         </td>
-                        <td className="p-2.5 text-slate-600">
+                        <td className="p-2.5 text-slate-600 whitespace-nowrap">
                           {log.entity_type}{log.entity_id ? ` #${log.entity_id}` : ''}
                         </td>
-                        <td className="p-2.5 font-mono text-[10px] text-emerald-700 whitespace-nowrap">
-                          {log.entry_hash || '—'}
-                        </td>
-                        <td className="p-2.5 font-mono text-[11px] text-slate-500 max-w-md truncate">
-                          {log.details ? JSON.stringify(log.details) : '—'}
+                        <td className="p-2.5 text-[11px] text-slate-600 max-w-md truncate" title={formatAuditDetails(log.details)}>
+                          {formatAuditDetails(log.details)}
                         </td>
                       </tr>
                     ))}

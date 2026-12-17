@@ -74,8 +74,11 @@ def register_audit_log_hooks() -> None:
         if not new_audits:
             return
 
-        # Fetch latest persisted hash cleanly (no_autoflush avoids recursion)
+        # Serialize concurrent PostgreSQL audit inserts so SHA-256 chain cannot fork
         with session.no_autoflush:
+            bind = session.get_bind()
+            if bind is not None and bind.dialect.name == "postgresql":
+                session.execute(text("SELECT pg_advisory_xact_lock(734219801)"))
             last_row = (
                 session.query(AuditLog.entry_hash)
                 .order_by(AuditLog.id.desc())

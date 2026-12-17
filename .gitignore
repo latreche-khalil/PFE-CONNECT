@@ -13,6 +13,8 @@ venv/
 *.sqlite3
 backend/*.db
 backend/backups/*.db
+backend/backups/*.dump
+backend/backups/*.sql
 backend/uploads/
 backend/private_imports/
 

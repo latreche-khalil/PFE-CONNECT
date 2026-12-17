@@ -39,6 +39,7 @@ def _create_engine() -> Engine:
         pool_size=10,
         max_overflow=20,
         pool_pre_ping=True,
+        pool_recycle=1800,
         future=True,
     )
 
@@ -51,5 +52,8 @@ def get_db() -> Generator[Session, None, None]:
     db = SessionLocal()
     try:
         yield db
+    except Exception:
+        db.rollback()
+        raise
     finally:
         db.close()

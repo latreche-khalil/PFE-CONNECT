@@ -29,12 +29,15 @@ export async function downloadDepartmentDoc(doc: DepartmentDocItem): Promise<voi
   const res = await api.get(`/documents/${doc.id}/download`, { responseType: 'blob' });
   const url = window.URL.createObjectURL(new Blob([res.data]));
   const link = document.createElement('a');
-  link.href = url;
-  link.setAttribute('download', doc.file_name || `document_${doc.id}`);
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  window.URL.revokeObjectURL(url);
+  try {
+    link.href = url;
+    link.setAttribute('download', doc.file_name || `document_${doc.id}`);
+    document.body.appendChild(link);
+    link.click();
+  } finally {
+    link.remove();
+    window.setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+  }
 }
 
 export const DepartmentDocumentsCard: React.FC<{ defaultExpanded?: boolean }> = ({
@@ -63,6 +66,8 @@ export const DepartmentDocumentsCard: React.FC<{ defaultExpanded?: boolean }> = 
     setDownloadingId(doc.id);
     try {
       await downloadDepartmentDoc(doc);
+    } catch {
+      // Handled gracefully without crashing UI
     } finally {
       setDownloadingId(null);
     }

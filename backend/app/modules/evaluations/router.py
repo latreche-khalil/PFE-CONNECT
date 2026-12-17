@@ -587,6 +587,7 @@ def president_verify_defense_result(
     current_user: User = Depends(require_roles(UserRole.PROFESSOR)),
 ) -> dict:
     """Jury President reviews and confirms the computed jury average before Admin official publication."""
+    assert_phase_open(db, "grading")
     prof = db.query(Professor).filter(Professor.user_id == current_user.id).first()
     if not prof:
         raise HTTPException(status_code=404, detail="Profil enseignant introuvable.")
@@ -610,6 +611,19 @@ def president_verify_defense_result(
         )
     if result.status == "APPROVED":
         raise HTTPException(status_code=400, detail="Ce résultat est déjà approuvé et publié.")
+    if result.status == "PRESIDENT_VERIFIED":
+        raise HTTPException(status_code=400, detail="Cette délibération a déjà été vérifiée par le président.")
+
+    expected_jury_count = db.query(JuryAssignment).filter_by(project_id=project_id).count()
+    submitted_evals_count = db.query(JuryEvaluation).filter_by(project_id=project_id).count()
+    if expected_jury_count > 0 and submitted_evals_count < expected_jury_count:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"Toutes les notes du jury doivent être saisies avant vérification présidentielle "
+                f"({submitted_evals_count}/{expected_jury_count} membre(s) ont noté)."
+            ),
+        )
 
     result.status = "PRESIDENT_VERIFIED"
     db.add(
@@ -810,6 +824,8 @@ def list_all_defense_evaluations_admin(
     for pid, a_list in by_proj.items():
         first = a_list[0]
         proj = first.project
+        if not proj:
+            continue
         proj_dept_id, proj_level_code, _ = _resolve_project_department_and_level(proj)
         evs = evals_by_proj.get(pid, [])
         res = results_by_proj.get(pid)
@@ -820,16 +836,16 @@ def list_all_defense_evaluations_admin(
                 "project_title": proj.title,
                 "academic_level": proj_level_code,
                 "has_president": any(a.role.upper() == "PRESIDENT" for a in a_list),
-                "student_name": proj.student.user.full_name,
+                "student_name": proj.student.user.full_name if (proj.student and proj.student.user) else "—",
                 "domain": proj.domain,
-                "date": first.defense_slot.date.isoformat(),
-                "start_time": first.defense_slot.start_time.strftime("%H:%M"),
-                "room_name": first.room.name,
+                "date": first.defense_slot.date.isoformat() if first.defense_slot else "",
+                "start_time": first.defense_slot.start_time.strftime("%H:%M") if first.defense_slot else "",
+                "room_name": first.room.name if first.room else "—",
                 "jury_count": len(a_list),
                 "evaluations_count": len(evs),
                 "evaluations": [
                     {
-                        "professor_name": e.professor.user.full_name,
+                        "professor_name": e.professor.user.full_name if (e.professor and e.professor.user) else "—",
                         "jury_role": e.jury_role,
                         "weighted_score": e.weighted_score,
                         "comments": e.comments,
@@ -847,41 +863,54 @@ def list_all_defense_evaluations_admin(
 
 
 class AdminDefenseRecordRequest(BaseModel):
-    direct_final_score: float = Field(ge=0.0, le=20.0)
+    direct_final_score: float = Field(ge=0.0, le=100.0)
     comments: str = Field(default="", max_length=1200)
     reason: str = Field(min_length=3, max_length=300)
     auto_approve: bool = False
 
 
-def _project_mention_thresholds(db: Session, proj: Project) -> Optional[dict]:
+def _project_grading_rule(db: Session, proj: Project) -> tuple[Optional[dict], float]:
     dept_id = proj.department_id
     if dept_id is None and proj.student:
         dept_id = proj.student.department_id
     if dept_id is not None:
         rule = db.query(DepartmentAcademicRule).filter_by(department_id=dept_id).first()
-        if rule and rule.mention_thresholds:
-            return rule.mention_thresholds
-    return None
+        if rule:
+            scale_max = float(rule.grading_scale_max or 20.0)
+            return (rule.mention_thresholds or None), scale_max
+    return None, 20.0
 
 
-def _notify_students_result_published(db: Session, proj: Project, result: DefenseResult) -> None:
-    notify_user_ids = [proj.student.user_id]
+def _notify_students_result_published(
+    db: Session,
+    proj: Project,
+    result: DefenseResult,
+    team_members_by_team: Optional[Dict[int, List[TeamMember]]] = None,
+    scale_max: float = 20.0,
+) -> None:
+    notify_user_ids: List[int] = []
+    if proj.student and proj.student.user_id:
+        notify_user_ids.append(proj.student.user_id)
     if proj.team_id is not None:
-        t_members = (
-            db.query(TeamMember)
-            .options(joinedload(TeamMember.student))
-            .filter(TeamMember.team_id == proj.team_id)
-            .all()
-        )
+        if team_members_by_team is not None:
+            t_members = team_members_by_team.get(proj.team_id, [])
+        else:
+            t_members = (
+                db.query(TeamMember)
+                .options(joinedload(TeamMember.student))
+                .filter(TeamMember.team_id == proj.team_id)
+                .all()
+            )
         for tm in t_members:
-            if tm.student and tm.student.user_id not in notify_user_ids:
+            if tm.student and tm.student.user_id and tm.student.user_id not in notify_user_ids:
                 notify_user_ids.append(tm.student.user_id)
+    scale_txt = int(scale_max) if float(scale_max).is_integer() else round(scale_max, 1)
     for uid in notify_user_ids:
         db.add(
             Notification(
                 user_id=uid,
                 title="Résultat officiel de soutenance PFE publié",
-                message=f"Votre note finale pour « {proj.title} » a été validée : {result.final_score:.2f}/20 (Mention : {result.mention}).",
+                message=f"Votre note finale pour « {proj.title} » a été validée : {result.final_score:.2f}/{scale_txt} (Mention : {result.mention}).",
             )
         )
 
@@ -908,8 +937,13 @@ def admin_record_defense_grade(
     if not proj:
         raise HTTPException(status_code=404, detail="Projet introuvable.")
 
+    thresholds, scale_max = _project_grading_rule(db, proj)
     score = round(float(payload.direct_final_score), 2)
-    thresholds = _project_mention_thresholds(db, proj)
+    if score > scale_max:
+        raise HTTPException(
+            status_code=400,
+            detail=f"La note saisie ({score}) dépasse le barème maximal du département ({scale_max}).",
+        )
     mention = compute_mention(score, mention_thresholds=thresholds)
 
     result = db.query(DefenseResult).filter_by(project_id=project_id).first()
@@ -946,10 +980,12 @@ def admin_record_defense_grade(
             result.status = "DRAFT"
             result.approved_by_user_id = None
             result.approved_at = None
+            if proj.status == ProjectStatus.DEFENDED.value:
+                proj.status = ProjectStatus.SCHEDULED.value
 
     if payload.auto_approve:
         proj.status = ProjectStatus.DEFENDED.value
-        _notify_students_result_published(db, proj, result)
+        _notify_students_result_published(db, proj, result, scale_max=scale_max)
 
     db.add(
         AuditLog(
@@ -976,12 +1012,25 @@ def admin_record_defense_grade(
     }
 
 
-def _apply_result_approval(db: Session, proj: Project, result: DefenseResult, admin: User) -> None:
+def _apply_result_approval(
+    db: Session,
+    proj: Project,
+    result: DefenseResult,
+    admin: User,
+    team_members_by_team: Optional[Dict[int, List[TeamMember]]] = None,
+    scale_max: float = 20.0,
+) -> None:
     result.status = "APPROVED"
     result.approved_by_user_id = admin.id
     result.approved_at = datetime.now(timezone.utc)
     proj.status = ProjectStatus.DEFENDED.value
-    _notify_students_result_published(db, proj, result)
+    _notify_students_result_published(
+        db,
+        proj,
+        result,
+        team_members_by_team=team_members_by_team,
+        scale_max=scale_max,
+    )
     db.add(
         AuditLog(
             user_id=admin.id,
@@ -1006,6 +1055,11 @@ def approve_final_defense_result(
             status_code=400,
             detail="Aucune évaluation de jury n'a encore été soumise pour ce projet.",
         )
+    if result.status == "APPROVED":
+        raise HTTPException(
+            status_code=400,
+            detail="Ce résultat est déjà approuvé et publié.",
+        )
 
     proj = (
         db.query(Project)
@@ -1020,7 +1074,8 @@ def approve_final_defense_result(
     if not proj:
         raise HTTPException(status_code=404, detail="Projet introuvable.")
 
-    _apply_result_approval(db, proj, result, admin)
+    _, scale_max = _project_grading_rule(db, proj)
+    _apply_result_approval(db, proj, result, admin, scale_max=scale_max)
     db.commit()
     return {
         "project_id": project_id,
@@ -1047,11 +1102,36 @@ def approve_all_ready_defense_results(
         .filter(Project.id.in_(proj_ids))
         .all()
     }
+    team_ids = list({p.team_id for p in projs.values() if p.team_id is not None})
+    team_members_by_team: Dict[int, List[TeamMember]] = {}
+    if team_ids:
+        for tm in (
+            db.query(TeamMember)
+            .options(joinedload(TeamMember.student))
+            .filter(TeamMember.team_id.in_(team_ids))
+            .all()
+        ):
+            team_members_by_team.setdefault(tm.team_id, []).append(tm)
+
+    dept_scales = {
+        rule.department_id: float(rule.grading_scale_max or 20.0)
+        for rule in db.query(DepartmentAcademicRule).all()
+    }
+
     approved_count = 0
     for res in pending_results:
         proj = projs.get(res.project_id)
         if proj:
-            _apply_result_approval(db, proj, res, admin)
+            dept_id = proj.department_id or (proj.student.department_id if proj.student else None)
+            scale_max = dept_scales.get(dept_id, 20.0) if dept_id is not None else 20.0
+            _apply_result_approval(
+                db,
+                proj,
+                res,
+                admin,
+                team_members_by_team=team_members_by_team,
+                scale_max=scale_max,
+            )
             approved_count += 1
     db.add(
         AuditLog(

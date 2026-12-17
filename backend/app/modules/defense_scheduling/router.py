@@ -6,6 +6,7 @@ from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.calendar_rules import assert_phase_open
@@ -136,17 +137,24 @@ def delete_room(
     if not room:
         raise HTTPException(status_code=404, detail="Salle introuvable.")
     room_name = room.name
-    db.delete(room)
-    db.add(
-        AuditLog(
-            user_id=admin.id,
-            action="ROOM_DELETED",
-            entity_type="Room",
-            entity_id=room_id,
-            details={"name": room_name},
+    try:
+        db.delete(room)
+        db.add(
+            AuditLog(
+                user_id=admin.id,
+                action="ROOM_DELETED",
+                entity_type="Room",
+                entity_id=room_id,
+                details={"name": room_name},
+            )
         )
-    )
-    db.commit()
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="Impossible de supprimer cette salle car elle est utilisée dans le planning des soutenances. Désactivez-la plutôt.",
+        )
 
 
 @router.get("/slots")
@@ -310,17 +318,24 @@ def delete_defense_slot(
     if not slot:
         raise HTTPException(status_code=404, detail="Créneau introuvable.")
     label = slot.label or f"{slot.date.isoformat()} {slot.start_time.strftime('%H:%M')}"
-    db.delete(slot)
-    db.add(
-        AuditLog(
-            user_id=admin.id,
-            action="DEFENSE_SLOT_DELETED",
-            entity_type="DefenseSlot",
-            entity_id=slot_id,
-            details={"label": label},
+    try:
+        db.delete(slot)
+        db.add(
+            AuditLog(
+                user_id=admin.id,
+                action="DEFENSE_SLOT_DELETED",
+                entity_type="DefenseSlot",
+                entity_id=slot_id,
+                details={"label": label},
+            )
         )
-    )
-    db.commit()
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="Impossible de supprimer ce créneau car il est déjà utilisé dans le planning des soutenances.",
+        )
 
 
 @router.get("/conflicts")

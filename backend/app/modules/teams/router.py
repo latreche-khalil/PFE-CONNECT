@@ -377,6 +377,16 @@ def create_team(
             detail="Vous avez déjà créé ou rejoint un groupe PFE. Un étudiant ne peut pas créer un second groupe.",
         )
 
+    existing_proj = get_student_active_project(db, st.id)
+    if existing_proj:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                f"Vous disposez déjà d'un projet PFE actif (« {existing_proj.title} »). "
+                "Vous ne pouvez plus créer un nouveau groupe."
+            ),
+        )
+
     team = ProjectTeam(
         name=payload.name.strip(),
         leader_student_id=st.id,
@@ -751,6 +761,8 @@ def admin_remove_team_member(
     shared_proj = db.query(Project).filter(Project.team_id == team.id).first()
     if shared_proj:
         shared_proj.team_member_names = [m.student.user.full_name for m in remaining]
+        if shared_proj.student_id == student_id and team.leader_student_id:
+            shared_proj.student_id = team.leader_student_id
 
     db.add(
         Notification(

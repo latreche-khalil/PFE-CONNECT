@@ -13,7 +13,9 @@ import { api, extractErrorMessage } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { AppShell, NavGroup, NavItem } from '../../components/layout/AppShell';
 import {
+  Button,
   DashboardSkeleton,
+  EmptyState,
   ToastNotification,
 } from '../../components/ui';
 import {
@@ -771,7 +773,7 @@ export const ProfessorDashboard: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setActiveTab('profile')}
-                className="rounded-[4px] bg-[#3D4D6B] px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-[#24344D]"
+                className="rounded-[4px] bg-[#2E8BC0] px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-[#2374A3]"
               >
                 Compléter mon profil
               </button>
@@ -788,8 +790,14 @@ export const ProfessorDashboard: React.FC = () => {
         />
       )}
 
-      {loading || !profile ? (
+      {loading ? (
         <DashboardSkeleton />
+      ) : !profile ? (
+        <EmptyState
+          title="Impossible de charger votre espace enseignant"
+          description="Une erreur réseau ou serveur est survenue lors du chargement de votre profil."
+          action={<Button onClick={() => loadAll()}>Réessayer</Button>}
+        />
       ) : (
         <>
           {/* OVERVIEW */}
@@ -804,6 +812,7 @@ export const ProfessorDashboard: React.FC = () => {
               pfeCalendar={pfeCalendar}
               onSelectTab={setActiveTab}
               onOpenDecision={(req, action, defaultNote) => {
+                setDecisionError(null);
                 setDecisionTarget({ req, action });
                 setDecisionNote(defaultNote);
               }}

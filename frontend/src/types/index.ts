@@ -374,6 +374,10 @@ export interface ScheduledDefense {
   project_id: number;
   project_title: string;
   student_name: string;
+  academic_level?: string;
+  program_name?: string;
+  program_code?: string;
+  team_member_names?: string[];
   domain: string;
   supervisor_id: number | null;
   supervisor_name: string | null;
