@@ -111,9 +111,10 @@ describe('PFE CONNECT UI Design System', () => {
 
     // Step 3 -> Step 4
     fireEvent.click(screen.getByRole('button', { name: /Intelligence Artificielle/i }));
-    expect(screen.getByText(/Quels langages ou technologies préférez-vous/i)).toBeInTheDocument();
+    expect(screen.getByText(/Précisez vos thématiques et technologies/i)).toBeInTheDocument();
 
-    // Step 4: select Python & submit
+    // Step 4: select domain-adaptive specialty + language & submit
+    fireEvent.click(screen.getByRole('button', { name: /^Computer Vision$/i }));
     fireEvent.click(screen.getByRole('button', { name: /^Python$/i }));
     fireEvent.click(screen.getByRole('button', { name: /Afficher mes sujets PFE recommandés/i }));
 
@@ -123,7 +124,7 @@ describe('PFE CONNECT UI Design System', () => {
         expect.objectContaining({
           academic_domain: 'Intelligence Artificielle',
           academic_level: 'Master 2',
-          skills: ['Python'],
+          skills: ['Computer Vision', 'Python'],
         })
       )
     );
@@ -233,9 +234,13 @@ describe('PFE CONNECT UI Design System', () => {
       </MemoryRouter>
     );
 
-    expect(screen.getByText(/CRÉATION DE COMPTE/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Étudiant/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Enseignant/i })).toBeInTheDocument();
+    expect(screen.getByText(/INSCRIPTION ÉTUDIANT/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Créer mon compte étudiant/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Inscription enseignant/i })).toHaveAttribute(
+      'href',
+      '/register/professor'
+    );
+    expect(screen.queryByRole('button', { name: /^Enseignant$/i })).not.toBeInTheDocument();
     expect(screen.queryByText(/Continuité depuis votre exploration PFE/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Inscription rapide/i)).not.toBeInTheDocument();
     expect(screen.queryByPlaceholderText(/Ex\. Python, React/i)).not.toBeInTheDocument();

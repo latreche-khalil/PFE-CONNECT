@@ -14,7 +14,6 @@ export default defineConfig({
         manualChunks: {
           'react-vendor': ['react', 'react-dom', 'react-router-dom'],
           'ui-icons': ['lucide-react'],
-          charts: ['recharts'],
         },
       },
     },
